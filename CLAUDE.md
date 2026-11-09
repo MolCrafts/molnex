@@ -238,7 +238,7 @@ whether the tree is committed.
 | **molix** | Training infrastructure | Trainer, TrainState (dict), Step protocol, Hook lifecycle |
 | **molrep** | Representation learning | Generic blocks only: embeddings (geometry, radial, cutoff, spherical harmonics, MLPs), `interaction.product`, `molrep.cueq`, representation heads; equivariance via cuEquivariance |
 | **molpot** | Potential functions | one `molix.autograd.Potential` per molrs style; `Potentials` (the collection, sums any potentials — MLIP and classical); BasePotential (fixed path); derivatives via `molix.autograd.Derivative` |
-| **molzoo** | Pre-built encoders and named models | Model families (MACE, Allegro, PiNet2: spec → encoder → potential, each product a `molix.autograd.Potential`) and the learnable Class-I force field **Rondo**; physics heads stay in molpot |
+| **molzoo** | Pre-built encoders and named models | Model families (MACE, Allegro, PiNet2: spec → encoder → potential, each product a `molix.autograd.Potential`); physics heads stay in molpot |
 
 ### Industrial layout + test mirror (hard rules)
 
@@ -282,7 +282,7 @@ Gate for the model spine: `python scripts/check_test_mirror.py --strict-spine`.
 See `.claude/notes/notes.md` §"Industrial module layout" for the full decision.
 
 Package layout (operator ruling 2026-10-28): **every molzoo subpackage is one
-named network** (`mace`, `allegro`, `pinet`, `rondo`, `byteff`); **components —
+named network** (`mace`, `allegro`, `pinet`); **components —
 encoders and their blocks, heads, terms — live in molrep / molpot**. Every
 encoder is `molrep/encoders/<arch>/` (`encoder.py`, `layers.py`, a torch-free
 `spec.py` with the encoder's fields only; `ElementTable` mixin in
@@ -325,7 +325,7 @@ src/molix/autograd/potential.py    # Potential: abstract energy(frame); forward 
 src/molrep/encoders/element_table.py  # ElementTable mixin (validate_elements, spent once eagerly)
 src/molrep/encoders/{mace,allegro,pinet,covalent_graph,message_passing}/  # encoder, layers, spec
 src/molrep/encoders/features.py    # EncoderFeatures(atom, bond): what the force-field heads read
-src/molzoo/{mace,pinet,allegro,rondo,byteff}/   # network: spec, potential (+ heads / checkpoint / utils / properties)
+src/molzoo/{mace,pinet,allegro}/   # network: spec, potential (+ heads / checkpoint / utils / properties)
 src/molzoo/checkpoint.py           # OfficialArchive + StubUnpickler + CheckpointRemap(table, *, on_unexpected, skip=(), conversions={})
 src/molrep/embedding/geometry.py   # edge_vectors / edge_lengths (the one owner)
 ```
@@ -752,7 +752,7 @@ hooks (`MetricsHook`, `TensorBoardHook`) should write their
 - **Encoder body + product**: an encoder's `forward(td)` takes the post-collate batch, writes per-layer features `(N, layers, features)` under `atoms.node_features` (`pairs.edge_features` for Allegro) and exposes its primitives as methods; the named products (`MaceMatpes`, `AllegroPotential`, `PiNetPotential`, …) subclass the body and `molix.autograd.Potential` and own only `energy(frame)` + `forward`; reusable physics heads stay in molpot. Element-table validation is `molrep.encoders.ElementTable`, spent once on the first eager call and folded out under tracing.
 - **Pydantic specs**: molzoo model specs are torch-free `BaseModel`s with `ConfigDict(extra="forbid")` — typed fields and validators, no `getattr(spec, …, default)` duck typing; official-archive configs (`MaceOfficialConfig`, `NequipConfig`) use `extra="ignore"` and declare only the fields that are read; molpot head specs that carry tensors use `ConfigDict(arbitrary_types_allowed=True, frozen=True)`
 - **Equivariance**: group theory and descriptors are cuEquivariance's ported frontend `molrep.eq` / `molrep.eq.torch` (`import molrep.eq as meq`); every contraction runs on molnex's own operators in `molrep.equivariance` — `ChannelWiseTensorProduct`, `SymmetricContraction`, `SphericalHarmonics`, Allegro's `Contracter` and `WeightedChannels`, and `Linear` (one GEMM per irrep block over cue's linear descriptor, same flat `weight`) — on CUDA through `libmolnex_equivariance` (`csrc/equivariance`, namespace `molnex_equivariance`: deterministic, fused first and second adjoints, Meta kernels, loaded through `MOLNEX_OP_LIBRARY_PATH`) and on CPU through `molrep.equivariance.reference`, the same term table in plain PyTorch (tests and correctness only). The device of the tensor picks the path; there is no `method=` switch, no `use_fallback`, and no cuEquivariance kernel on any path (replacement completed 2026-10-26, notes topic `native-equivariance-default`; the earlier `cue-kernels-only` ruling is superseded). Precision is fixed at construction (`dtype=`), never cast. Edge convolutions are always indexed (conv fusion): global `indices_out` with `size_out=N`, the CSR edge schedule built once per batch by the encoder. Never `conv_tp(x[source], …)` + Python `scatter_sum`, which materialises an `(E, target.dim)` message (`.claude/notes/notes.md` topic `cueq-conv-fusion`).
-- **Force derivation (one op)**: every batch-level derivative is `molix.autograd.Derivative(energy, *, of="graphs.energy", wrt=(), outputs=None)` — `energy(frame) -> frame` writes `of`; `wrt` names TensorFrame keys (`"atoms.pos" → atoms.forces` scale −1, `"graphs.strain" → graphs.virial` (1,3,3) symmetrised, any other column → `<ns>.<name>_grad`). The op makes a leaf for every variable unless the column already is a live leaf (then it is differentiated as is and left in the frame — the caller's), rebuilds live edge geometry from it, does the one `torch.autograd.grad`, puts the caller's buffers back, detaches `of` iff grad is off; `Derivative.mark_leaves(frame)` is the eager prologue that marks the columns so a force-supervised training step traces as one graph on stock torch (the default steps run it in `forward_loss` before the traced body). Every potential exposes `energy(frame)` and takes `wrt=()` at construction; `forward` is the op built in `__init__` (`MaceMatpes(..., wrt=("atoms.pos",))` ≡ `Derivative(MaceMatpes(...).energy, wrt=("atoms.pos",))`; base class `molix.autograd.Potential`, never `Derivative(<potential object>)`). `MD` composes `Derivative(pots.energy, wrt=("atoms.pos"[, "graphs.strain"]))` once per run; compile with `Compiler(...)(op)` after one eager forward — no `compile_core`, no `compute_forces`, no `calc_forces` family. There is no other force module: `Sonata`, `Potentials`, `Rondo` and the model zoo are `Potential`s on this op; `HessianDerivation` owns its own leaf and calls `torch.autograd` directly. Do not hand-roll a second force or virial path anywhere (decision 2026-09-11, spec `derivation-head-04-molix-derivative`).
+- **Force derivation (one op)**: every batch-level derivative is `molix.autograd.Derivative(energy, *, of="graphs.energy", wrt=(), outputs=None)` — `energy(frame) -> frame` writes `of`; `wrt` names TensorFrame keys (`"atoms.pos" → atoms.forces` scale −1, `"graphs.strain" → graphs.virial` (1,3,3) symmetrised, any other column → `<ns>.<name>_grad`). The op makes a leaf for every variable unless the column already is a live leaf (then it is differentiated as is and left in the frame — the caller's), rebuilds live edge geometry from it, does the one `torch.autograd.grad`, puts the caller's buffers back, detaches `of` iff grad is off; `Derivative.mark_leaves(frame)` is the eager prologue that marks the columns so a force-supervised training step traces as one graph on stock torch (the default steps run it in `forward_loss` before the traced body). Every potential exposes `energy(frame)` and takes `wrt=()` at construction; `forward` is the op built in `__init__` (`MaceMatpes(..., wrt=("atoms.pos",))` ≡ `Derivative(MaceMatpes(...).energy, wrt=("atoms.pos",))`; base class `molix.autograd.Potential`, never `Derivative(<potential object>)`). `MD` composes `Derivative(pots.energy, wrt=("atoms.pos"[, "graphs.strain"]))` once per run; compile with `Compiler(...)(op)` after one eager forward — no `compile_core`, no `compute_forces`, no `calc_forces` family. There is no other force module: `Sonata`, `Potentials` and the model zoo are `Potential`s on this op; `HessianDerivation` owns its own leaf and calls `torch.autograd` directly. Do not hand-roll a second force or virial path anywhere (decision 2026-09-11, spec `derivation-head-04-molix-derivative`).
 - **Composed potentials** (operator 2026-10-30): `molpot.potentials.Potentials` is the collection, itself a `Potential`, and the one place energies are summed (`atoms.energy`, `graphs.energy`, `graphs.energy_<name>`). `Sonata` is a fixed composed model on the same contract
 - **Hook protocol**: Lifecycle callbacks (`on_train_start`, `on_epoch_end`, etc.) via `Hook` protocol
 - **Step protocol**: `DefaultTrainStep` / `DefaultEvalStep` wrap forward → loss → backward → optimizer; `forward_loss(trainer, state, batch)` (model forward + loss) is the one traced function and `Trainer.compile(step=True)` compiles it in place (`step=False` compiles the model only; a step whose traced body host-syncs declares `untraceable` and is refused by name). `MultiTaskTrainStep` reads the task label in the eager prologue, outside that body. `smoke` runs the same `forward_loss`. Spec `derivation-head-03-step-compile`.
@@ -897,42 +897,17 @@ The 10-section structure of `<encoder>.md` is **immutable** — adding / removin
 
 See `.claude/notes/learnable-classical-ff.md`. Short form:
 
-0. **The named product is `Rondo`** (`src/molzoo/rondo/`, spec
-   `src/molzoo/specs/rondo.md`), shaped like every other molzoo model:
-   `Rondo(forcefield, *, dtype=)`. The force field is one `Potentials`
-   (`Potentials.from_forcefield`); `forward` differentiates
-   `atoms.pos` and writes `atoms.forces_pred`.
-   The spec checks constructor keywords inside the class.
-   The force field **is** the Hamiltonian — a molpy `ForceField` (molrs IR,
-   LAMMPS `K` without ½, degrees) declares styles / cutoff / mixing / Coulomb
-   constant / special bonds once; `Potentials.from_forcefield(ff)` returns that
-   one `Potentials`. Rondo holds it and adds the covalent-graph encoder
+0. **No named learnable force-field product.** Rondo and ByteFF were removed.
+   What stays is the covalent-graph encoder
    (`molrep.encoders.covalent_graph`, returning `EncoderFeatures(atom, bond)`)
-   and one head per style it prices (`molpot.classical`; the bonded heads
-   assemble angle / torsion / improper features themselves); another encoder
-   with the same `EncoderFeatures` / `width` / `bond_width` contract is
-   injected as `Rondo(ff, *, dtype, encoder=)`.
-   `predict(frame) -> tables` / `price(frame, tables)` are the primitives;
-   `energy_at(frame, tables, *, styles=None)` writes the energy and the columns
-   at given tables, `energy(frame, *, styles=None)` is `energy_at(frame,
-   predict(frame))`, `partial_hessian(frame, tables)`, `parameterize(frame)`
-   (one molecule's static field as molpy data).
-   **No training-stage arguments on the constructor** (no `outputs=` /
-   `energy_terms=` / `param_groups`; user ruling 2026-10-11). Which loss trains
-   which parameters is the training step's: the joint step predicts the tables
-   **once per source**, detaches per `JointObjective(trainable=)`
-   (`JointTrainStep.keep`) and prices each objective on them; the optimizer is
-   `Adam(model.parameters())`. Training is ByteFF's joint multi-source step
-   (`JointTrainStep` + `JointDataModule`). `energy` writes `graphs.energy` and
-   every table column (`bonds.k`, …, `atoms.charge`); `forward`
-   adds `atoms.forces_pred`. Placing predictions beside the DFT labels is the
-   joint step's job (`molix.frame.beside_labels`), not the model's.
-   Required input columns (MolHub writes them for THEMol): `atoms.formal_charge`,
-   `ring_connectivity`, `min_ring_size`, `gaff2_sigma`, `gaff2_epsilon`;
-   `atoms.equi_index` (topological symmetry class, molpy `assign_symmetry_classes`);
-   `bonds.bond_type`, `in_ring`; `propers.linear` (molpy
-   `perceive_linear_dihedrals`); `impropers` as one row per centre (centre first,
-   legs ascending).
+   and the style heads in `molpot.classical`. The force field **is** the
+   Hamiltonian — a molpy `ForceField` (molrs IR, LAMMPS `K` without ½, degrees)
+   declares styles / cutoff / mixing / Coulomb constant / special bonds once;
+   `Potentials.from_forcefield(ff)` returns that one `Potentials`.
+   Columns the covalent-graph encoder reads: `atoms.formal_charge`,
+   `ring_connectivity`, `min_ring_size`, `equi_index`; `bonds.bond_type`,
+   `in_ring`. Impropers, where a head prices them, are one row per centre
+   (centre first, legs ascending).
 1. **Style potentials are molrs-verbatim** (`molpot.potentials`, one class per
    molrs style, registered with `@register`): what is fixed about the form
    (cutoff, mixing, special bonds, Coulomb constant) comes from the force field

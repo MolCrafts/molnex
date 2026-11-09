@@ -8,9 +8,9 @@
     pots = ff.to_potentials()  # overrides molpy native → torch
     E = pots.calc_energy(batch)  # kcal/mol
 
-A *learned* force field does not go through this container: it prices the
-molpy ``ForceField`` IR through :meth:`molpot.potentials.collection.Potentials.from_forcefield`
-(see :class:`molzoo.rondo.Rondo`).
+A learned field does not go through this container: it prices the molpy
+``ForceField`` IR through
+:meth:`molpot.potentials.collection.Potentials.from_forcefield`.
 
 Geometry helpers of the same shape live beside the container:
 :class:`~molpot.forcefield.wilson.WilsonBMatrix` builds the Wilson

@@ -4,7 +4,7 @@ Torch-free. :class:`MaceConformerEncoderSpec` is the MACE body's fields
 (:class:`~molrep.encoders.mace.spec.MACEEncoderSpec`, a MACE-OFF-shaped stack:
 an agnostic first layer, residual layers after it, no conditioning, no distance
 transform) plus the readout that maps its invariants onto the force-field
-heads' interface. Spec: ``.claude/specs/rondo-enc-02-mace.md``.
+heads' interface.
 
 Reference:
     Batatia et al. "MACE: Higher Order Equivariant Message Passing Neural

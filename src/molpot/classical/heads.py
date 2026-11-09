@@ -11,8 +11,7 @@ Two families live here.
   second MLP and one MLP per parameter follow. The parameter is
   ``tanh_output · tanh(raw) · std + mean``, clamped to a range with a
   straight-through gradient. The constants are the published model's (GAFF2 statistics).
-  Spec: ``.claude/specs/rondo-enc-01-graph-encoder.md`` §3.
-* **Rondo's D2 Lennard-Jones head** (:class:`LJHead`): σ and ε as a bounded
+* **Lennard-Jones head** (:class:`LJHead`): σ and ε as a bounded
   window around the atom's GAFF2 well. One MLP per parameter whose last layer
   starts at zero, so the model starts exactly on GAFF2; the window is reached by
   saturation (:class:`ExpAround`), not by a clamp, because a loss that wants a

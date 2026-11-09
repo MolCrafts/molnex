@@ -22,7 +22,7 @@ class MessagePassingBlock(nn.Module):
 
     **Pre-norm.** The block reads ``LayerNorm(h_atom)`` and ``LayerNorm(h_bond)``,
     never the raw streams. Without it the residual sum and the bond mix compound
-    over hops: a Rondo hessian stage (large tier, 8 hops, lr 1e-3) grew the
+    over hops: a hessian stage (large tier, 8 hops, lr 1e-3) grew the
     feature RMS from ~1 to 1e3-1e4, which pushed every head into its flat
     region and left the model at a zero gradient it could not leave. With the
     norm, each hop's update is bounded by its own weights, whatever the stream

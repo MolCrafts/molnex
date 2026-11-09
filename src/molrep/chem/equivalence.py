@@ -5,8 +5,7 @@ The published model averages features over graph-symmetry classes so that equiva
 parameters by construction. The classes come from the batch
 (``atoms.equi_index``, the index of each class's first atom); a bond's class is
 the unordered pair of its endpoints' classes. Used by the covalent-graph
-encoder (:mod:`molzoo.rondo`) and its bond-charge-correction head
-(:mod:`molpot.classical`).
+encoder and :mod:`molpot.classical`.
 
 Reference:
     Zheng, T. et al. "Data-driven parametrization of molecular mechanics force

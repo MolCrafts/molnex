@@ -191,9 +191,9 @@ inside itself, and evaluates it on a private leaf taken from `pos.detach()`.
 its leaf at `atoms.pos`, runs one energy forward and keeps only each graph's
 own columns of every row — exact on a collated batch, where no term couples
 two molecules. The batch comes back with `atoms.pos` replaced by that leaf
-and `graphs.energy` / `atoms.forces` attached to it. `Rondo.partial_hessian`
-takes the MM `3×3` blocks on the pairs a Hessian objective names through each
-bonded term's `term_energy` instead (`molpot.forcefield.partial_hessian.TermHessian`).
+and `graphs.energy` / `atoms.forces` attached to it. `TermHessian`
+(`molpot.forcefield.partial_hessian`) takes the MM `3×3` blocks on the pairs
+a Hessian objective names, through each bonded term's `term_energy`.
 
 Units throughout: positions Å, energies eV, forces eV/Å on the MLIP side; the
 ForceField's own convention on the classical side. The op only differentiates

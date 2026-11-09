@@ -407,8 +407,8 @@ def test_unsigned_integer_columns_become_int64() -> None:
     whenever the container knows its device — which ``.to(device)`` sets and
     ``molix.core.steps.batch_to`` does not. So a batch with a uint64 leaf clones
     fine after ``batch_to`` and raises ``"ufunc_add_CUDA" not implemented for
-    'UInt64'`` after ``.to("cuda")``, and ``RondoPredictions.physics`` clones once
-    per run to seed its container. tensordict excludes ``torch.bool`` from that
+    'UInt64'`` after ``.to("cuda")``. A caller that clones the batch once per
+    run hits the same kernel. tensordict excludes ``torch.bool`` from that
     fused path for the same reason and does not exclude the unsigned types.
 
     molpy writes ``bond_number`` and ``bond_type`` as uint64.

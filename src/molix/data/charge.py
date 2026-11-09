@@ -2,11 +2,9 @@
 
 ``graphs.total_charge`` ``(B,)`` is the S5 total-charge constraint of a charge
 model: the net charge, in elementary charges ``e``, that a graph's per-atom
-partial charges must sum to. Since a0-02 the
-Class-I charge model (:class:`molzoo.rondo.Rondo`) is *fail-closed* on it
-— a charge model never assumes neutrality, because equilibrating an ion as a
-neutral molecule shifts every partial charge by a constant with nothing in the
-run record to say so.
+partial charges must sum to. A charge model is fail-closed on it: it never
+assumes neutrality, because equilibrating an ion as a neutral molecule shifts
+every partial charge by a constant with nothing in the run record to say so.
 
 Whether a pipeline's graphs are neutral is therefore a **declaration**, made
 once where the batch tasks are mounted, rather than a float pasted into every

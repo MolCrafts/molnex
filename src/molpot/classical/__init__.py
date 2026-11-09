@@ -8,7 +8,8 @@ The styles (``BondHarmonic``, ``AngleHarmonic``, ``DihedralPeriodic``,
 ``ImproperCvff``, ``LJCut``, ``PairCoulCut``) carry the same class names as
 :mod:`molpot.potentials`, which prices the same styles. The bonded ones are
 the published model's heads (:class:`SymmetricHead`, :class:`TanhWindow`); the pair
-ones are Rondo's (EEM charges, LJ around GAFF2). Every one reads
+ones are electronegativity equalization and Lennard-Jones around a reference well.
+Every one reads
 :class:`~molrep.encoders.features.EncoderFeatures`.
 """
 

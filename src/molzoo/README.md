@@ -1,7 +1,6 @@
 # molzoo
 
-Molecular model zoo: MACE, Allegro and PiNet2 (plus the learnable Class-I
-force field Rondo). Every model package has the same shape:
+Molecular model zoo: MACE, Allegro and PiNet2. Every model package has the same shape:
 
 | Module | Role |
 |--------|------|

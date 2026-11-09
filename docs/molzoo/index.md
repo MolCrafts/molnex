@@ -13,7 +13,6 @@ derivation and composition stay in `molpot` and `molix.autograd`.
 | Allegro | `molzoo.allegro` | `AllegroEncoder(AllegroSpec(...), dtype=...)` → `pairs.edge_features` | `AllegroPotential` (energy, forces, virial); `AllegroPotential.load("*.nequip.zip")` reads official nequip packages | [`specs/allegro.md`](specs/allegro.md) |
 | MACE | `molzoo.mace` | `MACEEncoder(MACESpec(...), dtype=...)` → `atoms.node_features` (primitives exposed) | `MaceMatpes`, `MaceOmol`, `MacePolar`, `MaceOff`, `MaceLes`; `.load(path, config=...)` reads the official cuEq-converted archives | [`specs/mace_matpes.md`](specs/mace_matpes.md), [`specs/mace_omol.md`](specs/mace_omol.md), [`specs/mace_off.md`](specs/mace_off.md) |
 | PiNet2 | `molzoo.pinet` | `PiNetEncoder(PiNetSpec(...), dtype=...)` → `atoms.node_features` | `PiNetPotential` (energy, forces), `PiNetDipole`, `PiNetPolarizability` | [`specs/pinet2.md`](specs/pinet2.md) |
-| Rondo | `molzoo.rondo` | `ChemEncoder` channels | `Rondo(forcefield, *, dtype=)`. The force field is one `Potentials` (`Potentials.from_forcefield`); `forward` writes `atoms.forces_pred` | [`specs/rondo.md`](specs/rondo.md) |
 
 Every product is a `molix.autograd.Potential` with two public methods and no
 layer between them: `energy(frame)` reads its columns straight off the
@@ -37,8 +36,7 @@ the floating dtype it is built at —
   official `.nequip.zip` packages.
 - [MACE precision and checkpoints](user-guide/mace.md): MatPES/Polar precision
   controls, official weight loading and current large-system validation limits.
-- Specs under `Spec` in the MolZoo navigation (Allegro, MACE-OMOL, PiNet2,
-  Rondo).
+- Specs under `Spec` in the MolZoo navigation (Allegro, MACE, PiNet2).
 
 There is no separate "Explanation" section for MolZoo. Model theory belongs in
 the model's user guide, next to the code path and the source spec.

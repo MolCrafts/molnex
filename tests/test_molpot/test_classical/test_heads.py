@@ -1,4 +1,4 @@
-"""Class-I heads: the symmetric bonded head and its tanh window, Rondo's D2 window around GAFF2."""
+"""Class-I heads: the symmetric bonded head, its tanh window, and the LJ window."""
 
 from __future__ import annotations
 

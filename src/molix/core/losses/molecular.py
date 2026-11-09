@@ -993,9 +993,9 @@ class LogRatioPrior(nn.Module):
     GAFF2 (``loss.py:410-417``), in the log so a factor of two costs the same on
     a 1 Å well as on a 4 Å one.
 
-    Both columns are read from the same batch (:class:`~molzoo.rondo.Rondo`
-    writes a table's parameters beside their references), so a prediction that
-    did not run the head is a ``KeyError``, never a silent zero.
+    Both columns are read from the same batch (the head writes a table's
+    parameters beside their references), so a prediction that did not run the
+    head is a ``KeyError``, never a silent zero.
 
     A padded row is excluded by weight, and its two columns are replaced by
     ``1`` **before** the log: a ghost atom's reference is ``0`` and its
@@ -1164,12 +1164,10 @@ class AtomicChargeLoss(nn.Module):
     every predicted charge toward zero in proportion to how empty the batch was.
 
     **Why this exists at all.** ByteFF does not train charges — it takes AM1-BCC
-    bond-charge corrections as fixed input. Rondo's charges come from a
-    charge-equilibration solve with learned electronegativity and hardness
-    (spec `rondo.md` departure D1), so they are parameters, and THEMol's MBIS set
-    is what determines them. Fitting them against MBIS before the bonded stages
-    is what puts Rondo in ByteFF's position of entering the bonded fit with the
-    charges already decided.
+    bond-charge corrections as fixed input. A charge-equilibration solve with
+    learned electronegativity and hardness makes the charges parameters, and
+    THEMol's MBIS set is what determines them. Fitting them against MBIS before
+    the bonded stages enters the bonded fit with the charges already decided.
 
     **No net-charge penalty.** The KKT solve enforces ``sum q = Q`` exactly as a
     constraint (:class:`~molpot.charge.ElectronegativityEqualization`), so a
@@ -1208,7 +1206,7 @@ class AtomicChargeLoss(nn.Module):
         if self.key not in pred:
             raise KeyError(
                 f"{self.key!r} is not among the predictions {_prediction_names(pred)}; ask "
-                "a joint objective with output='tables' for it (Rondo.tables writes atoms.charge)"
+                "a joint objective with output='tables' for it (the tables carry atoms.charge)"
             )
         charges = _read_prediction(pred, self.key).reshape(-1)
         atoms = batch["atoms"]

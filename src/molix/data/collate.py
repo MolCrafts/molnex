@@ -105,7 +105,7 @@ GRAPH_LEAF = {"pe": "energy"}
 _ATOM_INDEX_COLS: frozenset[str] = frozenset({"atomi", "atomj", "atomk", "atoml"})
 #: ``atoms`` columns whose entries are atom indices of the same molecule:
 #: ``equi_index`` names the representative of the atom's topological
-#: equivalence class (spec ``rondo-enc-01-graph-encoder`` §4), so concatenating
+#: equivalence class, so concatenating
 #: molecules shifts it by the atom offset like any other atom index.
 _ATOM_SELF_INDEX: frozenset[str] = frozenset({"equi_index"})
 
