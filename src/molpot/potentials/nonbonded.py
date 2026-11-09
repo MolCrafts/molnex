@@ -11,8 +11,7 @@ neighbour at close range.
 Each potential takes *per-pair* parameters and per-pair distances and returns
 energy. Turning a model's *per-atom* parameters into per-pair ones is a
 **combining rule** (equivalently a mixing rule), carried by every potential here
-as its ``mixing_fn`` and applied by the caller —
-:class:`~molpot.composition.PotentialComposer` — one step before ``forward``.
+as its ``mixing_fn`` and applied by the caller one step before ``forward``.
 The three read **different keys**, so their rules are not interchangeable:
 :func:`repulsion_mixing`, :func:`dispersion_mixing` and :func:`ct_mixing` are
 the matching defaults. They are ordinary callables and deliberately *not*
@@ -27,11 +26,8 @@ it does.
 Units
 -----
 Unlike the Class-I Lennard-Jones path, which is pinned to kcal/mol and Å, these
-parameters are **learned**: they come from
-:class:`~molpot.composition.RepulsionParameterHead`,
-:class:`~molpot.composition.ChargeTransferParameterHead` and
-:class:`~molpot.composition.TSScalingHead`, whose values inherit whatever unit
-system the training targets and the caller-registered free-atom reference
+parameters are **learned**: the caller supplies them, and they inherit whatever
+unit system the training targets and the caller-registered free-atom reference
 buffers (``c6_free``, ``r_star_free``) are expressed in. This module therefore
 fixes no absolute units, and a docstring here that named kcal/mol would be
 inventing one.
@@ -116,9 +112,8 @@ def dispersion_mixing(
     Args:
         atom_params: Per-atom parameters; must contain ``"c6"`` ``(N,)``
             (energy × length⁶) and ``"r_star"`` ``(N,)`` (a length), in the
-            model's own units — see the module docstring. A
-            :class:`~molpot.composition.TSScalingHead` also emits ``"alpha"``,
-            which is ignored here.
+            model's own units — see the module docstring. An extra ``"alpha"``
+            key, if the caller passes one, is ignored here.
         pair_index: Edge indices ``(E, 2)``; both means are symmetric in the two
             columns.
 
@@ -231,7 +226,7 @@ class RepulsionExp6(nn.Module):
             holding ``"eps_rep"`` / ``"lam_rep"`` / ``"r_star"`` ``(N,)`` and
             ``pair_index`` ``(E, 2)``, and returning ``"eps_rep_ij"`` /
             ``"lam_rep_ij"`` / ``"r_star_ij"`` ``(E,)``. Applied by
-            :class:`~molpot.composition.PotentialComposer`, not by
+            the caller, not by
             :meth:`forward`. Defaults to :func:`repulsion_mixing`; a rule
             written for another potential's key set — including
             :class:`~molpot.potentials.vdw.lj126.MixingRule` — does not fit and
@@ -333,7 +328,7 @@ class DispersionC6(nn.Module):
             called as ``mixing_fn(atom_params, pair_index)`` with ``atom_params``
             holding ``"c6"`` / ``"r_star"`` ``(N,)`` and ``pair_index``
             ``(E, 2)``, and returning ``"c6_ij"`` / ``"r_star_ij"`` ``(E,)``.
-            Applied by :class:`~molpot.composition.PotentialComposer`, not by
+            Applied by the caller, not by
             :meth:`forward`. Defaults to :func:`dispersion_mixing`; a rule
             written for another potential's key set — including
             :class:`~molpot.potentials.vdw.lj126.MixingRule` — does not fit and
@@ -436,7 +431,7 @@ class ChargeTransfer(nn.Module):
             holding ``"eps_ct"`` / ``"lam_ct"`` / ``"r_star"`` ``(N,)`` and
             ``pair_index`` ``(E, 2)``, and returning ``"eps_ct_ij"`` /
             ``"lam_ct_ij"`` / ``"r_star_ij"`` ``(E,)``. Applied by
-            :class:`~molpot.composition.PotentialComposer`, not by
+            the caller, not by
             :meth:`forward`. Defaults to :func:`ct_mixing`; a rule written for
             another potential's key set — including
             :class:`~molpot.potentials.vdw.lj126.MixingRule` — does not fit and
@@ -493,9 +488,7 @@ class ChargeTransfer(nn.Module):
 
         Returns:
             Per-graph energy ``(B,)``, or a scalar ``()`` when ``pair_batch`` is
-            ``None``. Its sign follows ``eps_ct_ij``, which the
-            :class:`~molpot.composition.ChargeTransferParameterHead` floors above
-            zero.
+            ``None``. Its sign follows ``eps_ct_ij``.
         """
         r = distance.clamp(min=1e-6)
         ratio = (lam_ct_ij * r_star_ij.clamp(min=1e-6)) / r

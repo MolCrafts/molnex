@@ -543,3 +543,20 @@ def test_wrong_method():
     match = "method 'foo' is not supported. Choose from 'Lagrange' or 'P3M'"
     with pytest.raises(ValueError, match=match):
         MeshInterpolator(torch.eye(3), torch.ones(3), 2, method="foo")
+
+
+@pytest.mark.gpu
+def test_a_frozen_mesh_follows_the_module_to_cuda():
+    """Built and bound on the CPU, moved with ``.to``: a CUDA cell is accepted."""
+    cell = 6.0 * torch.eye(3, dtype=torch.float64)
+    mesh = MeshInterpolator(cell, (8, 8, 8), 4, method="Lagrange").to("cuda")
+    mesh.update(cell.cuda(), (8, 8, 8))
+    assert mesh.ns_mesh.device.type == "cuda"
+
+
+class TestMeshInterpolatorDevice:
+    def test_a_shape_adopted_after_a_move_lives_where_the_mesh_moved(self):
+        """``.to()`` then a new frozen shape (``PMECalculator.bind`` after ``.cuda()``)."""
+        interpolator = MeshInterpolator(torch.eye(3), (4, 4, 4), 4, "Lagrange").to("meta")
+        interpolator.update(ns_mesh=(8, 8, 8))
+        assert interpolator.ns_mesh.device.type == "meta"

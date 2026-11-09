@@ -1,9 +1,12 @@
-"""``Potentials`` — the torch twin of molpy's ``Potentials``.
+"""``Potentials`` — the collection of ``Potential``s, itself a ``Potential``.
 
-molpy's ``Potentials`` is the composite of the one ``Potential`` concept and
-is itself a potential; this is the same concept with autograd: a
-``ModuleDict`` of molpot potentials, keyed by style, whose energy is the sum of
-its members'.
+A :class:`molix.autograd.Potential` is the protocol of one energy term — an
+MLIP (MACE, Allegro, PiNet2) or a classical style (a bond style, LJ, Coulomb,
+…). ``Potentials`` holds any number of them, keyed by name, and owns the sum:
+its :meth:`~Potentials.energy` runs each member's ``energy`` and accumulates
+``atoms.energy`` and ``graphs.energy`` (operator, 2026-10-30: there is no other
+composer). It is the torch twin of molpy's ``Potentials``, the composite of
+molpy's one ``Potential`` concept.
 """
 
 from __future__ import annotations
@@ -16,26 +19,65 @@ import torch.nn as nn
 from molpy.ff.forcefield import Style
 from tensordict import TensorDictBase
 
+from molix.autograd import Derivative, Potential
+from molix.schema import ATOMIC_ENERGY_KEY, ENERGY_KEY
 from molpot.potentials.registry import registered, resolve
 
 __all__ = ["Potentials"]
 
 
-class Potentials(nn.ModuleDict):
-    """One force field's energy: the sum of its styles.
+class Potentials(Potential, nn.ModuleDict):
+    """A collection of potentials whose energy is the sum of theirs.
 
-    Keyed by style (``"bond:harmonic"``, ``"pair:lj/cut"``, …). A potential
-    depends on the force field, never the reverse: the one way to build this
-    from a declaration is :meth:`from_forcefield`, and that call returns this
-    one object.
+    Members are any potentials — classical style terms keyed by style
+    (``"bond:harmonic"``, ``"pair:lj/cut"``, …), an MLIP, or both in one
+    collection. :meth:`energy` writes the summed ``atoms.energy`` and
+    ``graphs.energy`` and each member's graph energy as
+    ``graphs.energy_<key>`` (``:`` and ``/`` of a style key spelled ``_``);
+    :meth:`forward` is the :class:`~molix.autograd.Derivative` of that sum. A
+    force field's styles become one collection through :meth:`from_forcefield`.
+
+    Args:
+        members: Name → potential, in summation order.
+        wrt: Variables :meth:`forward` differentiates.
 
     Example::
 
-        pots = Potentials.from_forcefield(ff)
-        energy = pots(frame)                                  # carried tables
-        energy = pots(frame, {"bond:harmonic": {"k": k, "r0": r0}, ...})
-        energy = pots(frame, params, styles=("bond:harmonic",))
+        pots = Potentials.from_forcefield(ff)                 # one member per style
+        frame = pots.energy(frame)                            # atoms / graphs energy
+        both = Potentials({"mace": mace, **pots}, wrt=("atoms.pos",))
+        frame = both(frame)                                   # + atoms.forces
     """
+
+    def __init__(
+        self, members: Mapping[str, nn.Module] | None = None, *, wrt: Sequence[str] = ()
+    ) -> None:
+        super().__init__(members)
+        # Past ``nn.Module.__setattr__``: registered, the op would be a member of
+        # the dict and priced. It holds no parameters or buffers.
+        object.__setattr__(self, "_derivative", Derivative(self.energy, wrt=wrt))
+
+    def energy(self, frame: TensorDictBase) -> TensorDictBase:
+        """Write the members' summed ``atoms.energy`` / ``graphs.energy`` and each one's share.
+
+        Each member writes both columns in turn; the sums replace them at the end.
+
+        Raises:
+            ValueError: The collection is empty.
+        """
+        if not len(self):
+            raise ValueError("an empty Potentials prices nothing")
+        atoms: torch.Tensor | None = None
+        graphs: torch.Tensor | None = None
+        for key, member in self.items():
+            member.energy(frame)
+            atom, graph = frame[ATOMIC_ENERGY_KEY], frame[ENERGY_KEY]
+            frame["graphs", "energy_" + key.replace(":", "_").replace("/", "_")] = graph
+            atoms = atom if atoms is None else atoms + atom
+            graphs = graph if graphs is None else graphs + graph
+        frame[ATOMIC_ENERGY_KEY] = atoms
+        frame[ENERGY_KEY] = graphs
+        return frame
 
     @classmethod
     def from_forcefield(cls, forcefield: Any) -> "Potentials":
@@ -69,14 +111,14 @@ class Potentials(nn.ModuleDict):
             members[key] = potential.from_style(style, forcefield=forcefield)
         return cls(members)
 
-    def forward(
+    def graph_energy(
         self,
         frame: TensorDictBase,
         params: Mapping[str, Mapping[str, torch.Tensor]] | None = None,
         *,
         styles: Sequence[str] | None = None,
     ) -> torch.Tensor:
-        """Energy per graph ``(B,)``.
+        """Energy per graph ``(B,)`` of style members at passed parameters, nothing written.
 
         Args:
             frame: The batch every member reads.
@@ -108,7 +150,7 @@ class Potentials(nn.ModuleDict):
                 )
         total: torch.Tensor | None = None
         for key in chosen:
-            energy = self[key](frame, **params.get(key, {}))
+            energy = self[key].graph_energy(frame, **params.get(key, {}))
             total = energy if total is None else total + energy
         assert total is not None
         return total
@@ -123,13 +165,13 @@ class Potentials(nn.ModuleDict):
         """Energy per atom ``(N,)``: every member's terms split equally over their atoms.
 
         The partition LAMMPS ``compute pe/atom`` uses; summed over a graph's
-        atoms it is that graph's :meth:`forward` energy. The deployment
+        atoms it is that graph's :meth:`graph_energy`. The deployment
         contract (``molix.deploy``) partitions a domain's energy by it.
 
         Args:
-            frame: As :meth:`forward`.
-            params: As :meth:`forward`.
-            styles: As :meth:`forward`.
+            frame: As :meth:`graph_energy`.
+            params: As :meth:`graph_energy`.
+            styles: As :meth:`graph_energy`.
         """
         params = {} if params is None else params
         chosen = tuple(self.keys()) if styles is None else tuple(styles)

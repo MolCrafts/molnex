@@ -99,7 +99,7 @@ padder = MoleculePadder.from_counts(counts, atoms=131072, cutoff=10.0)   # atoms
 dm = DataModule(
     train_ds, val_ds,
     collate_fn=FrameCollator(collator=MoleculeCollator(), padder=padder),
-    batch_tasks=[NeighborList(cutoff=10.0, max_num_pairs=padder.max_pairs)],
+    batch_tasks=[NeighborList(10.0, max_pairs=padder.max_pairs)],  # real pairs; the padder pads last
     batch_counts=counts, val_batch_counts=val_counts,
 )
 ```

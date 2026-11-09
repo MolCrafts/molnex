@@ -396,7 +396,7 @@ class MacePotential(Potential, MACEEncoder):
         if self.pair_repulsion is not None:
             # The short-range pair term is a per-atom energy on the same
             # footing as the readouts, summed first (MatPES operator order).
-            interaction = self.pair_repulsion(lengths, Z, edge_index) + interaction
+            interaction = self.pair_repulsion.atom_energy(lengths, Z, edge_index) + interaction
         atom_energy = self._accumulate(self.atomic_energies(Z)) + self._accumulate(
             self.scale_shift(interaction)
         )

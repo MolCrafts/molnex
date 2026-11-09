@@ -81,6 +81,6 @@ def energy_and_forces(potential, batch: TensorDict, **params) -> tuple[float, np
     pos = batch["atoms", "pos"].clone().requires_grad_(True)
     probe = batch.clone()
     probe["atoms", "pos"] = pos
-    energy = potential(probe, **params).sum()
+    energy = potential.graph_energy(probe, **params).sum()
     (grad,) = torch.autograd.grad(energy, pos)
     return float(energy), (-grad).numpy()

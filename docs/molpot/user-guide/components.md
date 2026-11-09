@@ -1,68 +1,55 @@
 # Components
 
-MolPot provides potential terms, parameter heads, pooling layers, derivation
-operators, and composition utilities.
+MolPot provides potential terms, the collection that sums them, pooling
+layers, and derivation operators.
 
 For the learnable Class-I path (`OPLSAAForceField` **is** a
 `molpy.ForceField`, `to_potentials()` is the torch override), use
 [ForceField](forcefield.md) and the
-[Class-I tutorial](../tutorials/class-i-forcefield.md). The
-`PotentialComposer` section below is the generic head→term assembly, not
-the Class-I container.
+[Class-I tutorial](../tutorials/class-i-forcefield.md).
 
 ## Potential Terms
 
-Potential terms are PyTorch modules that compute energy from distances and
-per-pair parameters.
+A style potential is a `molix.autograd.Potential`. `energy(frame)` writes
+`atoms.energy` and `graphs.energy` from the frame's columns, or from the type
+table the style carried at construction. `forward` is the derivative named by
+`wrt`.
 
 ```python
-from molpot.potentials import AngleHarmonic, BondHarmonic, LJ126
+from molpot.potentials import AngleHarmonic, BondHarmonic, LJCut
 
-lj = LJ126()
+lj = LJCut(cutoff=10.0, special=(0.0, 0.0, 0.5))
 bond = BondHarmonic()
 angle = AngleHarmonic()
 ```
 
-`LJ126` expects `distance`, `epsilon_ij`, and `sigma_ij` — all *per-pair*. A
-force field stores one `epsilon` (well depth, kcal/mol) and one `sigma`
-(zero-crossing distance, Å) per *atom*, so something has to make one of each per
-pair first. That something is a **combining rule**, and `LJ126` carries it as
-`mixing_fn`; `PotentialComposer` applies it before calling the term.
+`LJCut` reads one `epsilon` (well depth) and one `sigma` (Å) per atom —
+`atoms.epsilon` / `atoms.sigma`, or the style's type table — and mixes them
+into one pair. The rule is part of the style's identity: the same table
+combined two ways is two force fields on every cross pair. Pass it as
+`mixing`:
 
-Which rule a model uses is part of its identity, not a numerical detail: the
-same parameter table combined two different ways is two different force fields
-on every cross pair. molnex spells the choice as `MixingRule`:
-
-- `MixingRule.LORENTZ_BERTHELOT` — `sigma` arithmetic, `epsilon` geometric. The
-  AMBER / CHARMM rule and molnex's default (`lorentz_berthelot`).
-- `MixingRule.GEOMETRIC` — both geometric. The OPLS-AA rule
-  (`geometric_mixing`), which `OPLSAAForceField` declares.
+- `"arithmetic"` — `sigma` arithmetic, `epsilon` geometric
+  (`MixingRule.LORENTZ_BERTHELOT`). The AMBER / CHARMM rule, and molrs's
+  default.
+- `"geometric"` — both geometric (`MixingRule.GEOMETRIC`). The OPLS-AA rule.
 
 ```python
-from molpot.potentials import MixingRule, geometric_mixing
+from molpot.potentials import LJCut
 
-lj_opls = LJ126(mixing_fn=geometric_mixing)      # or MixingRule.GEOMETRIC.mix
+lj_opls = LJCut(cutoff=10.0, special=(0.0, 0.0, 0.5), mixing="geometric")
 ```
 
-On the Class-I path you do not pass a function at all — you declare the rule on
-the style, `def_pairstyle("lj/cut", mixing="geometric")`, and it is recorded in
-the model manifest and carried into the LAMMPS and OpenMM exports. See the
+Only the `source < target` orientation is live. A pair at relation `c`
+(`pairs.relation`: `0` none, `1`/`2`/`3` = 1-2/1-3/1-4) is weighted by this
+style's `special_bonds` entry. On the Class-I path you declare the rule on
+the style, `def_pairstyle("lj/cut", mixing="geometric")`, and it is recorded
+in the model manifest and carried into the LAMMPS and OpenMM exports. See the
 [ff-export guide](../../molix/user-guide/ff-export.md).
-
-## Parameter Heads
-
-Heads predict per-atom parameters from node features.
-
-```python
-from molpot.composition import LJParameterHead
-
-head = LJParameterHead(feature_dim=128, hidden_dim=64, dtype=torch.float64)
-params = head(node_features)
-```
 
 ## Pooling
 
-Pooling layers reshape encoder output before potential composition.
+Pooling layers reshape encoder output before a head reads it.
 
 ```python
 from molpot.pooling import LayerPooling, SumPooling
@@ -71,31 +58,25 @@ layer_pool = LayerPooling("mean")
 sum_pool = SumPooling()
 ```
 
-## Composition
+## The collection
 
-`PotentialComposer` is a `molix.autograd.Potential`: `energy(frame)` runs
-head → mixing → terms in place on a post-collate batch, and `forward` is the
-`molix.autograd.Derivative` built from `wrt`.
+`Potentials` is itself a `molix.autograd.Potential`. `energy(frame)` runs
+each member and writes the summed `atoms.energy` / `graphs.energy`, plus one
+`graphs.energy_<key>` per member (`:` and `/` in a style key spelled `_`).
+`forward` is the derivative of that sum. `from_forcefield(ff)` builds one
+member per non-atom style.
 
 ```python
-from molpot.composition import PotentialComposer
-from molpot.potentials import LJ126
+from molpot.potentials import LJCut, Potentials
 
-composer = PotentialComposer(
-    head=LJParameterHead(feature_dim=64, dtype=torch.float64),
-    potentials={"lj126": LJ126()},
-    wrt=("atoms.pos",),
-)
-frame = composer(frame)
+lj = LJCut(cutoff=10.0, special=(0.0, 0.0, 0.5))
+pots = Potentials({"lj": lj}, wrt=("atoms.pos",))
+frame = pots(frame)
 ```
 
-`energy` reads `atoms.node_features` `(N, D)`, `atoms.{Z,pos,batch}`,
-`pairs.pair_index` and the imaged `pairs.pair_diff` when present, and writes:
-
-- `graphs.energy` `(B,)`
-- `graphs.energy_<name>`, one per term
-- `atoms.<parameter>`, one per head output
-
-`forward` adds the `wrt` derivatives: `atoms.forces` for `"atoms.pos"`,
-`graphs.virial` for `"graphs.strain"` on a one-graph periodic batch; `wrt=()`
-makes it the energy alone. See [Gradients](gradients.md).
+`energy` reads whatever each member reads — for `LJCut`, `atoms.epsilon`,
+`atoms.sigma`, `pairs.pair_index`, `pairs.relation`, and the imaged
+`pairs.pair_diff` when present — and `forward` adds the `wrt` derivatives:
+`atoms.forces` for `"atoms.pos"`, `graphs.virial` for `"graphs.strain"` on a
+one-graph periodic batch. `wrt=()` makes the collection the energy alone. See
+[Gradients](gradients.md).

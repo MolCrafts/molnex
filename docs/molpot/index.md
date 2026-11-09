@@ -6,16 +6,16 @@ force derivation, and potential composition.
 
 ## Tutorials
 
-- [Build a Potential](tutorials/build-a-potential.md): call a potential term and
-  compose learned parameters with pairwise distances.
+- [Build a Potential](tutorials/build-a-potential.md): price an LJ pair list
+  and sum terms with `Potentials`.
 - [Class-I ForceField](tutorials/class-i-forcefield.md): fill an
   `OPLSAAForceField`, evaluate with torch `to_potentials()`, write LAMMPS
   via `molpy.io`.
 
 ## User Guide
 
-- [Components](user-guide/components.md): potential terms, heads, pooling, and
-  composition layers.
+- [Components](user-guide/components.md): potential terms, the collection, and
+  pooling.
 - [ForceField](user-guide/forcefield.md): classical styles, param tables,
   `to_potentials()`, and `to_ir()`.
 - [Gradients and Forces](user-guide/gradients.md): derive forces from energies

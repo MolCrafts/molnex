@@ -38,7 +38,7 @@ def _hpair(origin: float):
 
 def _tasks():
     return (
-        NeighborList(cutoff=3.5, max_num_pairs=32),
+        NeighborList(3.5, max_pairs=32),
         PairRelation(),
     )
 

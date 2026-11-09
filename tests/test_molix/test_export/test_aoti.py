@@ -59,6 +59,21 @@ class _SplitWeight(torch.nn.Module):
         return energy.detach(), -grad
 
 
+class _ListIndex(torch.nn.Module):
+    """Forces through a column permutation written as a list index (a traced tensor constant)."""
+
+    def __init__(self):
+        super().__init__()
+        self.linear = torch.nn.Linear(3, 3)
+
+    def forward(self, x):
+        x = x.detach().requires_grad_(True)
+        with torch.enable_grad():
+            energy = self.linear(x[:, [2, 0, 1]]).pow(2).sum()
+            (grad,) = torch.autograd.grad(energy, x)
+        return energy.detach(), -grad
+
+
 class TestCustomOpNamespaces:
     def test_an_aten_only_program_has_none(self):
         exported = torch.export.export(_Plain(), (torch.randn(4),))
@@ -100,6 +115,17 @@ class TestPackage:
         rows = torch.export.Dim("rows", min=2, max=1024)
         written = aoti.package(
             model, (torch.randn(8, 3),), tmp_path / "split.pt2", dynamic_shapes=({0: rows},)
+        )
+        x = torch.randn(37, 3)
+        for got, want in zip(aoti.load(written.path)(x), model(x)):
+            torch.testing.assert_close(got, want)
+
+    def test_a_tensor_constant_of_the_trace_is_carried(self, tmp_path):
+        torch.manual_seed(0)
+        model = _ListIndex()
+        rows = torch.export.Dim("rows", min=2, max=1024)
+        written = aoti.package(
+            model, (torch.randn(8, 3),), tmp_path / "index.pt2", dynamic_shapes=({0: rows},)
         )
         x = torch.randn(37, 3)
         for got, want in zip(aoti.load(written.path)(x), model(x)):

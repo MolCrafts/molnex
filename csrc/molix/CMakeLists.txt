@@ -4,6 +4,12 @@
 
 cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
 
+# No build type means no optimisation flag at all (-O0): every CPU kernel and
+# all CUDA host code ran unoptimised until 2026-10-29. Release unless asked.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
 project(molnex_op LANGUAGES CXX)
 
 set(MOLNEX_OP_LIBRARY_NAME molnex_opLib)
@@ -32,6 +38,13 @@ if(MOLNEX_OP_ENABLE_CUDA)
   )
 
   list(APPEND MOLNEX_OP_SOURCES ${MOLNEX_OP_CUDA_SOURCES})
+
+  # The neighbour search decides every candidate with the same IEEE operations
+  # on CPU and CUDA (identical rows, identical order): no FMA contraction.
+  set_source_files_properties(
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/neighbors/neighbor_pairs.cu"
+    PROPERTIES COMPILE_OPTIONS "--fmad=false"
+  )
 endif()
 
 message(STATUS "molnex_op: CUDA=${MOLNEX_OP_ENABLE_CUDA}")
@@ -47,6 +60,13 @@ target_include_directories(${MOLNEX_OP_LIBRARY_NAME} PRIVATE
 # load this library (molnex's deployment runtime, interface/runtime OpLibraries).
 # The C++ autograd Functions' torch::autograd::_wrap_outputs is in libtorch_cpu.
 target_link_libraries(${MOLNEX_OP_LIBRARY_NAME} PRIVATE ${TORCH_LIBRARIES})
+
+# at::parallel_for under torch's OpenMP backend is an inline `#pragma omp
+# parallel` in ATen's header: compiled without -fopenmp it silently runs on one
+# thread. libgomp.so.1 is also the soname torch loads, so the process keeps one
+# OpenMP runtime and torch.set_num_threads (a DataLoader worker's 1) holds here.
+find_package(OpenMP REQUIRED COMPONENTS CXX)
+target_link_libraries(${MOLNEX_OP_LIBRARY_NAME} PRIVATE OpenMP::OpenMP_CXX)
 
 if(TORCH_CXX_FLAGS)
   separate_arguments(_MOLNEX_TORCH_CXX_FLAGS NATIVE_COMMAND "${TORCH_CXX_FLAGS}")

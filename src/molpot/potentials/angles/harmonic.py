@@ -1,7 +1,6 @@
 import torch
 
 from molpot.potentials.base import BasePotential
-from molpot.potentials.bonded_forces import angle_theta_grad
 from molpot.potentials.geom import bond_cos_sin
 
 
@@ -101,62 +100,6 @@ class AngleHarmonic(BasePotential):
         displacement = theta - theta0_angles
         energy_per_angle = 0.5 * k_angles * displacement**2
         return self.per_graph(energy_per_angle, term_batch, num_graphs)
-
-    def energy_forces(
-        self,
-        *,
-        pos: torch.Tensor,
-        angle_index: torch.Tensor,
-        angle_types: torch.Tensor | None = None,
-        term_batch: torch.Tensor | None = None,
-        num_graphs: int,
-        k: torch.Tensor | None = None,
-        theta0: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Energy and analytic forces ``F = -∂E/∂pos`` in one pass.
-
-        ``E = ½k(θ − θ0)²`` with the C^∞ angle of
-        :func:`~molpot.potentials.geom.bond_cos_sin`; forces use the exact
-        gradient of that angle (:func:`angle_theta_grad`) with
-        ``F_i = −g ∂θ/∂u``, ``F_k = −g ∂θ/∂v``, ``F_j = −(F_i + F_k)`` where
-        ``g = k(θ − θ0)``.
-
-        Args:
-            pos: Positions ``[N, 3]``.
-            angle_index: Angle indices ``[3, num_angles]``.
-            angle_types: Angle types ``[num_angles]``, or ``None`` for
-                per-interaction tables.
-            term_batch: Graph index per angle; ``None`` sums to a scalar.
-            num_graphs: Graph count ``B``.
-            k: Per-call force-constant table; ``None`` prices the registered one.
-            theta0: Per-call equilibrium-angle table; ``None`` prices the
-                registered one.
-
-        Returns:
-            ``(energy, forces)`` — energy ``(B,)`` (or scalar) and forces
-            ``[N, 3]``.
-        """
-        tables = {"k": k, "theta0": theta0}
-
-        u = pos[angle_index[0]] - pos[angle_index[1]]
-        v = pos[angle_index[2]] - pos[angle_index[1]]
-        cos_theta, sin_theta = bond_cos_sin(u, v)
-        theta = torch.atan2(sin_theta, cos_theta)
-        k_angles = self.rows("k", tables, angle_types)
-        theta0_angles = self.rows("theta0", tables, angle_types)
-        displacement = theta - theta0_angles
-        energy_per_angle = 0.5 * k_angles * displacement**2
-
-        du, dv = angle_theta_grad(u, v)
-        g = k_angles * displacement
-        force_on_i = -(g.unsqueeze(-1) * du)
-        force_on_k = -(g.unsqueeze(-1) * dv)
-        force_on_j = -(force_on_i + force_on_k)
-        forces = pos.new_zeros((pos.shape[0], 3))
-        forces.index_add_(0, angle_index[0], force_on_i)
-        forces.index_add_(0, angle_index[1], force_on_j)
-        forces.index_add_(0, angle_index[2], force_on_k)
-        return self.per_graph(energy_per_angle, term_batch, num_graphs), forces
 
     def __repr__(self) -> str:
         num_types = len(self.k)

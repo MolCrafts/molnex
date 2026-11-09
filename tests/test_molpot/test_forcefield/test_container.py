@@ -434,22 +434,22 @@ class TestForceField:
         reading of the style options — which is what the four fitting scripts
         did with a private ``LJ_CUT_CUTOFF`` constant.
 
-        ``symmetry`` is not a caller's choice: molpot consumes a placed
-        ``pairs`` namespace and never re-symmetrises a half list, so a list
-        handed out here is always full bidirectional.
+        ``half`` is not a caller's choice: molpot consumes a placed ``pairs``
+        namespace and never re-symmetrises a half list, so a list handed out
+        here is always full bidirectional.
         """
         nlist = OPLSAAForceField().neighbor_list(pbc=True)
         assert isinstance(nlist, NeighborList)
         assert nlist.cutoff == pytest.approx(15.0)
-        assert nlist.symmetry is True
+        assert nlist.half is False
         assert nlist.pbc is True
 
     def test_neighbor_list_forwards_the_properties_of_the_data(self):
         """Radius is the model's; periodicity and buffer size are the dataset's.
 
         The same parameters price an isolated molecule and a periodic box, and
-        how many pairs the C++ buffer must hold is a property of the systems
-        being batched, not of the force field. Forwarding them means a caller
+        how many rows the search is first sized for is a property of the
+        systems being batched, not of the force field. Forwarding them means a caller
         never rebuilds the list by hand to change one — the path by which a
         script ends up enumerating a graph at a radius its force field does
         not run at.
@@ -457,11 +457,11 @@ class TestForceField:
         nlist = (
             ForceField(name="lj", units="real")
             .def_pairstyle("lj/cut", cutoff=8.0)
-            .neighbor_list(pbc=True, max_num_pairs=64)
+            .neighbor_list(pbc=True, max_pairs=64)
         )
         assert nlist.cutoff == pytest.approx(8.0)
         assert nlist.pbc is True
-        assert nlist.max_num_pairs == 64
+        assert nlist.capacity == 64
 
     def test_which_coulomb_radius_the_list_covers_is_decided_by_the_boundary(self):
         """Whichever Coulomb term will run is the term the list is sized for.

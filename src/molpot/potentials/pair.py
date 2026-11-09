@@ -53,8 +53,9 @@ class LJCut(PairPotential):
         special: Sequence[float],
         mixing: str = "arithmetic",
         table: Mapping[str, torch.Tensor] | None = None,
+        wrt: Sequence[str] = (),
     ) -> None:
-        super().__init__(cutoff=cutoff, special=special)
+        super().__init__(cutoff=cutoff, special=special, wrt=wrt)
         if mixing not in _MIXING:
             raise ValueError(f"pair:lj/cut: mixing {mixing!r} is not one of {sorted(_MIXING)}")
         self.mixing = _MIXING[mixing]
@@ -114,10 +115,13 @@ class LJCut(PairPotential):
     def pair_energy(
         self, frame: TensorDictBase, **params: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Per-pair energy; ``epsilon`` / ``sigma`` per atom, else the table."""
+        """Per-pair energy: ``epsilon`` / ``sigma`` passed, else ``atoms`` columns, else table."""
         pair_index, r, weight = self.geometry(frame)
+        atoms = frame["atoms"]
         if params:
             epsilon, sigma = params["epsilon"], params["sigma"]
+        elif "epsilon" in atoms.keys() and "sigma" in atoms.keys():
+            epsilon, sigma = atoms["epsilon"], atoms["sigma"]
         elif self.has_table:
             type_id = frame["atoms", "type"].long()
             epsilon, sigma = self.table_epsilon[type_id], self.table_sigma[type_id]
@@ -158,8 +162,9 @@ class PairCoulCut(PairPotential):
         coulomb: float,
         dielectric: float,
         delta: float = 0.0,
+        wrt: Sequence[str] = (),
     ) -> None:
-        super().__init__(cutoff=cutoff, special=special)
+        super().__init__(cutoff=cutoff, special=special, wrt=wrt)
         self.coulomb = float(coulomb)
         self.dielectric = float(dielectric)
         self.delta = float(delta)

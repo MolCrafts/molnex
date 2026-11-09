@@ -42,7 +42,9 @@ def edge_vectors(
     Returns:
         Edge displacement ``(E, 3)`` in Å.
     """
-    raw = pos[edge_index[:, 1]] - pos[edge_index[:, 0]]
+    # index_select, not pos[index]: its backward is an index_add, not the sort-based
+    # indexing_backward kernel that serialises on repeated indices.
+    raw = pos.index_select(0, edge_index[:, 1]) - pos.index_select(0, edge_index[:, 0])
     if edge_diff is None:
         return raw
     if edge_diff.requires_grad:

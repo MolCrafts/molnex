@@ -114,22 +114,6 @@ def _one_pair_kwargs(*, r: float = R_MIN) -> dict[str, torch.Tensor]:
     }
 
 
-def _from_positions(positions: torch.Tensor, pair_index: torch.Tensor) -> dict[str, object]:
-    """The two geometry arguments :meth:`LJCutPotential.energy_forces` takes.
-
-    That method no longer sees the positions: it takes the separation vectors,
-    so direction and distance always come out of the *same* vector (under a
-    cell that vector is the minimum image, which the raw difference is not),
-    and an explicit ``n_atoms`` for the force buffer it scatters into. These
-    fixtures are all open-boundary, so ``pos[j] - pos[i]`` is that vector and
-    the values below are unchanged.
-    """
-    return {
-        "pair_vectors": positions[pair_index[:, 1]] - positions[pair_index[:, 0]],
-        "n_atoms": int(positions.shape[0]),
-    }
-
-
 def _sum(halves: tuple[torch.Tensor, torch.Tensor]) -> torch.Tensor:
     """``repulsion + dispersion`` — the full LJ energy, autograd graph intact."""
     repulsion, dispersion = halves
@@ -152,12 +136,12 @@ def _dedr(potential: LJCutPotential, r: float) -> float:
 
 def _two_atom_energy_force(potential: LJCutPotential, r: float) -> tuple[float, float]:
     """``(E, F_x)`` of a two-atom pair at separation ``r`` along x̂."""
-    positions = torch.tensor([[0.0, 0.0, 0.0], [r, 0.0, 0.0]], dtype=DTYPE)
+    positions = torch.tensor([[0.0, 0.0, 0.0], [r, 0.0, 0.0]], dtype=DTYPE, requires_grad=True)
     kwargs = _one_pair_kwargs(r=r)
-    halves, forces = potential.energy_forces(
-        **_from_positions(positions, kwargs["pair_index"]), **kwargs
-    )
-    return _total(halves), float(forces[0, 0])
+    kwargs["distances"] = (positions[1] - positions[0]).norm().reshape(1)
+    energy = _sum(potential.energy(**kwargs))
+    (gradient,) = torch.autograd.grad(energy, positions)
+    return float(energy), float(-gradient[0, 0])
 
 
 class TestLJCutPotential:
@@ -166,19 +150,6 @@ class TestLJCutPotential:
         repulsion, dispersion = LJCutPotential(cutoff=10.0).energy(**_one_pair_kwargs())
         assert float(repulsion) == pytest.approx(EPSILON, abs=1e-12)
         assert float(dispersion) == pytest.approx(-2.0 * EPSILON, abs=1e-12)
-
-    def test_energy_forces_returns_the_same_pair_alongside_the_forces(self) -> None:
-        """``((rep, disp), forces)`` — the two entry points may not disagree."""
-        potential = LJCutPotential(cutoff=10.0)
-        positions = torch.tensor([[0.0, 0.0, 0.0], [0.9 * R_MIN, 0.0, 0.0]], dtype=DTYPE)
-        kwargs = _one_pair_kwargs(r=0.9 * R_MIN)
-        (repulsion, dispersion), forces = potential.energy_forces(
-            **_from_positions(positions, kwargs["pair_index"]), **kwargs
-        )
-        expected_repulsion, expected_dispersion = potential.energy(**kwargs)
-        assert float(repulsion) == pytest.approx(float(expected_repulsion), abs=1e-10)
-        assert float(dispersion) == pytest.approx(float(expected_dispersion), abs=1e-10)
-        assert forces.shape == (2, 3)
 
     # --- combining rule (composable-a0-debt-01, F24) ---
 
@@ -206,34 +177,6 @@ class TestLJCutPotential:
         assert float(_cross_pair_energy(LJCutPotential(cutoff=R_CUT))) == pytest.approx(
             0.0, abs=1e-14
         )
-
-    def test_analytic_forces_match_autograd_under_geometric_mixing(self) -> None:
-        """The closed-form ``dE/dr`` reads the same ``ε_ij`` / ``σ_ij`` the energy did.
-
-        The analytic force path mixes a second time (:meth:`energy_forces`
-        computes its own ``sr6``), so a rule threaded into only one of the two
-        entry points gives forces that are not the gradient of the energy the
-        same call returns — an MD run that pumps energy, which is finding F27
-        all over again with a different cause.
-        """
-        potential = LJCutPotential(cutoff=R_CUT, mixing=MixingRule.GEOMETRIC)
-        positions = torch.tensor([[0.0, 0.0, 0.0], [CROSS_R, 0.0, 0.0]], dtype=DTYPE)
-        pair_index = torch.tensor([[0, 1]], dtype=torch.long)
-        _, analytic = potential.energy_forces(
-            n_atoms=2,
-            pair_index=pair_index,
-            pair_vectors=positions[pair_index[:, 1]] - positions[pair_index[:, 0]],
-            distances=torch.tensor([CROSS_R], dtype=DTYPE),
-            epsilon=torch.tensor(CROSS_EPSILON, dtype=DTYPE),
-            sigma=torch.tensor(CROSS_SIGMA, dtype=DTYPE),
-            scales=torch.ones(1, dtype=DTYPE),
-            num_graphs=1,
-        )
-
-        leaf = positions.clone().requires_grad_(True)
-        energy = _cross_pair_energy(potential, distances=(leaf[1] - leaf[0]).norm().reshape(1))
-        (autograd,) = torch.autograd.grad(energy, leaf)
-        assert torch.allclose(analytic, -autograd, atol=1e-10, rtol=0.0)
 
     # --- quintic switch (composable-a0-02, S8 gate 2) ---
 
@@ -279,28 +222,6 @@ class TestLJCutPotential:
         assert abs(e_inside - e_outside) < 1e-10
         assert abs(f_inside - f_outside) < 1e-8
 
-    def test_analytic_forces_match_autograd_inside_the_switching_window(self) -> None:
-        """``dS/dr`` is in the closed form, not only in the energy.
-
-        Dropping the ``E·dS/dr`` term leaves an energy that tapers and a force
-        that does not — a non-conservative model that silently heats an MD run.
-        """
-        potential = LJCutPotential(cutoff=R_CUT, switch_start=R_SWITCH)
-        r = 0.5 * (R_SWITCH + R_CUT)
-        positions = torch.tensor([[0.0, 0.0, 0.0], [r, 0.0, 0.0]], dtype=DTYPE)
-        window = _one_pair_kwargs(r=r)
-        _, analytic = potential.energy_forces(
-            **_from_positions(positions, window["pair_index"]), **window
-        )
-
-        leaf = positions.clone().requires_grad_(True)
-        distances = (leaf[1] - leaf[0]).norm().reshape(1)
-        kwargs = _one_pair_kwargs(r=r)
-        kwargs["distances"] = distances
-        energy = _sum(potential.energy(**kwargs))
-        (autograd,) = torch.autograd.grad(energy, leaf)
-        assert torch.allclose(analytic, -autograd, atol=1e-8, rtol=0.0)
-
     # --- fixed-capacity lists (composable-a0-02) ---
 
     def test_masked_pairs_contribute_exactly_zero(self) -> None:
@@ -321,24 +242,22 @@ class TestLJCutPotential:
         masked = _total(potential.energy(**padded))
         assert masked == pytest.approx(_total(potential.energy(**_one_pair_kwargs())), abs=1e-14)
 
-        (_, _), forces = potential.energy_forces(
-            **_from_positions(positions, padded["pair_index"]), **padded
-        )
-        assert torch.equal(forces[2], torch.zeros(3, dtype=DTYPE))
+        leaf = positions.clone().requires_grad_(True)
+        padded["distances"] = (
+            leaf[padded["pair_index"][:, 1]] - leaf[padded["pair_index"][:, 0]]
+        ).norm(dim=-1)
+        (gradient,) = torch.autograd.grad(_sum(potential.energy(**padded)), leaf)
+        assert torch.equal(gradient[2], torch.zeros(3, dtype=DTYPE))
 
     @pytest.mark.slow
-    def test_energy_forces_has_no_graph_breaks_on_a_masked_padded_list(self) -> None:
+    def test_energy_has_no_graph_breaks_on_a_masked_padded_list(self) -> None:
         """Multiplicative mask, no ``pair_index[within]`` — one dynamo graph."""
         from molix.compile import Compiler
 
         potential = LJCutPotential(cutoff=R_CUT, switch_start=R_SWITCH)
-        positions = torch.tensor(
-            [[0.0, 0.0, 0.0], [R_MIN, 0.0, 0.0], [0.0, R_MIN, 0.0]], dtype=DTYPE
-        )
         pair_index = torch.tensor([[0, 1], [0, 2], [0, 0], [0, 0]], dtype=torch.long)
         explanation = Compiler.explain(
-            potential.energy_forces,
-            **_from_positions(positions, pair_index),
+            potential.energy,
             pair_index=pair_index,
             distances=torch.tensor([R_MIN, R_MIN, 1.0, 1.0], dtype=DTYPE),
             epsilon=torch.full((3,), EPSILON, dtype=DTYPE),

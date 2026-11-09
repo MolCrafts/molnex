@@ -1,7 +1,7 @@
 """Single-transform profiler.
 
 Times one transform in complete isolation. Dispatch is **structural**, so any
-object works: a :class:`~molix.data.NeighborList`, a
+object works: a :class:`~molix.neighbor.NeighborList`, a
 :class:`~molix.data.task.BatchTask`, or a plain callable. Samples come from
 anything with ``__len__`` / ``__getitem__`` — a
 :class:`~molix.profiler.mock.MockSource` or a real dataset source.

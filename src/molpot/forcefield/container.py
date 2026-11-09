@@ -647,8 +647,8 @@ class ForceField(MolpyForceField):
         del frame
         return Potentials(self, **kwargs)
 
-    def neighbor_list(self, *, pbc: bool = False, max_num_pairs: int = 512) -> NeighborList:
-        """The :class:`~molix.data.NeighborList` this field is priced against (F21).
+    def neighbor_list(self, *, pbc: bool = False, max_pairs: int | None = None) -> NeighborList:
+        """The :class:`~molix.neighbor.NeighborList` this field is priced against (F21).
 
         Since ``composable-a0-03b`` molpot consumes a placed ``pairs`` namespace
         and never enumerates one: the live pair set of every nonbonded term *is*
@@ -686,16 +686,13 @@ class ForceField(MolpyForceField):
         ``3 × smearing`` real-space split — or the moment the truncation is,
         ``def_pairstyle("coulomb", cutoff=…)``.
 
-        ``symmetry`` is not an argument, because only one value of it is alive:
-        :meth:`Potentials._placed_pairs` prices the ``source < target`` half of
-        a bidirectional list, and ``NeighborList(symmetry=False)`` emits the
-        *other* half, which every pair term multiplies by an all-false mask —
-        an energy of exactly zero, refused at
-        :meth:`Potentials.bind_topology` since ``composable-a0-03b`` rather
-        than run (ledger finding **F22**). So the list handed out here is
-        always full bidirectional.
+        ``half`` is not an argument: :meth:`Potentials._placed_pairs` prices the
+        ``source < target`` rows of whatever list the batch carries, which a
+        full bidirectional list holds for every pair (ledger finding **F22**),
+        and a model sharing the batch reads both directions. So the list handed
+        out here is always full bidirectional.
 
-        ``pbc`` and ``max_num_pairs`` are properties of the *data*, not of the
+        ``pbc`` and ``max_pairs`` are properties of the *data*, not of the
         model: the same parameters price an isolated molecule and a periodic
         box, and the pair buffer is sized by the systems being batched. They are
         forwarded so a caller never has to rebuild the list by hand to change
@@ -703,8 +700,8 @@ class ForceField(MolpyForceField):
         its force field does not run at.
 
         **What this list does not carry.**
-        :meth:`molix.data.NeighborList.execute` writes ``edges.pair_index``,
-        ``edges.pair_diff`` and ``edges.pair_dist`` — no ``edges.shifts``, the
+        :meth:`molix.neighbor.NeighborList.execute` writes ``pairs.pair_index``,
+        ``pairs.pair_diff`` and ``pairs.pair_dist`` — no ``pairs.shifts``, the
         per-pair lattice remainder in Å. Energies and forces are exact without
         it, but :meth:`Potentials.energy` refuses a batch under a strain
         variable (a virial) that has none, because the remainder it would
@@ -714,15 +711,15 @@ class ForceField(MolpyForceField):
 
         Args:
             pbc: Whether the batched systems are periodic — both the boundary
-                the list itself applies (minimum image against ``graphs.cell``
-                ``(B, 3, 3)`` in Å) and the statement of which Coulomb term the
-                model will run.
-            max_num_pairs: Half-pair buffer the C++ kernel is given, a count
-                rather than a length; the list grows it to ``N(N-1)/2`` when a
-                system needs more.
+                the list itself applies (every image within the radius, against
+                ``graphs.cell`` ``(B, 3, 3)`` in Å) and the statement of which
+                Coulomb term the model will run.
+            max_pairs: Rows the search is first sized for, a cost hint only
+                (:class:`molix.neighbor.NeighborList`); ``None`` sizes it on the
+                first batch.
 
         Returns:
-            The list, at ``cutoff`` in Å and ``symmetry=True``, ready to mount
+            The list, at ``cutoff`` in Å, full bidirectional, ready to mount
             as a :class:`~molix.data.task.BatchTask` (``DataModule(...,
             batch_tasks=[ff.neighbor_list(), TotalCharge()])``) or to
             ``execute`` on a batch at a collate site that bypasses one.
@@ -739,7 +736,7 @@ class ForceField(MolpyForceField):
         References:
             ``.claude/notes/composable-potentials.md`` — findings **F21** (the
             scripts that built lists at a radius their field did not run at),
-            **F22** (why ``symmetry=False`` reads as dead) and **F13** (the
+            **F22** (which orientation is priced) and **F13** (the
             missing ``shifts`` and the virial).
         """
         method = self._nonbonded_method_record()
@@ -779,12 +776,7 @@ class ForceField(MolpyForceField):
                     "build the list at that radius"
                 )
             raise ValueError("no pair style declared: nothing to price")
-        return NeighborList(
-            cutoff=max(radii),
-            max_num_pairs=max_num_pairs,
-            pbc=pbc,
-            symmetry=True,
-        )
+        return NeighborList(max(radii), pbc=pbc, max_pairs=max_pairs)
 
     def assign_types(
         self,

@@ -1,67 +1,78 @@
 # Build a Potential
 
-This tutorial calls a Lennard-Jones potential directly, then shows how it fits
-into `PotentialComposer`.
+This tutorial prices a Lennard-Jones pair list, then sums that term through
+`Potentials`.
 
-## 1. Call a Potential Term
+## 1. Call a pair style
+
+`LJCut` is `pair lj/cut`: `4 εᵢⱼ [(σᵢⱼ/r)¹² − (σᵢⱼ/r)⁶]` inside the cutoff,
+weighted by the pair's `special_bonds` entry. `energy(frame)` writes
+`atoms.energy` `(N,)` and `graphs.energy` `(B,)`. Parameters come from the
+frame's per-atom columns.
 
 ```python
 import torch
-from molpot.potentials import LJ126
-
-potential = LJ126()
-
-distance = torch.rand(40) + 0.5
-epsilon_ij = torch.full((40,), 0.1)
-sigma_ij = torch.full((40,), 3.0)
-
-energy = potential(
-    distance=distance,
-    epsilon_ij=epsilon_ij,
-    sigma_ij=sigma_ij,
-    num_graphs=1,
-)
-
-print(energy.shape)  # torch.Size([]) — summed; pass pair_batch=... for one energy per graph
-```
-
-## 2. Compose Learned Parameters
-
-`PotentialComposer` predicts per-atom parameters, mixes them into per-pair
-parameters, and evaluates one or more potential terms. It is a
-`molix.autograd.Potential`: `energy(frame)` writes the energy in place on a
-post-collate batch, and `forward` adds the derivatives `wrt` names.
-
-```python
 from tensordict import TensorDict
 
-from molpot.composition import LJParameterHead, PotentialComposer
+from molpot.potentials import LJCut
 
-composer = PotentialComposer(
-    head=LJParameterHead(feature_dim=64, hidden_dim=64, dtype=torch.float64),
-    potentials={"lj126": LJ126()},
-    wrt=("atoms.pos",),
+lj = LJCut(cutoff=8.0, special=(0.0, 0.0, 0.5))
+
+n = 4
+pos = torch.tensor(
+    [[0.0, 0.0, 0.0], [3.5, 0.0, 0.0], [0.0, 3.5, 0.0], [3.5, 3.5, 0.0]],
+    dtype=torch.float64,
 )
-
-pair_index = torch.stack([torch.arange(11), torch.arange(1, 12)], dim=1)  # a chain, (E, 2)
+# One row per neighbour, source < target. relation 0 is an unbonded pair.
+pairs = torch.tensor([[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]])
 frame = TensorDict(
-    atoms=TensorDict(
-        Z=torch.full((12,), 6),
-        pos=torch.arange(12, dtype=torch.float64).unsqueeze(1) * torch.tensor([[1.5, 0.0, 0.0]], dtype=torch.float64),
-        batch=torch.zeros(12, dtype=torch.long),
-        node_features=torch.randn(12, 64, dtype=torch.float64),
-        batch_size=[12],
-    ),
-    pairs=TensorDict(pair_index=pair_index, batch_size=[11]),
-    graphs=TensorDict(batch_size=[1]),
+    {
+        "atoms": TensorDict(
+            {
+                "pos": pos,
+                "epsilon": torch.full((n,), 0.1, dtype=torch.float64),
+                "sigma": torch.full((n,), 3.0, dtype=torch.float64),
+                "batch": torch.zeros(n, dtype=torch.long),
+            },
+            batch_size=[n],
+        ),
+        "pairs": TensorDict(
+            {
+                "pair_index": pairs,
+                "relation": torch.zeros(pairs.shape[0], dtype=torch.long),
+            },
+            batch_size=[pairs.shape[0]],
+        ),
+        "graphs": TensorDict({}, batch_size=[1]),
+    },
     batch_size=[],
 )
 
-frame = composer(frame)
-print(frame["graphs", "energy"].shape)        # (1,)
-print(frame["graphs", "energy_lj126"].shape)  # (1,), one column per term
-print(frame["atoms", "forces"].shape)         # (12, 3)
+frame = lj.energy(frame)
+print(frame["graphs", "energy"].shape)  # (1,)
 ```
+
+`special=(w12, w13, w14)` is indexed by `pairs.relation`. Relation `0` is
+always weight 1.
+
+## 2. Sum terms
+
+`Potentials` holds any potentials and owns the sum. Each member still writes
+its own `graphs.energy_<key>`; the collection replaces `atoms.energy` and
+`graphs.energy` with the totals. `forward` adds the derivatives `wrt` names.
+
+```python
+from molpot.potentials import Potentials
+
+pots = Potentials({"lj": lj}, wrt=("atoms.pos",))
+frame = pots(frame)
+print(frame["graphs", "energy"].shape)     # (1,)
+print(frame["graphs", "energy_lj"].shape)  # (1,), one column per member
+print(frame["atoms", "forces"].shape)      # (4, 3)
+```
+
+`Potentials.from_forcefield(ff)` builds the same collection from a molpy
+force field, one member per non-atom style.
 
 ## Next Steps
 

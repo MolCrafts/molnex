@@ -27,7 +27,7 @@ from typing import Final
 
 # Project minimums — kept in sync with ``pyproject.toml``.
 MIN_PYTHON: Final[tuple[int, int]] = (3, 10)
-MIN_TORCH: Final[tuple[int, int]] = (2, 10)
+MIN_TORCH: Final[tuple[int, int]] = (2, 15)
 
 # Required runtime deps probed by :meth:`Doctor._check_core_deps`.
 # (import name, distribution name shown on failure).
@@ -41,7 +41,7 @@ _CORE_DEPS: Final[tuple[tuple[str, str], ...]] = (
 )
 
 # Canonical native op used to confirm the C++ library loaded + registered.
-_PROBE_OP: Final[str] = "get_neighbor_pairs"
+_PROBE_OP: Final[str] = "neighbor_pairs"
 
 
 class Status(Enum):
@@ -152,7 +152,7 @@ class Doctor:
     def _check_torch(self) -> CheckResult:
         if _util.find_spec("torch") is None:
             return CheckResult(
-                "PyTorch", Status.FAIL, "not installed", hint="pip install 'torch>=2.10'"
+                "PyTorch", Status.FAIL, "not installed", hint="pip install 'torch>=2.15'"
             )
         import torch
 

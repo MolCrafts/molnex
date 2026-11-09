@@ -66,7 +66,7 @@ graphs                    batch_size=[B]
 ```
 
 A dataset carries no neighbor graph; `NeighborList` builds it on every
-collated batch as a batch task. Its default `symmetry=True` gives the full
+collated batch as a batch task. Its default (`half=False`) gives the full
 bidirectional list Allegro needs:
 
 ```python

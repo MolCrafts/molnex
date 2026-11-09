@@ -110,6 +110,11 @@ class PMECalculator(Calculator):
                 a fast FFT).
         """
         self._bound_ns_mesh = (int(ns_mesh[0]), int(ns_mesh[1]), int(ns_mesh[2]))
+        # Adopted now, eagerly: left to the first call, the interpolator and the
+        # filter would build their shape tensor inside a traced region, and an
+        # exported program would carry it as a fake constant.
+        self.mesh_interpolator.update(ns_mesh=self._bound_ns_mesh)
+        self.kspace_filter.update(self._bound_ns_mesh)
 
     def _compute_kspace(
         self,

@@ -1226,7 +1226,7 @@ class TestPotentials:
 
         ``molpot`` is downstream of ``molix`` in the dependency graph and does
         not own pair enumeration: the cutoff graph is built by
-        :class:`molix.data.NeighborList` on the training path and by
+        :class:`molix.neighbor.NeighborList` on the training path and by
         :class:`molix.md.NeighborList` on the MD path. A ``Potentials`` that
         silently enumerated its own all-pairs list when the batch arrived
         without one answered with a *different* neighbour set than the model
@@ -1244,7 +1244,7 @@ class TestPotentials:
         with pytest.raises(ValueError) as excinfo:
             potentials.calc_energy(bare)
         message = str(excinfo.value)
-        assert "molix.data.NeighborList" in message
+        assert "molix.neighbor.NeighborList" in message
         assert "molix.md.NeighborList" in message
 
     def test_placed_pairs_returns_the_list_at_capacity_with_a_live_mask(self) -> None:
@@ -1259,7 +1259,7 @@ class TestPotentials:
         data, which is a graph break on the compiled force path.
 
         The list carries ``pair_diff`` beside ``pair_dist`` because that is
-        what :class:`molix.data.NeighborList` writes and because an
+        what :class:`molix.neighbor.NeighborList` writes and because an
         ``pair_dist``-only list is refused
         (:meth:`test_placed_pairs_refuses_an_edge_dist_only_list`); the
         capacity / mask contract asserted here is independent of which geometry
@@ -1298,7 +1298,7 @@ class TestPotentials:
         ``dE/dpos`` is structurally zero: such a batch used to price a finite
         energy and hand back **zero forces**, silently, which is the worst
         possible failure on an MD path. Nothing in the tree produces this list
-        either — :class:`molix.data.NeighborList` writes ``pair_diff`` beside
+        either — :class:`molix.neighbor.NeighborList` writes ``pair_diff`` beside
         ``pair_dist`` and :class:`molix.md.NeighborList` writes ``shifts`` as
         well — so the only reachable caller was a hand-built dict.
 
@@ -1386,7 +1386,7 @@ class TestPotentials:
     def test_placed_pairs_on_an_empty_list_is_empty_not_absent(self) -> None:
         """A list with no rows means "no pair in range", never "no list".
 
-        :class:`molix.data.NeighborList` returns zero rows for a system whose
+        :class:`molix.neighbor.NeighborList` returns zero rows for a system whose
         atoms are all outside the cutoff, and that is a perfectly ordinary
         batch — the pair terms must price it at zero. Only a *missing* ``pairs``
         namespace is the fail-closed case

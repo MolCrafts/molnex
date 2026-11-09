@@ -56,6 +56,6 @@ class TestImproperPeriodic:
             "periodicity": torch.tensor([2.0, 3.0], dtype=torch.float64),
             "phase": torch.tensor([180.0, 23.0], dtype=torch.float64),
         }
-        explanation = Compiler.explain(kernel, chain_batch(), **parameters)
+        explanation = Compiler.explain(kernel.graph_energy, chain_batch(), **parameters)
         assert explanation.graph_count == 1
         assert explanation.graph_break_count == 0, explanation.break_sites

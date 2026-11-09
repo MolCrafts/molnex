@@ -2,10 +2,45 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import math
 import random
 from collections.abc import Sequence
 
-__all__ = ["group_split_indices"]
+__all__ = ["HashGroupSplit", "group_split_indices"]
+
+
+class HashGroupSplit:
+    """Append-stable split membership from SHA256(salt, typed group identity).
+
+    Ratios are probability intervals, not exact counts. Save this configuration
+    and actual IDs with the dataset. The caller supplies canonical chemical
+    groups; source UUIDs are not assumed to be chemical identities.
+    """
+
+    def __init__(self, *, salt: str, ratios=(0.8, 0.1, 0.1)) -> None:
+        if len(ratios) != 3 or any(not math.isfinite(r) or r < 0 for r in ratios):
+            raise ValueError("three finite, nonnegative split ratios required")
+        if not math.isclose(sum(ratios), 1.0, rel_tol=0, abs_tol=1e-12):
+            raise ValueError("split ratios must sum to one")
+        if not isinstance(salt, str) or not salt:
+            raise ValueError("a nonempty split salt is required")
+        self.salt = salt
+        self.ratios = tuple(ratios)
+
+    def indices(self, group_ids: Sequence[str | int]) -> tuple[list[int], list[int], list[int]]:
+        """Return indices without dependence on input order or dataset size."""
+        result = ([], [], [])
+        for i, group in enumerate(group_ids):
+            if type(group) not in (str, int):
+                raise TypeError("group IDs must be strings or integers")
+            payload = json.dumps([self.salt, group], ensure_ascii=False, separators=(",", ":"))
+            value = int.from_bytes(hashlib.sha256(payload.encode()).digest()[:8], "big")
+            first = int(self.ratios[0] * (1 << 64))
+            second = int((self.ratios[0] + self.ratios[1]) * (1 << 64))
+            result[0 if value < first else 1 if value < second else 2].append(i)
+        return result
 
 
 def group_split_indices(

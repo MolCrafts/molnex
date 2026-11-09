@@ -416,7 +416,7 @@ def _periodic_batch(
     """One periodic molecule: ``atoms`` + ``graphs.cell`` + ``pairs`` (+ topology).
 
     The ``pairs`` namespace is built by :func:`place_edges`, which routes the
-    cell into :class:`molix.data.NeighborList` under ``pbc=True`` — the same
+    cell into :class:`molix.neighbor.NeighborList` under ``pbc=True`` — the same
     minimum-image half list the deleted molpot enumerator produced from molpy's
     ``NeighborQuery``, verified pair-for-pair on every geometry in this file
     (``composable-a0-03b``).

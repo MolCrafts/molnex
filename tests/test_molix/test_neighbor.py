@@ -1,13 +1,11 @@
-"""Unit tests for :class:`molix.neighbor.NeighborList`.
+"""Unit tests for :mod:`molix.neighbor`.
 
-Sign-invariant pins for the edge geometry (pair_diff / pair_dist): guards the
-load-bearing convention that survives the bond_*→edge_* rename,
-``pair_diff[e] = pos[target] - pos[source]`` and, under ``symmetry=True``,
-the reverse edge carries the exact negation (spherical-harmonic parity
-``Y_l(-r) = (-1)^l Y_l(r)``). See spec graph-connectivity-alignment-02-rename.
-
-``TestNeighborList`` moved here from ``test_data/test_transform.py`` with the
-class (spec molix-data-dissolution-03-transforms).
+``TestNeighborList`` pins what the module adds on top of the search op — real
+rows only, the capacity as a pure cost hint, ``pair_diff`` under the Edge
+Convention with the lattice shift folded in, and the refusals.
+``TestNeighborPairsOp`` owns which pairs exist (an independent dense reference,
+every periodic image, CPU == CUDA); ``TestDenseNeighborList`` the padded dense
+alternative.
 """
 
 import re
@@ -19,19 +17,20 @@ from tensordict import TensorDict
 
 from molix.neighbor import DenseNeighborList, NeighborList
 
-#: The two backends of ``torch.ops.molix.get_neighbor_pairs``.
+#: The two backends of ``torch.ops.molix.get_neighbor_pairs`` (MD's backend until molpy.md).
 _KERNELS = Path(__file__).resolve().parents[2] / "csrc/molix/src/neighbors"
 
 
-def _one_graph(pos: torch.Tensor, cell: torch.Tensor | None = None) -> TensorDict:
-    """Wrap one molecule's positions as the collated batch the task consumes."""
-    n = int(pos.shape[0])
-    graphs: dict = {"num_atoms": torch.tensor([n])}
+def _frame(pos: torch.Tensor, num_atoms: list[int], cell: torch.Tensor | None = None) -> TensorDict:
+    """A collated batch of ``len(num_atoms)`` contiguous graphs."""
+    counts = torch.tensor(num_atoms)
+    graphs: dict = {"num_atoms": counts}
     if cell is not None:
-        graphs["cell"] = cell.unsqueeze(0)
+        graphs["cell"] = cell.expand(len(num_atoms), 3, 3)
+    membership = torch.repeat_interleave(torch.arange(len(num_atoms)), counts)
     return TensorDict(
-        atoms=TensorDict({"pos": pos, "batch": torch.zeros(n, dtype=torch.long)}, batch_size=[n]),
-        graphs=TensorDict(graphs, batch_size=[1]),
+        atoms=TensorDict({"pos": pos, "batch": membership}, batch_size=[pos.shape[0]]),
+        graphs=TensorDict(graphs, batch_size=[len(num_atoms)]),
         pairs=TensorDict({}, batch_size=[0]),
         batch_size=[],
     )
@@ -57,491 +56,88 @@ def test_pair_enumeration_indexes_in_64_bit():
     assert "dtype(kInt32))" not in cpu.split("Tensor neighbors")[0]
 
 
-def _triangle():
-    positions = torch.tensor(
-        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-        dtype=torch.float32,
-    )
-    return {"Z": torch.tensor([8, 1, 1]), "pos": positions, "targets": {"U0": torch.tensor([0.0])}}
-
-
-def test_edge_diff_is_target_minus_source():
-    sample = _triangle()
-    pos = sample["pos"]
-    for symmetry in (True, False):
-        out = NeighborList(cutoff=2.0, max_num_pairs=10, symmetry=symmetry)(
-            _one_graph(sample["pos"], sample.get("cell"))
-        )
-        pair_index = out["pairs", "pair_index"]
-        expected = pos[pair_index[:, 1]] - pos[pair_index[:, 0]]
-        assert torch.allclose(out["pairs", "pair_diff"], expected, atol=1e-5)
-        assert torch.allclose(out["pairs", "pair_dist"], expected.norm(dim=1), atol=1e-5)
-
-
-def test_symmetry_appends_reverse_edge_with_negated_edge_diff():
-    sample = _triangle()
-    out = NeighborList(cutoff=2.0, max_num_pairs=10, symmetry=True)(
-        _one_graph(sample["pos"], sample.get("cell"))
-    )
-    pair_index = out["pairs", "pair_index"]
-    pair_diff = out["pairs", "pair_diff"]
-    n_pairs = pair_index.shape[0] // 2
-
-    # Reverse edges are appended after the forward half: row k and row k+n_pairs
-    # are (src→tgt) and (tgt→src) of the same pair, with negated displacement.
-    fwd, rev = pair_index[:n_pairs], pair_index[n_pairs:]
-    assert torch.equal(rev, fwd[:, [1, 0]])
-    assert torch.allclose(pair_diff[n_pairs:], -pair_diff[:n_pairs], atol=1e-6)
-
-
-def _compute_neighbor_list_naive(positions: torch.Tensor, cutoff: float):
-    """Upper-triangle (i > j) reference pairs + distances via O(N^2) scan."""
-    diff = positions.unsqueeze(0) - positions.unsqueeze(1)
-    dist = torch.norm(diff, dim=2)
-    mask = (dist < cutoff) & (dist > 0)
-    i_idx, j_idx = torch.where(mask)
-    valid = i_idx > j_idx
-    i_idx = i_idx[valid]
-    j_idx = j_idx[valid]
-    edge_vec = positions[i_idx] - positions[j_idx]
-    pair_dist = dist[i_idx, j_idx]
-    return i_idx, j_idx, edge_vec, pair_dist
-
-
 class TestNeighborList:
-    def test_small_system_pairs_symmetric_default(self):
-        """Default ``symmetry=True`` returns full bidirectional edges.
-
-        Every upper-triangle pair from the naive reference must appear in
-        both directions, so ``E == 2 * n_pairs`` and every distance is
-        duplicated. This is the Allegro / MACE-facing production path.
-        """
-        positions = torch.tensor(
-            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            dtype=torch.float32,
-        )
-        sample = {
-            "Z": torch.tensor([8, 1, 1]),
-            "pos": positions,
-            "targets": {"U0": torch.tensor([0.0])},
-        }
-
-        result = NeighborList(cutoff=2.0, max_num_pairs=10)(
-            _one_graph(sample["pos"], sample.get("cell"))
-        )
-        pair_index = result["pairs", "pair_index"]
-
-        ref_i, ref_j, _, ref_dist = _compute_neighbor_list_naive(positions, 2.0)
-        assert pair_index.ndim == 2 and pair_index.shape[1] == 2
-        assert pair_index.shape[0] == 2 * ref_i.numel()
-
-        pairs = {(int(a), int(b)) for a, b in pair_index.tolist()}
-        for a, b in zip(ref_i.tolist(), ref_j.tolist()):
-            assert (a, b) in pairs and (b, a) in pairs
-
-        doubled = torch.cat([ref_dist, ref_dist]).sort().values
-        assert torch.allclose(result["pairs", "pair_dist"].sort().values, doubled, atol=1e-5)
-
-    def test_small_system_pairs_half(self):
-        """With ``symmetry=False`` the output matches the upper-triangle reference."""
-        positions = torch.tensor(
-            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            dtype=torch.float32,
-        )
-        sample = {
-            "Z": torch.tensor([8, 1, 1]),
-            "pos": positions,
-            "targets": {"U0": torch.tensor([0.0])},
-        }
-
-        result = NeighborList(cutoff=2.0, max_num_pairs=10, symmetry=False)(
-            _one_graph(sample["pos"], sample.get("cell"))
-        )
-        pair_index = result["pairs", "pair_index"]
-
-        ref_i, ref_j, _, ref_dist = _compute_neighbor_list_naive(positions, 2.0)
-        assert pair_index.shape == (ref_i.numel(), 2)
-        assert torch.allclose(
-            result["pairs", "pair_dist"].sort().values, ref_dist.sort().values, atol=1e-5
-        )
-
-    def test_bond_diff_source_to_target_convention(self):
-        """``pair_diff[k] == pos[target_k] - pos[source_k]`` for every edge.
-
-        Locks in the edge convention documented in CLAUDE.md: pair_index[:,0]
-        is the source, pair_index[:,1] is the target, and pair_diff points
-        source → target. Required by SphericalHarmonics and cuEquivariance.
-        """
-        positions = torch.tensor(
-            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            dtype=torch.float32,
-        )
-        sample = {
-            "Z": torch.tensor([8, 1, 1]),
-            "pos": positions,
-            "targets": {"U0": torch.tensor([0.0])},
-        }
-
-        # Test both modes to make sure the convention holds bidirectionally.
-        for symmetry in (True, False):
-            result = NeighborList(
-                cutoff=2.0,
-                max_num_pairs=10,
-                symmetry=symmetry,
-            )(_one_graph(sample["pos"], sample.get("cell")))
-            pair_index = result["pairs", "pair_index"]
-            expected = positions[pair_index[:, 1]] - positions[pair_index[:, 0]]
-            assert torch.allclose(result["pairs", "pair_diff"], expected, atol=1e-5), (
-                f"pair_diff violates source→target convention (symmetry={symmetry})"
-            )
-
-    def test_cutoff_behavior(self):
-        positions = torch.tensor(
-            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [3.0, 0.0, 0.0]],
-            dtype=torch.float32,
-        )
-        sample = {
-            "Z": torch.tensor([1, 1, 1]),
-            "pos": positions,
-            "targets": {"U0": torch.tensor([0.0])},
-        }
-
-        result = NeighborList(cutoff=2.0, max_num_pairs=10)(
-            _one_graph(sample["pos"], sample.get("cell"))
-        )
-        assert torch.all(result["pairs", "pair_dist"] <= 2.0)
-
-    def test_task_id_deterministic(self):
-        t1 = NeighborList(cutoff=5.0, max_num_pairs=512)
-        t2 = NeighborList(cutoff=5.0, max_num_pairs=512)
-        assert t1.task_id == t2.task_id
-
-        t3 = NeighborList(cutoff=6.0)
-        assert t1.task_id != t3.task_id
-
-    def test_result_is_independent_of_max_num_pairs_buffer(self):
-        """Buffer size is an allocation detail, never a result detail.
-
-        ``execute`` grows the kernel buffer to ``N(N-1)/2`` whenever the
-        caller's ``max_num_pairs`` is smaller, so a tight explicit buffer, the
-        512 default, and the "all pairs" sentinel ``-1`` must all produce the
-        byte-identical edge tensors.
-        """
-        pos = torch.tensor(
-            [
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-                [0.0, 0.0, 1.0],
-            ],
-            dtype=torch.float64,
-        )
-        sample = {"Z": torch.tensor([8, 1, 1, 1]), "pos": pos}
-
-        # half_complete = 4*3/2 = 6; buffers below/above/at that, plus -1.
-        outs = [
-            NeighborList(cutoff=2.0, max_num_pairs=m, symmetry=False)(
-                _one_graph(sample["pos"], sample.get("cell"))
-            )
-            for m in (1, 6, 512, -1)
-        ]
-        reference = outs[0]
-        assert reference["pairs", "pair_index"].shape == (6, 2)
-        for out in outs[1:]:
-            assert torch.equal(out["pairs", "pair_index"], reference["pairs", "pair_index"])
-            assert torch.equal(out["pairs", "pair_diff"], reference["pairs", "pair_diff"])
-            assert torch.equal(out["pairs", "pair_dist"], reference["pairs", "pair_dist"])
-
-    def test_tight_max_num_pairs_is_auto_grown_to_complete_half_pairs(self):
-        """A 1-slot buffer on a fully connected 4-atom system still finds 6 pairs.
-
-        Pins the auto-sizing branch itself (``half_complete > max_num_pairs``):
-        the returned pair count follows the geometry, not the buffer request.
-        """
-        pos = torch.tensor(
-            [
-                [0.0, 0.0, 0.0],
-                [0.5, 0.0, 0.0],
-                [0.0, 0.5, 0.0],
-                [0.0, 0.0, 0.5],
-            ],
-            dtype=torch.float64,
-        )
-        sample = {"Z": torch.ones(4, dtype=torch.long), "pos": pos}
-
-        out = NeighborList(cutoff=5.0, max_num_pairs=1, symmetry=False)(
-            _one_graph(sample["pos"], sample.get("cell"))
-        )
-
-        assert out["pairs", "pair_index"].shape == (6, 2)
-        assert {(int(a), int(b)) for a, b in out["pairs", "pair_index"].tolist()} == {
-            (1, 0),
-            (2, 0),
-            (2, 1),
-            (3, 0),
-            (3, 1),
-            (3, 2),
-        }
-
-    def test_buffer_overflow_raises_runtime_error(self, monkeypatch: pytest.MonkeyPatch):
-        """The overflow guard raises ``RuntimeError`` with actionable text.
-
-        The guard compares the kernel's reported ``num_pairs`` against the
-        (auto-grown) buffer.  A faked kernel is used to drive the branch: with
-        the real kernel the buffer is always grown to ``N(N-1)/2`` first, so
-        ``n_found > max_pairs`` is currently unreachable in production
-        (reported as a finding — do not "fix" this test by relaxing it).
-        """
-
-        def fake_kernel(
-            positions: torch.Tensor,
-            cutoff: float,
-            max_num_pairs: int,
-            box_vectors: torch.Tensor | None,
-        ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-            neighbors = torch.tensor([[1, 2, 2], [0, 0, 1]], dtype=torch.int32)
-            deltas = torch.zeros((3, 3), dtype=positions.dtype)
-            distances = torch.ones(3, dtype=positions.dtype)
-            # One more pair than the buffer can hold -> overflow.
-            return neighbors, deltas, distances, torch.tensor([4], dtype=torch.int32)
-
-        monkeypatch.setattr("molix.neighbor.get_neighbor_pairs", fake_kernel)
-        # The guard under test belongs to the kernel path, so keep this input on
-        # it: a 3-atom single graph is otherwise cheap enough to be routed to the
-        # vectorised path, which calls no kernel and so cannot overflow one.
-        monkeypatch.setattr("molix.neighbor._BATCHED_MAX_CANDIDATES", 0)
-
-        pos = torch.tensor(
-            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            dtype=torch.float64,
-        )
-        sample = {"Z": torch.tensor([8, 1, 1]), "pos": pos}
-
-        with pytest.raises(
-            RuntimeError,
-            match=r"Neighbor buffer overflow: found 4 pairs > max_num_pairs=3",
-        ):
-            NeighborList(cutoff=2.0, max_num_pairs=3)(_one_graph(sample["pos"], sample.get("cell")))
-
-    def test_nan_padding_rows_are_stripped_by_default(self):
-        """``filter_padding=True`` leaves exactly the true pairs, no NaN rows.
-
-        The kernel pads its fixed-width output with ``-1`` indices and NaN
-        deltas/distances; a padded row surviving into ``pair_diff`` poisons
-        every downstream sum.  3-atom right triangle: 3 half-pairs at
-        1, 1, sqrt(2); buffer of 16 => 13 padded rows to strip.
-        """
-        pos = torch.tensor(
-            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            dtype=torch.float64,
-        )
-        sample = {"Z": torch.tensor([8, 1, 1]), "pos": pos}
-
-        out = NeighborList(cutoff=2.0, max_num_pairs=16, symmetry=False)(
-            _one_graph(sample["pos"], sample.get("cell"))
-        )
-
-        assert out["pairs", "pair_index"].tolist() == [[1, 0], [2, 0], [2, 1]]
-        assert not torch.isnan(out["pairs", "pair_diff"]).any()
-        assert not torch.isnan(out["pairs", "pair_dist"]).any()
-        assert (out["pairs", "pair_index"] >= 0).all()
-        assert torch.allclose(
-            out["pairs", "pair_dist"],
-            torch.tensor([1.0, 1.0, 2.0**0.5], dtype=torch.float64),
-            atol=1e-12,
-        )
-
-    def test_filter_padding_false_keeps_the_nan_padded_rows(self):
-        """Opting out returns the raw fixed-width kernel output (NaN + -1 rows).
-
-        Characterises the escape hatch so the stripping test above cannot pass
-        vacuously (i.e. proves the kernel really does emit padding here).
-        """
-        pos = torch.tensor(
-            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            dtype=torch.float64,
-        )
-        sample = {"Z": torch.tensor([8, 1, 1]), "pos": pos}
-
-        out = NeighborList(cutoff=2.0, max_num_pairs=5, symmetry=False, filter_padding=False)(
-            _one_graph(sample["pos"])
-        )
-
-        assert out["pairs", "pair_index"].tolist() == [[1, 0], [2, 0], [2, 1], [-1, -1], [-1, -1]]
-        assert torch.isnan(out["pairs", "pair_dist"][3:]).all()
-        assert torch.isnan(out["pairs", "pair_diff"][3:]).all()
-
-    def test_pbc_true_returns_minimum_image_edge_diff(self):
-        """Minimum-image convention across the periodic boundary (hard-coded golden).
-
-        Two atoms in a 2 A cubic cell at x = 0.1 and x = 1.9: the direct
-        separation is 1.8 A (outside a 1.0 A cutoff), the minimum image is
-        1.8 - 2.0 = -0.2 A.  With ``pair_diff = pos[target] - pos[source]``
-        and the kernel emitting source = 1, target = 0, the forward edge is
-        ``+0.2 x_hat`` and the appended reverse edge ``-0.2 x_hat``.
-        """
-        pos = torch.tensor([[0.1, 0.0, 0.0], [1.9, 0.0, 0.0]], dtype=torch.float64)
-        cell = torch.tensor(
-            [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 2.0]], dtype=torch.float64
-        )
-        sample = {"Z": torch.tensor([1, 1]), "pos": pos, "cell": cell}
-
-        out = NeighborList(cutoff=1.0, max_num_pairs=8, pbc=True)(
-            _one_graph(sample["pos"], sample.get("cell"))
-        )
-
-        assert out["pairs", "pair_index"].tolist() == [[1, 0], [0, 1]]
-        assert torch.allclose(
-            out["pairs", "pair_diff"],
-            torch.tensor([[0.2, 0.0, 0.0], [-0.2, 0.0, 0.0]], dtype=torch.float64),
-            atol=1e-12,
-        )
-        assert torch.allclose(
-            out["pairs", "pair_dist"],
-            torch.tensor([0.2, 0.2], dtype=torch.float64),
-            atol=1e-12,
-        )
-
-    def test_pbc_false_ignores_cell_and_finds_no_pair(self):
-        """Open boundaries: the same sample has no edge inside the 1.0 A cutoff.
-
-        Guards against a silently-always-on PBC path — ``cell`` is only read
-        when ``pbc=True``.
-        """
-        pos = torch.tensor([[0.1, 0.0, 0.0], [1.9, 0.0, 0.0]], dtype=torch.float64)
-        cell = torch.tensor(
-            [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 2.0]], dtype=torch.float64
-        )
-        sample = {"Z": torch.tensor([1, 1]), "pos": pos, "cell": cell}
-
-        out = NeighborList(cutoff=1.0, max_num_pairs=8, pbc=False)(
-            _one_graph(sample["pos"], sample.get("cell"))
-        )
-
-        assert out["pairs", "pair_index"].shape == (0, 2)
-        assert out["pairs", "pair_dist"].numel() == 0
-
-    def test_task_id_distinguishes_pbc(self):
-        """``pbc`` is part of the cache key — PBC and open caches must not alias."""
-        open_bc = NeighborList(cutoff=1.0, max_num_pairs=8, pbc=False)
-        periodic = NeighborList(cutoff=1.0, max_num_pairs=8, pbc=True)
-
-        assert open_bc.task_id == "nlist:cut=1.0:max=8:pbc=False:sym=True"
-        assert periodic.task_id == "nlist:cut=1.0:max=8:pbc=True:sym=True"
-        assert open_bc.task_id != periodic.task_id
-
-
-class TestBatchedEnumeration:
-    """The whole-batch path must be the loop's answer, not a similar one."""
+    """``NeighborList``: the batch task over ``torch.ops.molix.neighbor_pairs``."""
 
     @staticmethod
-    def _batch(n_graphs: int, seed: int = 2666):
-        torch.manual_seed(seed)
-        sizes = torch.randint(2, 9, (n_graphs,))
-        pos = torch.cat([torch.randn(int(n), 3) * 1.5 for n in sizes])
-        membership = torch.repeat_interleave(torch.arange(n_graphs), sizes)
-        return TensorDict(
-            {
-                "atoms": TensorDict(
-                    {"pos": pos, "batch": membership}, batch_size=[int(pos.shape[0])]
-                ),
-                "graphs": TensorDict({}, batch_size=[n_graphs]),
-            },
-            batch_size=[],
+    def _two_molecules() -> TensorDict:
+        pos = torch.tensor(
+            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.5, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.2]],
+            dtype=torch.float64,
         )
+        return _frame(pos, [3, 2])
 
-    @staticmethod
-    def _sorted_rows(out):
+    def test_rows_are_the_real_pairs_with_the_edge_convention(self) -> None:
+        out = NeighborList(2.0)(self._two_molecules())
         pairs = out["pairs"]
-        idx = pairs["pair_index"]
-        key = idx[:, 0] * (idx.max() + 1) + idx[:, 1]
-        order = torch.argsort(key)
-        return idx[order], pairs["pair_diff"][order], pairs["pair_dist"][order]
+        pos = out["atoms", "pos"]
+        source, target = pairs["pair_index"].unbind(1)
 
-    @pytest.mark.parametrize("symmetry", [True, False])
-    def test_batched_path_matches_the_per_molecule_loop(self, symmetry: bool) -> None:
-        import molix.neighbor as nb
+        assert pairs.batch_size == (8,)  # 3 + 1 pairs, both directions, no padding
+        assert torch.equal(pairs["pair_diff"], pos[target] - pos[source])
+        assert torch.equal(pairs["pair_dist"], pairs["pair_diff"].norm(dim=-1))
 
-        n_graphs = nb._BATCHED_FROM_GRAPHS + 8
-        nlist = NeighborList(cutoff=2.0, max_num_pairs=4096, symmetry=symmetry)
+    @pytest.mark.parametrize("max_pairs", [None, 0, 3, 1000])
+    def test_capacity_is_only_a_cost_hint(self, max_pairs) -> None:
+        reference = NeighborList(2.0, max_pairs=1000)(self._two_molecules())["pairs"]
+        nlist = NeighborList(2.0, max_pairs=max_pairs)
+        out = nlist(self._two_molecules())["pairs"]
 
-        batched = self._sorted_rows(nlist(self._batch(n_graphs)))
-        # Same input, forced down the loop. Both accepts have to be closed:
-        # these molecules are 2-8 atoms, so the candidate-pair accept would keep
-        # taking the batched path and the comparison would assert nothing.
-        original = (nb._BATCHED_FROM_GRAPHS, nb._BATCHED_MAX_CANDIDATES)
-        nb._BATCHED_FROM_GRAPHS = n_graphs + 1
-        nb._BATCHED_MAX_CANDIDATES = 0
-        try:
-            looped = self._sorted_rows(nlist(self._batch(n_graphs)))
-        finally:
-            nb._BATCHED_FROM_GRAPHS, nb._BATCHED_MAX_CANDIDATES = original
+        assert torch.equal(out["pair_index"], reference["pair_index"])
+        assert nlist.capacity == max(8, max_pairs or 0)
 
-        torch.testing.assert_close(batched[0], looped[0])
-        torch.testing.assert_close(batched[1], looped[1], atol=1e-6, rtol=1e-6)
-        torch.testing.assert_close(batched[2], looped[2], atol=1e-6, rtol=1e-6)
-
-    def test_a_small_tail_batch_is_routed_away_from_the_native_kernel(self) -> None:
-        """A packing remainder must not need the C++ op to be present.
-
-        Routing on graph count alone put an end-of-epoch tail batch on the
-        per-molecule loop, and the loop needs the native library — which a
-        frozen snapshot does not carry. Few graphs of few atoms each is the
-        cheapest case there is; it belongs on the vectorised path.
-        """
-        import molix.neighbor as nb
-
-        nlist = NeighborList(cutoff=2.0, max_num_pairs=4096)
-        # One THEMol torsion-scan row: a single scan of 22 conformers.
-        tail = torch.repeat_interleave(torch.arange(22), torch.full((22,), 24))
-        assert 22 < nb._BATCHED_FROM_GRAPHS
-        assert nlist._prefer_batched(tail, 22) is True
-
-    def test_one_large_graph_stays_on_the_native_kernel(self) -> None:
-        """The case the graph-count threshold existed to protect.
-
-        A single MD graph enumerates ``n(n-1)/2`` candidates, so the vectorised
-        path would materialise millions of rows where the kernel's cell list
-        walks neighbours. Widening the batched path must not reach this.
-        """
-        nlist = NeighborList(cutoff=2.0, max_num_pairs=4096)
-        one_big = torch.zeros(2100, dtype=torch.long)
-        assert nlist._prefer_batched(one_big, 1) is False
-
-    def test_batched_path_never_pairs_atoms_of_different_molecules(self) -> None:
-        import molix.neighbor as nb
-
-        n_graphs = nb._BATCHED_FROM_GRAPHS + 4
-        batch = self._batch(n_graphs, seed=7)
-        out = NeighborList(cutoff=100.0, max_num_pairs=1 << 20)(batch)
-        membership = batch["atoms", "batch"]
-        idx = out["pairs"]["pair_index"]
-        assert bool((membership[idx[:, 0]] == membership[idx[:, 1]]).all())
-
-    def test_batched_path_tolerates_unsorted_membership(self) -> None:
-        """A collate need not hand atoms over grouped by molecule."""
-        import molix.neighbor as nb
-
-        n_graphs = nb._BATCHED_FROM_GRAPHS + 2
-        batch = self._batch(n_graphs, seed=11)
-        perm = torch.randperm(int(batch["atoms", "pos"].shape[0]))
-        shuffled = TensorDict(
-            {
-                "atoms": TensorDict(
-                    {
-                        "pos": batch["atoms", "pos"][perm],
-                        "batch": batch["atoms", "batch"][perm],
-                    },
-                    batch_size=[int(perm.shape[0])],
-                ),
-                "graphs": TensorDict({}, batch_size=[n_graphs]),
-            },
-            batch_size=[],
+    def test_periodic_pair_diff_carries_an_integer_lattice_shift(self) -> None:
+        g = torch.Generator().manual_seed(7)
+        cell = torch.tensor(
+            [[3.0, 0.0, 0.0], [0.6, 2.8, 0.0], [0.3, -0.4, 3.2]], dtype=torch.float64
         )
-        out = NeighborList(cutoff=2.0, max_num_pairs=4096)(shuffled)
-        idx = out["pairs"]["pair_index"]
-        member = shuffled["atoms", "batch"]
-        assert bool((member[idx[:, 0]] == member[idx[:, 1]]).all())
+        pos = torch.rand(5, 3, generator=g, dtype=torch.float64) * 3.0 + 7.0  # unwrapped
+        out = NeighborList(4.0, pbc=True)(_frame(pos, [5], cell))["pairs"]
+        source, target = out["pair_index"].unbind(1)
+        lattice = (out["pair_diff"] - (pos[target] - pos[source])) @ torch.linalg.inv(cell)
+
+        assert torch.allclose(lattice, lattice.round(), atol=1e-9)
+        assert bool((out["pair_dist"] < 4.0).all())
+        assert bool((source == target).any())  # periodic self-images: the cell is under 2 x 4 Å
+
+    def test_open_boundary_reads_no_cell(self) -> None:
+        pos = torch.tensor([[0.1, 0.0, 0.0], [2.9, 0.0, 0.0]], dtype=torch.float64)
+        frame = _frame(pos, [2], torch.eye(3, dtype=torch.float64) * 3.0)
+
+        assert NeighborList(1.0)(frame)["pairs"].batch_size == (0,)
+
+    def test_an_atomless_batch_after_a_full_one_has_no_pairs(self) -> None:
+        nlist = NeighborList(2.0)
+        nlist(self._two_molecules())
+        empty = _frame(torch.zeros(0, 3, dtype=torch.float64), [0])
+
+        assert nlist(empty)["pairs"].batch_size == (0,)
+
+    def test_membership_out_of_graph_order_is_refused(self) -> None:
+        frame = self._two_molecules()
+        frame["atoms", "batch"] = torch.tensor([0, 1, 0, 1, 0])
+        with pytest.raises(ValueError, match="contiguous"):
+            NeighborList(2.0)(frame)
+
+    def test_a_failed_search_raises(self) -> None:
+        frame = self._two_molecules()
+        frame["atoms", "pos"][0, 0] = float("nan")
+        with pytest.raises(RuntimeError, match="NON_FINITE_POSITION"):
+            NeighborList(2.0)(frame)
+
+    def test_task_id_names_the_pairs_not_the_capacity(self) -> None:
+        assert NeighborList(5.0, max_pairs=1).task_id == NeighborList(5.0).task_id
+        ids = {
+            NeighborList(5.0, pbc=p, half=h).task_id for p in (False, True) for h in (False, True)
+        }
+        assert len(ids) == 4
+
+    def test_execute_is_the_module_call(self) -> None:
+        nlist = NeighborList(2.0)
+        via_task = nlist.execute(self._two_molecules())["pairs", "pair_index"]
+
+        assert isinstance(nlist, torch.nn.Module)
+        assert torch.equal(via_task, nlist(self._two_molecules())["pairs", "pair_index"])
 
 
 class TestDenseNeighborList:
@@ -661,8 +257,8 @@ class TestDenseNeighborList:
             [[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 2.0, 0.0], [5.0, 0.0, 0.0]]],
             dtype=torch.float64,
         )
-        sparse = NeighborList(cutoff=3.0, symmetry=False)
-        pair_index, _pair_diff, pair_dist = sparse.pairs(pos[0])
+        sparse = NeighborList(3.0, half=True)(_frame(pos[0], [4]))["pairs"]
+        pair_index, pair_dist = sparse["pair_index"], sparse["pair_dist"]
         _d, dense_dist, dense_live = DenseNeighborList(cutoff=3.0).geometry(pos)
 
         want = sorted(
@@ -704,6 +300,231 @@ class TestDenseNeighborList:
         pos = torch.randn(2, 5, 3, dtype=torch.float64)
         mask = torch.ones(2, 5, dtype=torch.bool)
         summary = Compiler.explain(nlist.geometry, pos, mask)
+
+        assert summary.graph_count == 1
+        assert summary.graph_break_count == 0
+
+
+# ── torch.ops.molix.neighbor_pairs ─────────────────────────────────────────
+
+
+def _mixed_batch(dtype: torch.dtype) -> tuple[torch.Tensor, ...]:
+    """One heterogeneous batch: open molecules, an empty and a one-atom graph,
+    a tiny cubic cell under a cutoff longer than the cell (several images,
+    periodic self-images), an unwrapped triclinic crystal, a slab with a zero
+    inactive row and a wire with nonzero inactive rows.
+
+    Returns ``(positions, batch_ptr, cell, pbc, cutoff)``.
+    """
+    g = torch.Generator().manual_seed(20261029)
+    parts, cells, pbcs = [], [], []
+
+    def add(pos, cell, pbc):
+        parts.append(pos)
+        cells.append(cell)
+        pbcs.append(torch.tensor(pbc))
+
+    zero = torch.zeros(3, 3, dtype=torch.float64)
+    add(torch.rand(5, 3, generator=g, dtype=torch.float64) * 4.0, zero, [False] * 3)
+    add(torch.zeros(0, 3, dtype=torch.float64), zero, [False] * 3)
+    add(torch.rand(1, 3, generator=g, dtype=torch.float64), zero, [False] * 3)
+    add(torch.rand(12, 3, generator=g, dtype=torch.float64) * 5.0, zero, [False] * 3)
+    cubic = torch.eye(3, dtype=torch.float64) * 2.0
+    add(torch.rand(3, 3, generator=g, dtype=torch.float64) @ cubic, cubic, [True] * 3)
+    tri = torch.tensor([[4.0, 0.0, 0.0], [1.2, 3.8, 0.0], [0.7, -0.9, 4.1]], dtype=torch.float64)
+    frac = torch.rand(8, 3, generator=g, dtype=torch.float64)
+    lattice = torch.randint(-3, 4, (8, 3), generator=g).to(torch.float64)
+    add((frac + lattice) @ tri, tri, [True] * 3)
+    slab = torch.tensor([[3.1, 0.0, 0.0], [0.4, 2.9, 0.0], [0.0, 0.0, 0.0]], dtype=torch.float64)
+    add(torch.rand(6, 3, generator=g, dtype=torch.float64) * 3.0, slab, [True, True, False])
+    wire = torch.tensor([[5.0, 1.0, 0.0], [0.0, 7.0, 0.0], [0.0, 0.0, 2.5]], dtype=torch.float64)
+    add(torch.rand(4, 3, generator=g, dtype=torch.float64) * 2.5, wire, [False, False, True])
+
+    counts = torch.tensor([len(p) for p in parts])
+    ptr = torch.cat([torch.zeros(1, dtype=torch.long), counts.cumsum(0)])
+    return (
+        torch.cat(parts).to(dtype),
+        ptr,
+        torch.stack(cells).to(dtype),
+        torch.stack(pbcs),
+        3.1,
+    )
+
+
+def _reference_keys(pos, ptr, cell, pbc, cutoff, half) -> set[tuple[int, ...]]:
+    """Every ``(source, target, Sx, Sy, Sz)`` within the cutoff, by dense enumeration.
+
+    Independent of the kernel's wraps: each ordered atom pair gets a window of
+    shifts one wider than the cutoff's reach around ``-round`` of its raw
+    fractional separation (``torch.linalg.pinv`` of the active rows). The final
+    predicate repeats the kernel's arithmetic in the input dtype —
+    ``(pos[t] - pos[s]) + S0 a0 + S1 a1 + S2 a2``, squared and summed left to
+    right — so a float32 pair near the cutoff is decided the same way.
+    """
+    keys: set[tuple[int, ...]] = set()
+    rc2 = torch.tensor(cutoff * cutoff, dtype=pos.dtype)
+    for b in range(len(ptr) - 1):
+        lo, hi = int(ptr[b]), int(ptr[b + 1])
+        n = hi - lo
+        if n == 0:
+            continue
+        p = pos[lo:hi]
+        active = pbc[b].nonzero().flatten().tolist()
+        shifts = torch.zeros(n, n, 1, 3, dtype=torch.long)
+        if active:
+            dual = torch.linalg.pinv(cell[b, active].double())  # (3, k)
+            reach = torch.ceil(cutoff * dual.norm(dim=0)).long() + 1
+            frac = p.double() @ dual
+            centre = -torch.round(frac[None, :, :] - frac[:, None, :]).long()  # (s, t, k)
+            axes = [torch.arange(-int(r), int(r) + 1) for r in reach]
+            window = torch.cartesian_prod(*axes).reshape(-1, len(active))
+            full = torch.zeros(n, n, len(window), 3, dtype=torch.long)
+            full[..., active] = centre[:, :, None, :] + window[None, None]
+            shifts = full
+        c = cell[b]
+        comp = (p[None, :, None, :] - p[:, None, None, :]).expand(n, n, shifts.shape[2], 3)
+        comp = comp + shifts[..., 0:1].to(pos.dtype) * c[0]
+        comp = comp + shifts[..., 1:2].to(pos.dtype) * c[1]
+        comp = comp + shifts[..., 2:3].to(pos.dtype) * c[2]
+        d2 = comp[..., 0] * comp[..., 0] + comp[..., 1] * comp[..., 1] + comp[..., 2] * comp[..., 2]
+        for s, t, k in (d2 < rc2).nonzero().tolist():
+            S = tuple(shifts[s, t, k].tolist())
+            if s == t and S == (0, 0, 0):
+                continue
+            if half and not (s < t or (s == t and next(x for x in S if x != 0) < 0)):
+                continue
+            keys.add((lo + s, lo + t, *S))
+    return keys
+
+
+def _op_keys(pair_index, shifts, num_pairs) -> list[tuple[int, ...]]:
+    n = int(num_pairs[0])
+    return [tuple(r) for r in torch.cat([pair_index[:n], shifts[:n].long()], 1).tolist()]
+
+
+def _search(batch, *, max_pairs=4096, half=False, device="cpu"):
+    from molix import ensure_op_registered
+
+    ensure_op_registered("neighbor_pairs")
+    pos, ptr, cell, pbc, cutoff = batch
+    pos, ptr, cell, pbc = (x.to(device) for x in (pos, ptr, cell, pbc))
+    return torch.ops.molix.neighbor_pairs(pos, ptr, cell, pbc, cutoff, max_pairs, half)
+
+
+class TestNeighborPairsOp:
+    """``torch.ops.molix.neighbor_pairs``: the batched, fixed-capacity search."""
+
+    @pytest.mark.parametrize("dtype", [torch.float64, torch.float32])
+    @pytest.mark.parametrize("half", [False, True])
+    def test_pairs_match_dense_reference(self, dtype, half) -> None:
+        batch = _mixed_batch(dtype)
+        pair_index, shifts, num_pairs, status = _search(batch, half=half)
+
+        keys = _op_keys(pair_index, shifts, num_pairs)
+        assert int(status[0]) == 0
+        assert len(keys) == len(set(keys))
+        assert set(keys) == _reference_keys(*batch, half=half)
+
+    def test_half_list_is_one_side_of_each_reverse_pair(self) -> None:
+        batch = _mixed_batch(torch.float64)
+        full = set(_op_keys(*_search(batch)[:3]))
+        half = set(_op_keys(*_search(batch, half=True)[:3]))
+        reverse = {(t, s, -x, -y, -z) for s, t, x, y, z in half}
+
+        assert half.isdisjoint(reverse)
+        assert half | reverse == full
+
+    def test_rows_are_source_major_with_a_dead_tail(self) -> None:
+        batch = _mixed_batch(torch.float64)
+        n_atoms, capacity = batch[0].shape[0], 4096
+        pair_index, shifts, num_pairs, _ = _search(batch, max_pairs=capacity)
+        live = int(num_pairs[0])
+
+        assert torch.all(pair_index[1:live, 0] >= pair_index[: live - 1, 0])
+        dead = torch.arange(live, capacity) % n_atoms
+        assert torch.equal(pair_index[live:], torch.stack([dead, dead], 1))
+        assert not shifts[live:].any()
+
+    def test_overflow_keeps_the_prefix_and_raises_capacity(self) -> None:
+        from molix.neighbor import SearchStatus
+
+        batch = _mixed_batch(torch.float64)
+        full_index, full_shifts, total, _ = _search(batch)
+        keep = int(total[0]) // 2
+        pair_index, shifts, num_pairs, status = _search(batch, max_pairs=keep)
+
+        assert SearchStatus(int(status[0])) == SearchStatus.CAPACITY
+        assert int(num_pairs[0]) == int(total[0])
+        assert torch.equal(pair_index, full_index[:keep])
+        assert torch.equal(shifts, full_shifts[:keep])
+
+    @pytest.mark.parametrize(
+        ("edit", "flag"),
+        [
+            ("nan", "NON_FINITE_POSITION"),
+            ("parallel_rows", "DEGENERATE_CELL"),
+            ("short_ptr", "BAD_BATCH_PTR"),
+        ],
+    )
+    def test_bad_input_raises_its_status_bit(self, edit, flag) -> None:
+        from molix.neighbor import SearchStatus
+
+        pos, ptr, cell, pbc, cutoff = _mixed_batch(torch.float64)
+        if edit == "nan":
+            pos = pos.clone()
+            pos[0, 0] = float("nan")
+        elif edit == "parallel_rows":
+            cell = cell.clone()
+            cell[5, 1] = 2.0 * cell[5, 0]
+        else:
+            ptr = ptr.clone()
+            ptr[-1] -= 1
+        _, _, _, status = _search((pos, ptr, cell, pbc, cutoff))
+
+        assert SearchStatus(int(status[0])) & SearchStatus[flag]
+
+    def test_meta_shapes_follow_capacity(self) -> None:
+        pos, ptr, cell, pbc, cutoff = _mixed_batch(torch.float32)
+        pos, ptr, cell, pbc = (x.to("meta") for x in (pos, ptr, cell, pbc))
+        out = torch.ops.molix.neighbor_pairs(pos, ptr, cell, pbc, cutoff, 77, False)
+        pair_index, shifts, num_pairs, status = out
+
+        assert pair_index.shape == (77, 2) and pair_index.dtype == torch.int64
+        assert shifts.shape == (77, 3) and shifts.dtype == torch.int32
+        assert num_pairs.shape == status.shape == (1,)
+
+    @pytest.mark.gpu
+    @pytest.mark.parametrize("dtype", [torch.float64, torch.float32])
+    @pytest.mark.parametrize("half", [False, True])
+    def test_cuda_rows_equal_cpu_rows(self, dtype, half) -> None:
+        batch = _mixed_batch(dtype)
+        cpu = _search(batch, half=half)
+        cuda = _search(batch, half=half, device="cuda")
+
+        for a, b in zip(cpu, cuda, strict=True):
+            assert torch.equal(a, b.cpu())
+
+    @pytest.mark.slow
+    def test_the_search_and_its_geometry_trace_as_one_graph(self) -> None:
+        """The op is the compile seam: Meta shapes from capacity, no host sync.
+
+        Traced together with what a compiled consumer does with its rows — the
+        capacity-wide ``pair_diff`` — so a break anywhere between the search and
+        the geometry shows up here, not in a model.
+        """
+        from molix.compile import Compiler
+
+        def search(pos, ptr, cell, pbc):
+            pair_index, shifts, num_pairs, status = torch.ops.molix.neighbor_pairs(
+                pos, ptr, cell, pbc, 3.1, 512, False
+            )
+            source, target = pair_index.unbind(1)
+            lattice = cell[torch.searchsorted(ptr, source, right=True) - 1]
+            shift = torch.einsum("ei,eij->ej", shifts.to(pos.dtype), lattice)
+            return pos[target] - pos[source] + shift, num_pairs, status
+
+        pos, ptr, cell, pbc, _ = _mixed_batch(torch.float64)
+        summary = Compiler.explain(search, pos, ptr, cell, pbc)
 
         assert summary.graph_count == 1
         assert summary.graph_break_count == 0

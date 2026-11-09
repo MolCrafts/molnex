@@ -16,10 +16,6 @@
 
 ::: molpot.composition
 
-::: molpot.composition.composer
-
-::: molpot.composition.heads
-
 ## Derivation
 
 ::: molpot.derivation

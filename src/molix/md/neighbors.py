@@ -9,8 +9,9 @@ CUDA graph across the whole run.
 
 The trick is the *capacity*: edge tensors are allocated once and only their
 contents change, ``capacity = ceil(factor * E_initial)``. Unused rows carry a
-**dead edge** — a self-loop on atom 0 — displaced by a shift longer than the
-cutoff. Such an edge contributes exactly zero:
+**dead edge** — a self-loop, row ``k`` of the tail on atom ``k mod N`` —
+displaced by a shift longer than the cutoff. Such an edge contributes exactly
+zero:
 
 * ``r = |shift| > r_cut`` so the polynomial cutoff envelope is 0, and the radial
   features it multiplies are 0, so the message and the learned density are 0;
@@ -226,7 +227,13 @@ new tensors — the owner re-binds (see :meth:`~molix.md.driver.MD.to`).
 CUDA-graph contract: nothing downstream slices to the live prefix, because a
 data-dependent ``E`` is a recompile per rebuild and no graph capture at all.
 Dead rows cost nothing to price (their envelope is zero) and nothing to
-differentiate (``pos[0] - pos[0]`` cancels).
+differentiate (``pos[k] - pos[k]`` cancels). They are spread over the atoms
+rather than stacked on one: a tail of tens of thousands of rows that all
+gather from and scatter into atom 0 turns the position gather's backward
+(``index_put_`` with accumulation, a sort-and-serial-reduce kernel) and the
+cuEquivariance convolution's backward (atomics on one address) into serial
+work — measured 2026-10-20 at 111 ms/step on 1 544 atoms and 319 ms/step on
+4 425 atoms (fp64, GH200), more than the whole model.
 
 **Geometry precision.** The float columns a potential reads off ``pairs`` —
 ``shifts``, ``pair_diff``, ``pair_dist`` — are written at
@@ -257,11 +264,11 @@ and the collision is intentional rather than an accident awaiting cleanup:
 
 They are not two variants of one concept — a per-run mutable buffer with an
 overflow policy versus a pure sample transform — and each is the shortest
-natural name in its own layer, so neither gives up the bare name. Because this
-module *consumes* the batch-side transform (see the import below), and a bare
-``from ... import NeighborList`` here would be rebound by the class definition
-further down — making the constructor call itself recursively — the import is
-aliased to ``NeighborListTask``.
+natural name in its own layer, so neither gives up the bare name. This module
+does not use the batch-side class: its O(N^2) backend calls the minimum-image
+op ``molix.F.locality.get_neighbor_pairs`` directly (:meth:`NeighborList._compute`),
+which stays in the op library only for this module until MD moves to
+``molpy.md`` (spec ``neighbor-01``).
 """
 
 from __future__ import annotations
@@ -272,12 +279,7 @@ from typing import Protocol, runtime_checkable
 import torch
 from tensordict import TensorDict, TensorDictBase
 
-# The one owner of kernel-output normalisation (pbc handling, NaN-padding
-# strip, symmetry expansion, edge-sign convention); reimplementing that here
-# against the raw ``molix.F.locality`` kernel would fork it. Aliased because
-# the MD buffer owner defined below is *also* named ``NeighborList`` and would
-# otherwise shadow its own dependency — the class would then call itself.
-from molix.neighbor import NeighborList as NeighborListTask
+from molix.F.locality import get_neighbor_pairs
 from molix.schema import dead_pair_shift
 from molix.units import DEAD_PAIR_CUTOFF_FACTOR
 
@@ -548,14 +550,8 @@ class NeighborList:
         self.cell = cell.to(device=self._device, dtype=self._dtype)
         n_atoms = int(positions.shape[0])
         self._n_atoms = n_atoms
-        # Built at r_build, not cutoff — and with an explicit half-pair bound, so
-        # the task's stale 512 default can never truncate the enlarged radius.
-        self._nl = NeighborListTask(
-            cutoff=self._r_build,
-            max_num_pairs=max(1, n_atoms * (n_atoms - 1) // 2),
-            pbc=True,
-            symmetry=True,
-        )
+        # Every half pair fits, so the kernel's buffer can never truncate r_build.
+        self._max_half_pairs = max(1, n_atoms * (n_atoms - 1) // 2)
         #: Requested perpendicular bin thickness in Angstrom, or ``None`` for
         #: the compiled O(N^2) backend. A cost knob, never a physics knob.
         self.bin = None if bin is None else float(bin)
@@ -571,6 +567,10 @@ class NeighborList:
         self.capacity = max(1, int(math.ceil(self.capacity_factor * source.numel())))
         self.pair_index = torch.zeros(self.capacity, 2, dtype=torch.long, device=self._device)
         self.shifts = torch.zeros(self.capacity, 3, dtype=self._dtype, device=self._device)
+        # Dead row ``k`` of the tail is the self-loop ``(k mod N, k mod N)``:
+        # spread over the atoms so no backward kernel sees one index repeated
+        # tens of thousands of times (module docstring).
+        self._dead_index = torch.arange(self.capacity, device=self._device) % n_atoms
         # The precision the bound geometry is written at (``None`` = the
         # buffers' own) and, when it differs, the cast copy of ``shifts`` that
         # is bound instead of the buffer — refreshed in place by ``_write``.
@@ -653,14 +653,29 @@ class NeighborList:
         return self.shifts if copy is None else copy
 
     def _compute(self, positions: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Run the compiled kernel; returns ``(source, target, shifts)``."""
+        """Run the compiled O(N^2) kernel; returns ``(source, target, shifts)``.
+
+        The kernel returns half pairs ``(row, column)`` with minimum-image
+        ``deltas = pos[row] - pos[column]`` and NaN rows past the live count.
+        ``row`` is the source, so ``pair_diff = -deltas``; the model recomputes
+        ``pos[target] - pos[source]`` itself, so the periodic remainder is what
+        is handed on, expanded to the full bidirectional list.
+        """
         pos = positions.detach()
-        pair_index, pair_diff, _ = self._nl.pairs(pos, self.cell.to(pos.dtype))
-        source, target = pair_index[:, 0], pair_index[:, 1]
-        # The kernel returns minimum-image displacements; the model recomputes
-        # pos[target]-pos[source] itself, so hand it the periodic remainder.
-        shifts = pair_diff - (pos[target] - pos[source])
-        return source, target, shifts
+        neighbors, deltas, distances, _ = get_neighbor_pairs(
+            positions=pos,
+            cutoff=self._r_build,
+            max_num_pairs=self._max_half_pairs,
+            box_vectors=self.cell.to(pos.dtype),
+        )
+        live = ~torch.isnan(distances)
+        source, target = neighbors[0, live].long(), neighbors[1, live].long()
+        shifts = -deltas[live] - (pos[target] - pos[source])
+        return (
+            torch.cat((source, target)),
+            torch.cat((target, source)),
+            torch.cat((shifts, -shifts)),
+        )
 
     def _configure_bins(self, requested: float) -> None:
         """Derive the bin grid and the search stencil from the cell and ``r_build``.
@@ -909,7 +924,9 @@ class NeighborList:
         self.pair_index[:n, 0] = source
         self.pair_index[:n, 1] = target
         self.shifts[:n] = shifts.to(self._dtype)
-        self.pair_index[n:] = 0
+        tail = self._dead_index[: self.capacity - n]
+        self.pair_index[n:, 0] = tail
+        self.pair_index[n:, 1] = tail
         self.shifts[n:] = self._dead_shift()
         self.num_pairs = n
         self._refresh_geometry_shifts()
@@ -923,7 +940,7 @@ class NeighborList:
         (a no-op when the two agree) and never written back. ``pos`` is not
         detached so ``pair_diff`` stays on the position autograd graph.
         ``shifts`` is the constant lattice remainder from the last connectivity
-        build; dead rows are ``pos[0] - pos[0]`` plus the dead-edge shift.
+        build; dead rows are ``pos[k] - pos[k]`` plus the dead-edge shift.
 
         Args:
             batch: Working system TensorDict with an ``pairs`` namespace.
@@ -1318,6 +1335,7 @@ class NeighborList:
         if device is not None:
             self._device = torch.device(device)
             self.pair_index = self.pair_index.to(self._device)
+            self._dead_index = self._dead_index.to(self._device)
             self.shifts = self.shifts.to(self._device)
             self.cell = self.cell.to(self._device)
             self._x_hold = self._x_hold.to(self._device)

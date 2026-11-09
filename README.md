@@ -53,7 +53,7 @@ becoming the framework itself.
 |---------|------------|
 | `molix`   | Training and execution — `Trainer`, `TrainState`, step protocol, hook lifecycle, packed-cache data pipeline, dataset loaders (QM9, RevMD17, 3BPA, Water-LES, MolRec), checkpointing, `torch.compile` / CUDA-graph and AOT-Inductor export, in-process Langevin MD, pint-style `molix.units.units`, Class-I export via `molpy.io`, engine/LAMMPS (`pair_style molnex`) bridge, and arch-tagged native C++ ops |
 | `molrep`  | Representation learning — node/radial/angular embeddings, cutoffs, equivariant interaction blocks (tensor products, symmetric contraction, Allegro contracter, PiNet2 graph convolution), pooling and readout heads |
-| `molpot`  | Potentials and composition — classical potential terms (LJ, harmonic bonds/angles/dihedrals, electrostatics / PME), `ClassIForceField` / `OPLSAAForceField` (molpy `ForceField` subclasses; `to_potentials()` is the torch override), prediction heads, `PotentialComposer` and assembled models such as Sonata (each a `molix.autograd.Potential`: forces / virial through `molix.autograd.Derivative`) |
+| `molpot`  | Potentials and composition — classical potential terms (LJ, harmonic bonds/angles/dihedrals, electrostatics / PME), `ClassIForceField` / `OPLSAAForceField` (molpy `ForceField` subclasses; `to_potentials()` is the torch override), prediction heads, `Potentials` (the collection) and assembled models such as Sonata (each a `molix.autograd.Potential`: forces / virial through `molix.autograd.Derivative`) |
 | `molzoo`  | Reference models — MACE (`MaceMatpes` / `MaceOmol` / `MacePolar` …), Allegro (`AllegroPotential`, loads official `.nequip.zip`), PiNet2 (`PiNetPotential` / `PiNetDipole` / `PiNetPolarizability`) — each spec → encoder → potential, with a paper-traceable spec under `src/molzoo/specs/` |
 
 ## Install
@@ -62,7 +62,7 @@ becoming the framework itself.
 pip install molnex
 ```
 
-Requires Python >= 3.12 and PyTorch >= 2.10. The package builds native C++ ops
+Requires Python >= 3.12 and PyTorch >= 2.15. The package builds native C++ ops
 via scikit-build-core and CMake >= 4.0; an editable install is
 `pip install -e ".[dev]"`. See [Installation](https://docs.molcrafts.org/molnex/installation/)
 for the full build setup.

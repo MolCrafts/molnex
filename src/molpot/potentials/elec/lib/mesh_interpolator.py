@@ -4,38 +4,31 @@ from typing import NamedTuple, Optional
 
 import torch
 
+from molix.F.mesh import mesh_gather, mesh_spread
 from molpot.potentials.elec.lib.kvectors import MeshShape
 
 
 class MeshStencil(NamedTuple):
-    """Where each particle lands on the mesh, and with what weight.
+    """Where each particle sits on the mesh: its mesh coordinates.
 
     The value :meth:`MeshInterpolator.compute_weights` returns and both
     transfer methods — :meth:`MeshInterpolator.points_to_mesh` and
-    :meth:`MeshInterpolator.mesh_to_points` — take back: one stencil of
-    ``interpolation_nodes**3`` mesh points per particle.
+    :meth:`MeshInterpolator.mesh_to_points` — take back. The assignment stencil
+    itself (``interpolation_nodes**3`` nodes and weights per particle) is never
+    materialised: the native kernels ``molix::mesh_spread`` /
+    ``molix::mesh_gather`` (:mod:`molix.F.mesh`) evaluate it in registers.
 
-    A value rather than state on the interpolator, because every field is a
-    function of the positions and the cell of **one** call: dynamo treats
-    leaf-derived tensors stored on a module as leaked graph outputs, and under
-    a derivative (forces, virial) they require grad, so every such store broke
-    the traced graph. Passed along, the stencil lives and dies inside the one
-    graph that made it.
+    A value rather than state on the interpolator, because it is a function of
+    the positions and the cell of **one** call: dynamo treats leaf-derived
+    tensors stored on a module as leaked graph outputs, and under a derivative
+    (forces, virial) it requires grad.
 
     Attributes:
-        weights: Assignment weight of every stencil point
-            ``(interpolation_nodes**3, n_atoms)`` — the product of the three
-            1-D weights, summing to one per particle.
-        x_indices: Mesh index along ``x`` of every stencil point
-            ``(interpolation_nodes**3, n_atoms)``, wrapped into the mesh.
-        y_indices: The same along ``y``.
-        z_indices: The same along ``z``.
+        rel: Mesh coordinates ``(n_atoms, 3)``: ``n_axis`` times the fractional
+            coordinate, differentiable in the positions and the cell.
     """
 
-    weights: torch.Tensor
-    x_indices: torch.Tensor
-    y_indices: torch.Tensor
-    z_indices: torch.Tensor
+    rel: torch.Tensor
 
 
 class MeshInterpolator(torch.nn.Module):
@@ -110,17 +103,21 @@ class MeshInterpolator(torch.nn.Module):
         self._ns_shape: MeshShape = MeshShape(ns_mesh, cell.device)
         self._dtype: torch.dtype = cell.dtype
         self._device: torch.device = cell.device
-        # Stencil offsets ``{0..nodes-1}^3``, flattened: which of the
-        # ``nodes**3`` mesh points around a particle each stencil entry is.
-        # Leaf-independent constants — built once, moved only by ``update``
-        # when the device changes, never per call.
-        self.x_shifts, self.y_shifts, self.z_shifts = (
-            axis.flatten()
-            for axis in torch.meshgrid(
-                *(torch.arange(interpolation_nodes, device=cell.device),) * 3, indexing="ij"
-            )
-        )
         self.update(cell, ns_mesh)
+
+    def _apply(self, fn, recurse: bool = True):
+        """Carry the mesh shape's tensor form along with ``.to()`` / ``.cuda()``.
+
+        It is integer metadata on a plain :class:`MeshShape`, not a buffer, so
+        ``nn.Module`` would leave it behind and the next call would refuse the
+        moved cell as being on another device. The recorded device follows it,
+        so a shape adopted after the move (``PMECalculator.bind``) is built
+        where the mesh now lives.
+        """
+        super()._apply(fn, recurse)
+        self._ns_shape.tensor = fn(self._ns_shape.tensor)
+        self._device = self._ns_shape.tensor.device
+        return self
 
     @property
     def ns_mesh(self) -> torch.Tensor:
@@ -159,10 +156,6 @@ class MeshInterpolator(torch.nn.Module):
         if cell is not None:
             if cell.shape != (3, 3):
                 raise ValueError(f"cell of shape {list(cell.shape)} should be of shape (3, 3)")
-            if cell.device != self._device:
-                self.x_shifts = self.x_shifts.to(cell.device)
-                self.y_shifts = self.y_shifts.to(cell.device)
-                self.z_shifts = self.z_shifts.to(cell.device)
             self._dtype = cell.dtype
             self._device = cell.device
 
@@ -348,8 +341,9 @@ class MeshInterpolator(torch.nn.Module):
                 f"device {self._device}"
             )
 
-        n_positions = len(positions)
-        if positions.shape != (n_positions, 3):
+        # The rank and the trailing 3 only: ``len(positions)`` is a Python int,
+        # which pins the atom count of an exported (dynamic-shape) program.
+        if positions.dim() != 2 or positions.shape[1] != 3:
             raise ValueError(f"shape {list(positions.shape)} of `positions` has to be (N, 3)")
 
         # ``inv_ex`` on CUDA: ``inv`` checks its info tensor on the host, a
@@ -357,36 +351,7 @@ class MeshInterpolator(torch.nn.Module):
         inverse_cell = torch.linalg.inv_ex(cell)[0] if cell.is_cuda else torch.linalg.inv(cell)
         positions_rel = self.ns_mesh * torch.matmul(positions, inverse_cell)
 
-        even = self.interpolation_nodes % 2 == 0
-        if even:
-            positions_rel_idx = torch.floor(positions_rel).long()
-            offsets = positions_rel - (positions_rel_idx + 1 / 2)
-        else:
-            positions_rel_idx = torch.round(positions_rel).long()
-            offsets = positions_rel - positions_rel_idx
-
-        # 1-D weights ``(interpolation_nodes, n_atoms, 3)``, one per axis.
-        weights_1d = self._compute_1d_weights(offsets)
-
-        indices_to_interpolate = torch.stack(
-            [
-                (positions_rel_idx + i) % self.ns_mesh
-                for i in range(
-                    1 - (self.interpolation_nodes + 1) // 2,
-                    1 + self.interpolation_nodes // 2,
-                )
-            ],
-            dim=0,
-        )
-
-        xs, ys, zs = self.x_shifts, self.y_shifts, self.z_shifts
-        return MeshStencil(
-            # Spatial weights are channel-independent — the product once, here.
-            weights=weights_1d[xs, :, 0] * weights_1d[ys, :, 1] * weights_1d[zs, :, 2],
-            x_indices=indices_to_interpolate[xs, :, 0],
-            y_indices=indices_to_interpolate[ys, :, 1],
-            z_indices=indices_to_interpolate[zs, :, 2],
-        )
+        return MeshStencil(rel=positions_rel)
 
     def points_to_mesh(self, particle_weights: torch.Tensor, stencil: MeshStencil) -> torch.Tensor:
         """Interpolate particle weights onto the mesh.
@@ -414,17 +379,13 @@ class MeshInterpolator(torch.nn.Module):
                 f"`particle_weights` of dimension {particle_weights.dim()} has to be of dimension 2"
             )
 
-        n_channels = particle_weights.shape[1]
-        nx, ny, nz = self._ns_shape.counts
-        rho_mesh = torch.zeros((n_channels, nx, ny, nz), dtype=self._dtype, device=self._device)
-        for a in range(n_channels):
-            rho_mesh[a].index_put_(
-                (stencil.x_indices, stencil.y_indices, stencil.z_indices),
-                particle_weights[:, a] * stencil.weights,
-                accumulate=True,
-            )
-
-        return rho_mesh
+        return mesh_spread(
+            stencil.rel,
+            particle_weights[:, None, :],
+            self._ns_shape.counts,
+            self.interpolation_nodes,
+            self.method,
+        )
 
     def mesh_to_points(self, mesh_vals: torch.Tensor, stencil: MeshStencil) -> torch.Tensor:
         """Interpolate mesh values back to particle positions.
@@ -440,11 +401,4 @@ class MeshInterpolator(torch.nn.Module):
         if mesh_vals.dim() != 4:
             raise ValueError(f"`mesh_vals` of dimension {mesh_vals.dim()} has to be of dimension 4")
 
-        return (
-            (
-                mesh_vals[:, stencil.x_indices, stencil.y_indices, stencil.z_indices]
-                * stencil.weights
-            )
-            .sum(dim=1)
-            .T
-        )
+        return mesh_gather(stencil.rel, mesh_vals, self.interpolation_nodes, self.method)[:, 0, :]

@@ -37,7 +37,7 @@ approximations:
   (``u_induced = α · E^(0)``), no ``T·μ`` feedback, no iteration.
   This is the LES (Latent Ewald Summation) framework's prescription.
 
-Composing both in a single :class:`molpot.composition.PotentialComposer`
+Summing both in one :class:`molpot.potentials.Potentials`
 would **double-count induction** — pick exactly one. Choose this module
 for classical-polarizable force fields (AMOEBA-style); choose
 :class:`EwaldMultipoleEnergy` for LES-trained ML interatomic potentials.

@@ -68,7 +68,7 @@ class TestLJCut:
         batch = pair_batch()
         del batch["pairs", "relation"]
         with pytest.raises(KeyError):
-            LJCut(cutoff=10.0, special=SPECIAL)(
+            LJCut(cutoff=10.0, special=SPECIAL).graph_energy(
                 batch,
                 epsilon=torch.tensor(EPS, dtype=torch.float64),
                 sigma=torch.tensor(SIG, dtype=torch.float64),
@@ -86,12 +86,12 @@ class TestLJCut:
         batch = pair_batch()
         type_id = torch.tensor([0, 1, 0, 1, 1, 0, 1, 0])
         batch["atoms", "type"] = type_id
-        passed = LJCut(cutoff=10.0, special=(0.0, 0.0, 0.5), mixing="geometric")(
+        passed = LJCut(cutoff=10.0, special=(0.0, 0.0, 0.5), mixing="geometric").graph_energy(
             batch,
             epsilon=torch.tensor([0.1, 0.2], dtype=torch.float64)[type_id],
             sigma=torch.tensor([3.0, 2.5], dtype=torch.float64)[type_id],
         )
-        torch.testing.assert_close(lj(batch), passed)
+        torch.testing.assert_close(lj.graph_energy(batch), passed)
 
     def test_a_field_without_special_bonds_is_refused(self):
         ff = mp.ff.forcefield.ForceField(name="t", units="real")
@@ -158,8 +158,10 @@ class TestPairAtomEnergy:
             expected[i] += 0.5 * e
             expected[j] += 0.5 * e
         torch.testing.assert_close(atoms, expected)
-        graphs = torch.zeros_like(lj(batch, **params)).index_add(0, batch["atoms", "batch"], atoms)
-        torch.testing.assert_close(graphs, lj(batch, **params))
+        graphs = torch.zeros_like(lj.graph_energy(batch, **params)).index_add(
+            0, batch["atoms", "batch"], atoms
+        )
+        torch.testing.assert_close(graphs, lj.graph_energy(batch, **params))
 
 
 class TestPairGeometry:
@@ -170,7 +172,7 @@ class TestPairGeometry:
         lj = LJCut(cutoff=10.0, special=SPECIAL, mixing="arithmetic")
         eps = torch.tensor(EPS, dtype=torch.float64)
         sig = torch.tensor(SIG, dtype=torch.float64)
-        return lj(batch, epsilon=eps, sigma=sig).sum()
+        return lj.graph_energy(batch, epsilon=eps, sigma=sig).sum()
 
     def test_shifts_move_the_pair_vector(self):
         batch = pair_batch()

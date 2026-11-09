@@ -1,10 +1,10 @@
 [build-system]
 # ``cmake>=4`` and ``ninja`` are pinned in build-system.requires so that
 # scikit-build-core's build environment uses the right toolchain even on
-# CI runners where the system cmake is 3.x.  ``torch>=2.10`` is required
+# CI runners where the system cmake is 3.x.  ``torch>=2.15`` is required
 # during build because ``csrc/CMakeLists.txt`` does
 # ``find_package(Torch REQUIRED)`` and consumes its CMake config.
-requires = ["scikit-build-core>=0.10", "torch>=2.10", "cmake>=4.0.0", "ninja"]
+requires = ["scikit-build-core>=0.10", "torch>=2.15", "cmake>=4.0.0", "ninja"]
 build-backend = "scikit_build_core.build"
 
 [project]
@@ -26,7 +26,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Physics",
 ]
 dependencies = [
-  "torch>=2.14",
+  "torch>=2.15",
   # TypedTensorDict backs molix.TensorFrame.
   "tensordict>=0.14",
   # Needs UnitSystem k_B + openmm preset (current 0.13 line).
@@ -60,17 +60,17 @@ dev = [
   "pytest>=7.0",
   "pytest-xdist>=3.5",
   "pytest-cov>=4.0",
-  "pytest-benchmark>=4.0",
   "ruff>=0.15",
   "ty>=0.0.94",  # 0.0.93 aborts in ld.so on glibc 2.34 (the cluster nodes)
   "tox>=4.23",
+  "pytest-benchmark>=4.0",
 ]
+bench = ["pytest-benchmark>=4.0"]
 docs = [
   "zensical>=0.0.51",
   "molcrafts-zensical-theme>=0.2.3",
   "mkdocstrings[python]>=0.30",
 ]
-bench = ["pytest-benchmark>=4.0"]
 
 [project.scripts]
 molnex = "molix.cli:app"

@@ -1081,12 +1081,13 @@ class Potentials(Potential):
         """Refuse a placed list that :meth:`_placed_pairs` would read as all dead.
 
         :meth:`_placed_pairs` prices the ``source < target`` half of the
-        bidirectional list :class:`molix.data.NeighborList` writes at its
-        ``symmetry=True`` default — one orientation of each pair, chosen by the
-        rule rather than by the order the rows happen to be in. Its
-        ``symmetry=False`` mode emits the *other* half (``source > target``), a
-        list every pair term then multiplies by an all-false mask: no raise, no
-        missing key, every nonbonded energy exactly zero.
+        bidirectional list :class:`molix.neighbor.NeighborList` writes by
+        default — one orientation of each pair, chosen by the rule rather than
+        by the order the rows happen to be in (its ``half=True`` list is that
+        same half). A list holding only the *other* half (``source > target``,
+        e.g. columns transposed upstream) is one every pair term multiplies by
+        an all-false mask: no raise, no missing key, every nonbonded energy
+        exactly zero.
 
         Called from :meth:`bind_topology`, which is host-side and runs once per
         topology, so the single ``.any()`` sync it costs never reaches a
@@ -1115,10 +1116,9 @@ class Potentials(Potential):
                 "this batch's edges.pair_index carries only source > target rows: "
                 "Potentials prices the source < target half of a bidirectional list, so "
                 "every pair term would silently cost zero on this one. "
-                "molix.data.NeighborList(symmetry=False) produces exactly this "
-                "upper-triangle-reversed half list — build it with the symmetry=True "
-                "default (both orientations, one of them priced), or transpose the two "
-                "columns before binding."
+                "Build it with molix.neighbor.NeighborList (both orientations by "
+                "default, one of them priced), or transpose the two columns before "
+                "binding."
             )
 
     def _check_geometry(self, frame: TensorFrame, pos: torch.Tensor) -> tuple[int, ...]:
@@ -1836,10 +1836,10 @@ class Potentials(Potential):
         owners live upstream in ``molix`` (CLAUDE.md dependency graph;
         ``.claude/notes/architecture.md`` §Layer roles):
 
-        * :class:`molix.data.NeighborList` — the training path and the Edge
+        * :class:`molix.neighbor.NeighborList` — the training path and the Edge
           Convention owner. Writes ``pair_index`` ``(E, 2)``, ``pair_diff``
           ``(E, 3)`` = ``pos[target] - pos[source]`` and ``pair_dist`` ``(E,)``,
-          bidirectional at its ``symmetry=True`` default.
+          bidirectional by default (``half=False``).
         * :class:`molix.md.NeighborList` — the MD path. Writes those three plus
           ``edges.shifts`` (each row's lattice remainder) at a fixed capacity
           whose dead rows are in-range self-loops.
@@ -1937,7 +1937,7 @@ class Potentials(Potential):
             raise ValueError(
                 "this batch carries no edges.pair_index, and molpot does not enumerate "
                 "neighbour pairs — the cutoff graph is built upstream by "
-                "molix.data.NeighborList (training batches: pair_index, pair_diff, "
+                "molix.neighbor.NeighborList (training batches: pair_index, pair_diff, "
                 "pair_dist) or by molix.md.NeighborList (MD: the same at a fixed capacity, "
                 "plus edges.shifts). Place a list on the batch before evaluating; a list "
                 "with zero rows is accepted and prices at zero."
@@ -1956,7 +1956,7 @@ class Potentials(Potential):
                 "edges.shifts or edges.pair_diff is required. A stored edges.pair_dist is "
                 "not geometry — it is not a function of the live positions, so forwarding it "
                 "prices a finite energy with structurally zero forces. "
-                "molix.data.NeighborList writes pair_diff beside pair_dist; "
+                "molix.neighbor.NeighborList writes pair_diff beside pair_dist; "
                 "molix.md.NeighborList writes edges.shifts as well (the branch whose virial "
                 "is complete). molpot never re-enumerates the pairs itself."
             )

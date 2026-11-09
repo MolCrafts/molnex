@@ -7,7 +7,7 @@ loaded and exposes them by name — a profiler is reached through its module,
 never through a flat re-export:
 
 - :mod:`.task` — wall-clock timing of a single transform
-  (:class:`~molix.data.NeighborList`, a :class:`~molix.data.task.BatchTask`,
+  (:class:`~molix.neighbor.NeighborList`, a :class:`~molix.data.task.BatchTask`,
   or any callable), dispatched structurally.
 - :mod:`.module` — reproducible model and end-to-end workload measurement
   (``ProfileSweep`` / ``ProfileSpec`` / ``Profiler`` / ``Report``).

@@ -104,8 +104,8 @@ class TestImproperPeriodic:
         assert float(energy) == 0.0
 
     @pytest.mark.slow
-    def test_energy_forces_trace_as_one_graph(self):
-        """Same gate as the proper torsion: closed-form E + F is one graph."""
+    def test_energy_traces_as_one_graph(self):
+        """Same gate as the proper torsion: the energy is one graph."""
         from molix.compile import Compiler
 
         pot = _single_term(k=1.0, n=2, gamma=0.0)
@@ -115,8 +115,8 @@ class TestImproperPeriodic:
             improper_types=torch.tensor([0], dtype=torch.long),
             num_graphs=1,
         )
-        pot.energy_forces(**kwargs)
-        explanation = Compiler.explain(pot.energy_forces, **kwargs)
+        pot(**kwargs)
+        explanation = Compiler.explain(pot, **kwargs)
         assert (explanation.graph_count, explanation.graph_break_count) == (1, 0), (
             f"break sites: {explanation.break_sites}"
         )

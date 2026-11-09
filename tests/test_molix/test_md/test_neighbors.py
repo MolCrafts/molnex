@@ -131,11 +131,15 @@ class TestNeighborList:
         nl.rebuild(pos * 1.15)  # dilate: fewer pairs inside the cutoff
         assert nl.num_pairs != before
 
-    def test_dead_edges_are_self_loops_on_atom_zero(self, nlist):
-        """Padding rows must not point at real atoms."""
-        nl, _ = nlist
+    def test_dead_edges_are_self_loops_spread_over_the_atoms(self, nlist):
+        """Padding row ``k`` is the self-loop ``(k mod N, k mod N)``: a self-loop
+        prices nothing, and spreading the tail keeps every backward kernel off
+        one repeated index."""
+        nl, pos = nlist
         tail = nl.pair_index[nl.num_pairs :]
-        assert torch.count_nonzero(tail) == 0
+        assert torch.equal(tail[:, 0], tail[:, 1])
+        expected = torch.arange(tail.shape[0], device=tail.device) % pos.shape[0]
+        assert torch.equal(tail[:, 0], expected)
 
     def test_dead_edge_shift_exceeds_the_cutoff(self, nlist):
         """Beyond the cutoff every envelope is 0, which is what zeroes them."""

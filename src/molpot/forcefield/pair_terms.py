@@ -100,18 +100,12 @@ class LJCutPotential:
     default, geometric for an OPLS-AA model. Pairs with ``r >= cutoff`` are
     zeroed (the caller may also pre-filter the list).
 
-    There are two entry points. :meth:`energy` prices a pair list — the one
-    :class:`~molpot.forcefield.potentials.Potentials` composes, whose forces
-    are the derivative op's ``torch.autograd.grad`` through it; the
-    **analytic-force branch** :meth:`energy_forces` prices the same list and
-    additionally returns ``F = -∂E/∂pos`` from the closed-form radial
-    derivative, for a caller holding raw tensors that wants forces with no
-    ``requires_grad`` position leaf and no autograd backward. It takes the
-    pair **vectors** as well as the distances, because a direction and a
-    length that do not come from the same vector are not each other's
-    gradient under periodic boundaries — see :meth:`energy_forces`.
+    :meth:`energy` prices a pair list — the one
+    :class:`~molpot.forcefield.potentials.Potentials` composes. Forces are
+    the derivative op's ``torch.autograd.grad`` through that energy, so the
+    direction and the length have to be the same minimum-image vector.
 
-    Both entry points return the repulsive and attractive halves separately,
+    The repulsive and attractive halves are returned separately,
     so :class:`~molpot.forcefield.potentials.Potentials` can label one
     ``local`` and the other ``disp`` (S3) without evaluating a second energy
     path.
@@ -173,39 +167,29 @@ class LJCutPotential:
         self.switch_start = None if switch_start is None else float(switch_start)
         self.mixing = MixingRule(mixing)
 
-    def _switch(self, distances: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """Quintic switching factor ``S(r)`` and its radial derivative.
+    def _switch(self, distances: torch.Tensor) -> torch.Tensor:
+        """Quintic switching factor ``S(r)``.
 
         ``S(x) = 1 − x³(10 − 15x + 6x²)`` on
         ``x = clamp((r − r_s)/(r_c − r_s), 0, 1)`` — OpenMM's
         ``useSwitchingFunction`` taper, algebraically the LAMMPS ``lj/mdf``
         form ``(1 − x)³(1 + 3x + 6x²)``. It is the lowest-order polynomial
-        with ``S(r_s) = 1``, ``S(r_c) = 0`` and ``S'(r_s) = S'(r_c) = 0``: the
-        energy enters the window unchanged, reaches zero at the cutoff, and
-        gets there with zero slope — energy *and* force are continuous at
-        ``r_c``.
-        Differentiating gives ``dS/dr = −30 x²(1 − x)² / (r_c − r_s)`` (Å⁻¹),
-        which vanishes at both ends with the clamped ``x``.
+        with ``S(r_s) = 1``, ``S(r_c) = 0`` and ``S'(r_s) = S'(r_c) = 0``:
+        the energy enters the window unchanged and reaches zero at the cutoff
+        with zero slope.
 
         Args:
             distances: Pair separations ``r`` ``(E,)`` in Å.
 
         Returns:
-            ``(S, dS/dr)`` — dimensionless ``(E,)`` and ``(E,)`` in Å⁻¹, or the
-            broadcastable scalars ``1`` and ``0`` when ``switch_start`` is
-            ``None``. Both come from one call so the energy and the analytic
-            force can never taper by different amounts; :meth:`energy` uses
-            only the first.
+            Dimensionless ``S`` ``(E,)``, or the scalar ``1`` when
+            ``switch_start`` is ``None``.
         """
         if self.switch_start is None:
-            return (
-                torch.ones((), dtype=distances.dtype, device=distances.device),
-                torch.zeros((), dtype=distances.dtype, device=distances.device),
-            )
+            return torch.ones((), dtype=distances.dtype, device=distances.device)
         width = self.cutoff - self.switch_start
         x = ((distances - self.switch_start) / width).clamp(0.0, 1.0)
-        switch = 1.0 - x.pow(3) * (10.0 - 15.0 * x + 6.0 * x.pow(2))
-        return switch, -30.0 * x.pow(2) * (1.0 - x).pow(2) / width
+        return 1.0 - x.pow(3) * (10.0 - 15.0 * x + 6.0 * x.pow(2))
 
     def energy(
         self,
@@ -264,7 +248,7 @@ class LJCutPotential:
         dist = torch.where(live, distances, distances.new_full((), self.cutoff))
         mixed = self.mixing.mix({"epsilon": epsilon, "sigma": sigma}, pair_index)
         rep_pair, disp_pair = lj126_pair_energy_split(dist, mixed["epsilon_ij"], mixed["sigma_ij"])
-        switch, _ = self._switch(dist)
+        switch = self._switch(dist)
         sw = switch * (scales * weight)
         rep_pair = rep_pair * sw
         disp_pair = disp_pair * sw
@@ -276,150 +260,6 @@ class LJCutPotential:
         repulsion.index_add_(0, index, rep_pair)
         dispersion.index_add_(0, index, disp_pair)
         return repulsion, dispersion
-
-    def energy_forces(
-        self,
-        *,
-        n_atoms: int,
-        pair_index: torch.Tensor,
-        pair_vectors: torch.Tensor,
-        distances: torch.Tensor,
-        epsilon: torch.Tensor,
-        sigma: torch.Tensor,
-        scales: torch.Tensor,
-        pair_batch: torch.Tensor | None = None,
-        num_graphs: int,
-        pair_mask: torch.Tensor | None = None,
-    ) -> tuple[tuple[torch.Tensor, torch.Tensor], torch.Tensor]:
-        """LJ energy halves and analytic forces ``F = -∂E/∂pos`` for a half list.
-
-        Differentiating ``4 ε [(σ/r)¹² − (σ/r)⁶]`` gives the radial derivative
-        ``dE/dr = 24 ε (σ/r)⁶ (1 - 2 (σ/r)⁶) / r`` (kcal mol⁻¹ Å⁻¹), where
-        ``ε`` and ``σ`` are the **per-pair** values this term's :attr:`mixing`
-        rule makes of the per-atom ``epsilon`` / ``sigma`` arguments — the
-        derivative is the same closed form under either rule, since both mix
-        before the radial dependence. Write
-        ``g = scale · live · dE/dr`` for that derivative after the pair's scale
-        factor and its liveness weight (``1`` on a contributing row, ``0`` on a
-        dead or out-of-range one),
-        and ``r̂ = pair_vectors / r`` for the unit vector from the first atom of
-        the pair to the second. Because ``∂r/∂pos_i = -r̂``, the chain rule
-        gives ``F_i = -∂E/∂pos_i = +g r̂`` and, by Newton's third law,
-        ``F_j = -g r̂``. Evaluating this closed form needs no ``requires_grad``
-        position leaf and no autograd backward. The forces derive from the
-        **total** ``repulsion + dispersion``, so splitting the reported energy
-        into halves leaves them unchanged.
-
-        Direction and distance are read from the **same** vector, which is why
-        this takes ``pair_vectors`` rather than the positions. Under periodic
-        boundaries a pair's separation is its *minimum image*
-        ``pos_j - pos_i + shift``, and ``distances`` is the norm of exactly
-        that. Rebuilding the direction here as the unwrapped
-        ``pos_j - pos_i`` would pair a wrapped length with an unwrapped
-        heading: every pair whose minimum image crosses the cell would get an
-        ``r̂`` that is neither a unit vector nor aimed at the partner actually
-        being priced, so ``F`` would stop being ``-∇E`` of the energy this
-        same call returns and an MD run would pump energy. One vector in, both
-        quantities out of it, is the whole guard — the caller
-        (:meth:`~molpot.forcefield.Potentials._placed_pairs`) forms it once and
-        hands over the norm beside it. This is measured, not hypothetical: it
-        is finding **F27** in ``.claude/notes/composable-potentials.md``, where
-        the earlier raw-difference direction disagreed with a finite difference
-        of the (correct) energy by more than an order of magnitude on a
-        256-atom argon box and made an NVE run gain 9 % of its energy in ten
-        steps.
-
-        Inside a switching window the energy is ``S(r) · E_LJ(r)``, so the
-        product rule puts *two* terms in the radial derivative,
-        ``dE/dr = S · dE_LJ/dr + E_LJ · dS/dr``. Both are here. Keeping only
-        the first would taper the energy while leaving the force untapered —
-        a non-conservative model that heats an MD run instead of merely
-        truncating it.
-
-        Args:
-            n_atoms: Number of atoms ``N`` the returned force buffer spans.
-                Explicit because nothing here is entitled to infer it: the
-                per-atom ``epsilon`` / ``sigma`` are *parameter tables*, whose
-                length matching the geometry is a convention of the assembler,
-                not an invariant of this call — a table broadcast from one
-                type, or one padded to a capacity, would size the buffer wrong
-                and scatter the forces of a system into the shape of a
-                parameter set. The caller holds ``pos`` and therefore knows
-                ``N``, and the sibling force path
-                ``Potentials._coulomb_energy_forces`` already takes it as an
-                argument for the same reason.
-            pair_index: Half-list pairs ``(E, 2)``, atom indices into the ``N``
-                atoms; column 0 is the ``i`` above, column 1 the ``j``.
-            pair_vectors: Separation vectors ``(E, 3)`` in Å, pointing from
-                each row's ``i`` to its ``j`` — ``pos_j - pos_i`` under open
-                boundaries, ``pos_j - pos_i + shift`` (the minimum image)
-                under a cell. Must be the vector ``distances`` is the norm of.
-            distances: Pair separations ``r`` ``(E,)`` in Å. Must be exactly
-                ``|pair_vectors|`` row for row — this is the argument
-                :meth:`Potentials._placed_pairs
-                <molpot.forcefield.potentials.Potentials._placed_pairs>` takes
-                as the norm of the vector it returns beside it, never a
-                separately stored ``edges.pair_dist``.
-            epsilon: Per-atom well depth ``ε`` ``(N,)`` in kcal/mol.
-            sigma: Per-atom zero-crossing distance ``σ`` ``(N,)`` in Å.
-            scales: Per-pair scale factors ``(E,)``, dimensionless; see
-                :meth:`energy`.
-            pair_batch: Index of the molecule (graph) each edge belongs to
-                ``(E,)``. ``None`` sums to a scalar. Padding rows must still
-                carry an in-range graph index.
-            num_graphs: Number of molecules ``B`` — ``graphs.batch_size[0]`` of
-                the batch.
-            pair_mask: Live-row mask ``(E,)`` of a fixed-capacity neighbour
-                list; see :meth:`energy`. A dead row adds exactly zero to both
-                energy halves and zero force to both of its atoms, without any
-                shape ever depending on how many rows are live.
-
-        Returns:
-            ``((repulsion, dispersion), forces)`` — the energy halves of
-            :meth:`energy` (each ``(B,)`` or scalar ``()``, kcal/mol) and forces
-            ``(N, 3)`` in kcal mol⁻¹ Å⁻¹, with ``N`` the ``n_atoms`` passed in.
-        """
-        live, weight = _live_pairs(distances, self.cutoff, pair_mask)
-        # A dead row is evaluated at ``r_c`` rather than at its stored distance:
-        # padding often stores ``r = 0`` between an atom and itself, whose
-        # energy overflows to ``inf`` (and whose ``r̂`` is ``0/0``) before the
-        # weight can zero it — ``0 · inf`` is ``nan``, and a ``nan`` force
-        # poisons the whole scatter.
-        dist = torch.where(live, distances, distances.new_full((), self.cutoff))
-        mixed = self.mixing.mix({"epsilon": epsilon, "sigma": sigma}, pair_index)
-        eps = mixed["epsilon_ij"]
-        sig = mixed["sigma_ij"]
-
-        rep_lj, disp_lj = lj126_pair_energy_split(dist, eps, sig)
-        switch, dswitch = self._switch(dist)
-        w = scales * weight
-        sw = switch * w
-        rep_pair = rep_lj * sw
-        disp_pair = disp_lj * sw
-        if pair_batch is None:
-            repulsion, dispersion = rep_pair.sum(), disp_pair.sum()
-        else:
-            index = pair_batch.long()
-            repulsion = rep_pair.new_zeros(num_graphs)
-            dispersion = disp_pair.new_zeros(num_graphs)
-            repulsion.index_add_(0, index, rep_pair)
-            dispersion.index_add_(0, index, disp_pair)
-
-        sr6 = (sig / dist.clamp(min=1e-6)).pow(6)
-        dedr = 24.0 * eps * sr6 * (1.0 - 2.0 * sr6) / dist
-        g = (switch * dedr + (rep_lj + disp_lj) * dswitch) * w
-        source, target = pair_index[:, 0], pair_index[:, 1]
-        # Same ``dist`` as the energy above, so a dead row divides its stored
-        # vector by ``r_c`` instead of by its own length: a padding self-loop
-        # (zero vector) gives ``0``, a row killed by the half-list or cutoff
-        # rule gives some non-unit vector. Both are finite, which is all that
-        # is asked of them — ``g`` is zero on every dead row regardless.
-        rhat = pair_vectors / dist.unsqueeze(-1)
-        f_i = g.unsqueeze(-1) * rhat
-        forces = pair_vectors.new_zeros((n_atoms, 3))
-        forces.index_add_(0, source, f_i)
-        forces.index_add_(0, target, -f_i)
-        return (repulsion, dispersion), forces
 
 
 class CoulombOpenPotential:

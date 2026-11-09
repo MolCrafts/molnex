@@ -241,7 +241,14 @@ class MomentNormalizedMLP(nn.Module):
             )
 
         def forward(self, x: torch.Tensor) -> torch.Tensor:
-            return self.linear(x) * self.alpha
+            # ``x @ (W·α)``, not ``(x @ W)·α``: the scale lands on the
+            # ``(out, in)`` weight, never on the ``(E, out)`` activation. On
+            # the radial weight generator that activation is the whole
+            # ``(E, weight_numel)`` tensor-product weight, and the extra pass
+            # over it — forward, plus two in the backward — was 18 % of a
+            # compiled MACE-MatPES step at 4 425 atoms fp64 (GH200 4129213:
+            # three 2.8 ms kernels of ``tmp0 * scalar`` over 6.4e8 elements).
+            return F.linear(x, self.linear.weight * self.alpha)
 
     def __init__(self, channels: list[int], *, dtype: torch.dtype) -> None:
         super().__init__()

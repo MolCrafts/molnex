@@ -130,33 +130,29 @@ evaluation (see the MD user guide).
 
 ## Composed potentials
 
-`PotentialComposer` and `Sonata` (`molpot.composition`) are potentials on the
-same contract. `energy(frame)` runs the pipeline in place — head → mixing →
-terms for the composer, encoder → multipole head → Ewald → short-range heads
-for Sonata — and `forward` is the op built from `wrt`:
+`Potentials` (`molpot.potentials`) and `Sonata` (`molpot.composition`) are
+potentials on the same contract. `energy(frame)` runs the pipeline in place —
+each member, then the sum, for the collection; encoder → multipole head →
+Ewald → short-range heads for Sonata — and `forward` is the op built from
+`wrt`:
 
 ```python
-from molpot.composition import LJParameterHead, PotentialComposer
-from molpot.potentials import LJ126
+from molpot.potentials import LJCut, Potentials
 
-composer = PotentialComposer(
-    head=LJParameterHead(feature_dim=64, hidden_dim=64, dtype=torch.float64),
-    potentials={"lj126": LJ126()},
-    wrt=("atoms.pos",),
-)
-frame = composer(frame)         # graphs.energy, graphs.energy_lj126, atoms.<parameter>, atoms.forces
-frame = composer.energy(frame)  # the same pipeline without the derivative
+lj = LJCut(cutoff=10.0, special=(0.0, 0.0, 0.5))
+pots = Potentials({"lj": lj}, wrt=("atoms.pos",))
+frame = pots(frame)         # graphs.energy, graphs.energy_lj, atoms.forces
+frame = pots.energy(frame)  # the same sum without the derivative
 ```
 
-The composer's `energy` reads `atoms.node_features` `(N, D)` — the pooled
-per-atom features the caller wrote — with `atoms.{Z,pos,batch}`,
-`pairs.pair_index` and the imaged `pairs.pair_diff` when present, and writes
-`graphs.energy`, one `graphs.energy_<term>` per term and one
-`atoms.<parameter>` per head output. Edge distances come from
+`Potentials.energy` reads each member's columns (`atoms.epsilon` /
+`atoms.sigma`, `pairs.pair_index`, `pairs.relation`, and the imaged
+`pairs.pair_diff` when present, for `LJCut`) and writes `graphs.energy` plus
+one `graphs.energy_<key>` per member. Edge distances come from
 `molrep.embedding.geometry` on the positions the op hands in, so the force
-gradient flows through the geometry the terms price and a force loss reaches
-the head through the double backward. `wrt=("atoms.pos", "graphs.strain")`
-adds `graphs.virial` on a one-graph periodic batch, for either potential.
+gradient flows through the geometry the terms price. `wrt=("atoms.pos",
+"graphs.strain")` adds `graphs.virial` on a one-graph periodic batch, for
+either potential.
 
 Sonata's periodic path has one eager precondition: `Sonata.bind_cell(cell)`
 freezes the reciprocal keep-set `0 < k² ≤ k_max²` on the lattice. Every later

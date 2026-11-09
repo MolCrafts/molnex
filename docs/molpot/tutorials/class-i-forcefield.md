@@ -116,10 +116,9 @@ run per batch inside the collate.
 `Potentials` consumes the `edges` list molix builds and never enumerates pairs
 itself, so a list is required once a pair style is declared. `ff.neighbor_list()`
 is that list: the field resolves the largest radius among the terms that will
-run (here both pair styles were declared at 12 Å) and keeps the `symmetry=True`
-default, because molpot prices the `source < target` half of a bidirectional
-list and a half list built the other way would make every pair term cost exactly
-zero. `pbc=True` switches the Coulomb radius to the Ewald split's real-space
+run (here both pair styles were declared at 12 Å) and keeps the full
+bidirectional default (`half=False`): molpot prices the `source < target` half
+of whatever list it gets, and a model sharing the batch reads both directions. `pbc=True` switches the Coulomb radius to the Ewald split's real-space
 cutoff for a periodic system.
 
 `TotalCharge()` writes `graphs.total_charge` (B,) in e — `0.0`, i.e. *these

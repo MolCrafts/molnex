@@ -352,19 +352,16 @@ def _extract_shifts(batch: TensorDict) -> torch.Tensor | None:
 def place_edges(batch: TensorDict, *, cutoff: float) -> TensorDict:
     """Write ``batch["pairs"]`` with molix's neighbour list (``composable-a0-03b``).
 
-    :class:`molix.data.NeighborList` is the repo's Edge Convention owner and
+    :class:`molix.neighbor.NeighborList` is the repo's Edge Convention owner and
     the training-side of the two owners named in
     ``.claude/notes/architecture.md`` §Layer roles (the other being
     :class:`molix.md.NeighborList`). ``molpot`` **consumes** a placed ``pairs``
     namespace; it does not enumerate one, so every fixture that reaches a pair
     term has to arrive with a list, exactly as a collated training batch does.
 
-    ``symmetry`` is left at its ``True`` default and that is load-bearing, not
-    incidental: the half-pair mode emits ``pair_index[:, 0] > pair_index[:, 1]``,
-    and the placed-list liveness rule keeps ``source < target``, so a
-    ``symmetry=False`` list would read as **entirely dead** and every pair term
-    would silently cost zero. The full bidirectional list carries each pair
-    twice and the rule keeps exactly one orientation of each.
+    The list is the full bidirectional one (``half=False``): the placed-list
+    liveness rule keeps ``source < target``, which the full list carries for
+    every pair, and the models sharing a fixture read both directions.
 
     The list is built on a throw-away probe batch and only the resulting
     namespace is moved across, so the caller's ``atoms`` / ``graphs`` /
@@ -372,9 +369,10 @@ def place_edges(batch: TensorDict, *, cutoff: float) -> TensorDict:
 
     Args:
         batch: Post-collate batch with ``atoms.pos`` ``(N, 3)`` in Å and
-            ``atoms.batch`` ``(N,)`` graph membership, optionally carrying
-            ``graphs.cell`` — ``(3, 3)`` or ``(B, 3, 3)`` — which switches the
-            build to the minimum-image convention.
+            ``atoms.batch`` ``(N,)`` graph membership (atoms of a graph
+            contiguous; one graph when there is no ``graphs`` namespace),
+            optionally carrying ``graphs.cell`` — ``(3, 3)`` or ``(B, 3, 3)`` —
+            which switches the build to periodic, every image.
         cutoff: Build radius in Å. Pass the cutoff the *asking style* declares
             so the live pair set is exactly the set that style would have
             enumerated; where a style declares none (open ``pair:coulomb``
@@ -398,13 +396,18 @@ def place_edges(batch: TensorDict, *, cutoff: float) -> TensorDict:
         cell = batch["graphs", "cell"]
         cell = cell if cell.ndim == 3 else cell.unsqueeze(0)
 
+    n_graphs = int(batch["graphs"].batch_size[0]) if "graphs" in batch.keys() else 1
+    graphs = {"num_atoms": torch.bincount(membership, minlength=n_graphs)}
+    if cell is not None:
+        graphs["cell"] = cell.expand(n_graphs, 3, 3)
     probe = TensorDict(
-        {"atoms": TensorDict({"pos": pos, "batch": membership}, batch_size=[n_atoms])},
+        {
+            "atoms": TensorDict({"pos": pos, "batch": membership}, batch_size=[n_atoms]),
+            "graphs": TensorDict(graphs, batch_size=[n_graphs]),
+        },
         batch_size=[],
     )
-    if cell is not None:
-        probe["graphs"] = TensorDict({"cell": cell}, batch_size=[int(cell.shape[0])])
-    NeighborList(cutoff=cutoff, pbc=cell is not None).execute(probe)
+    NeighborList(cutoff, pbc=cell is not None).execute(probe)
     batch["pairs"] = probe["pairs"]
     return batch
 

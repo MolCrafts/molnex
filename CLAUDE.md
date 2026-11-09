@@ -237,7 +237,7 @@ whether the tree is committed.
 |---------|------|-------------|
 | **molix** | Training infrastructure | Trainer, TrainState (dict), Step protocol, Hook lifecycle |
 | **molrep** | Representation learning | Generic blocks only: embeddings (geometry, radial, cutoff, spherical harmonics, MLPs), `interaction.product`, `molrep.cueq`, representation heads; equivariance via cuEquivariance |
-| **molpot** | Potential functions | BasePotential (nn.Module + ABC), Potentials (Class-I container), PotentialComposer; derivatives via `molix.autograd.Derivative` |
+| **molpot** | Potential functions | one `molix.autograd.Potential` per molrs style; `Potentials` (the collection, sums any potentials — MLIP and classical); BasePotential (fixed path); derivatives via `molix.autograd.Derivative` |
 | **molzoo** | Pre-built encoders and named models | Model families (MACE, Allegro, PiNet2: spec → encoder → potential, each product a `molix.autograd.Potential`) and the learnable Class-I force field **Rondo**; physics heads stay in molpot |
 
 ### Industrial layout + test mirror (hard rules)
@@ -359,7 +359,7 @@ python -m pytest tests/test_molzoo/test_mace/test_potential.py::TestMaceMatpes -
 python -m pytest tests/ --cov=src --cov-report=term-missing
 ```
 
-Python >=3.12 required (pyproject pins >=3.12). Requires `torch>=2.14` and `tensordict>=0.14` (always use latest stable PyTorch; the native op lib is built with C++20, which torch 2.14 headers require).
+Python >=3.12 required (pyproject pins >=3.12). Requires `torch>=2.15` and `tensordict>=0.14` (always use latest stable PyTorch; the native op lib is built with C++20, which torch ≥ 2.14 headers require). torch 2.15 ships CUDA 13.2.
 
 GH200 / `.aarch64`: on every env/torch change rebuild **all** native libs together on GH200 — `molrs/_lib.abi3.so` (`maturin develop --release`, aarch64 toolchain) **and** molnex's native op libraries (`csrc/` → `build/csrc-aarch64/{molix,equivariance}/`, on `MOLNEX_OP_LIBRARY_PATH`) against **this** interpreter's torch (`TORCH_CUDA_ARCH_LIST=9.0`). Login-node rustc overwrites the untagged molrs `.so` with x86-64; do not reuse a stale `.so`. Runtime `LD_LIBRARY_PATH` must include GCC 14 `lib64` + `torch/lib` + CUDA `lib64`. See `.claude/notes/notes.md` native-op-rebuild.
 
@@ -529,10 +529,7 @@ pair_diff         — pos[target] - pos[source]   (displacement vector, source �
 pair_dist         — ‖pair_diff‖
 ```
 
-`NeighborList` defaults to **full bidirectional** edges (`symmetry=True`, `E = 2 × n_pairs`).
-Pass `symmetry=False` to get only the upper-triangle half-pairs (`E = n_pairs`) when you explicitly
-want to exploit Newton's-3rd-law symmetry.  The two modes produce different `task_id`s so their
-preprocessed caches are kept separate.
+`molix.neighbor.NeighborList(cutoff, *, pbc=False, half=False, max_pairs=None)` defaults to **full bidirectional** pairs (`half=False`). Pass `half=True` to keep one row per pair (`source < target`; a periodic self-image keeps the shift whose first nonzero component is negative). The two modes produce different `task_id`s (`nlist:cut=…:pbc=…:half=…`) so their caches stay separate. `max_pairs` is a cost hint; the list is trimmed to the real pairs. The MD driver uses a different class, `molix.md.NeighborList`.
 
 `pair_index` is `(E, 2)` **everywhere** — including every MACE-family block
 (`DensityInteraction`, `ResidualInteraction`, `ZBLRepulsion`, both model cores).
@@ -542,8 +539,10 @@ boundary and never crosses a module seam; unpack as `source, target`
 
 **Why pair_diff = pos[target] − pos[source]?**  This makes the displacement vector point in the
 same direction as the edge (source → target), which is the convention expected by `SphericalHarmonics`
-and all `cuEquivariance`-based tensor products in this repo.  The C++ `getNeighborPairs` kernel
-returns `pos[rows] − pos[cols]` (opposite sign); `NeighborList.execute` negates it.
+and all `cuEquivariance`-based tensor products in this repo.  The batch list writes that sign
+directly (`pos[target] - pos[source]`, plus the lattice shift under PBC). The MD-only C++
+`get_neighbor_pairs` kernel returns `pos[rows] − pos[cols]` (opposite sign);
+`molix.md.NeighborList._compute` negates it.
 
 ### `pair_index` (cutoff graph) vs `bond_index` (covalent topology)
 
@@ -590,8 +589,8 @@ molrep.embedding (geometry / radial / cutoff / angular / mlp) · molrep.interact
     ↓            │
 molzoo (MACE / Allegro / PiNet2: spec → encoder (+ layers) → potential, a molix.autograd.Potential) ──→ molpot.heads
     ↓                                          ↓
-molpot.composition (PotentialComposer,    molpot.potentials
-    Sonata; molix.autograd.Potential)          ↓
+molpot.composition (Sonata;                molpot.potentials (style terms,
+    molix.autograd.Potential)                  Potentials collection)  ↓
     ↓                              molpot.derivation (EnergyAggregation,
 molix.core (Trainer, TrainState, Step, Hook)    HessianDerivation)
     ↓
@@ -753,8 +752,8 @@ hooks (`MetricsHook`, `TensorBoardHook`) should write their
 - **Encoder body + product**: an encoder's `forward(td)` takes the post-collate batch, writes per-layer features `(N, layers, features)` under `atoms.node_features` (`pairs.edge_features` for Allegro) and exposes its primitives as methods; the named products (`MaceMatpes`, `AllegroPotential`, `PiNetPotential`, …) subclass the body and `molix.autograd.Potential` and own only `energy(frame)` + `forward`; reusable physics heads stay in molpot. Element-table validation is `molrep.encoders.ElementTable`, spent once on the first eager call and folded out under tracing.
 - **Pydantic specs**: molzoo model specs are torch-free `BaseModel`s with `ConfigDict(extra="forbid")` — typed fields and validators, no `getattr(spec, …, default)` duck typing; official-archive configs (`MaceOfficialConfig`, `NequipConfig`) use `extra="ignore"` and declare only the fields that are read; molpot head specs that carry tensors use `ConfigDict(arbitrary_types_allowed=True, frozen=True)`
 - **Equivariance**: group theory and descriptors are cuEquivariance's ported frontend `molrep.eq` / `molrep.eq.torch` (`import molrep.eq as meq`); every contraction runs on molnex's own operators in `molrep.equivariance` — `ChannelWiseTensorProduct`, `SymmetricContraction`, `SphericalHarmonics`, Allegro's `Contracter` and `WeightedChannels`, and `Linear` (one GEMM per irrep block over cue's linear descriptor, same flat `weight`) — on CUDA through `libmolnex_equivariance` (`csrc/equivariance`, namespace `molnex_equivariance`: deterministic, fused first and second adjoints, Meta kernels, loaded through `MOLNEX_OP_LIBRARY_PATH`) and on CPU through `molrep.equivariance.reference`, the same term table in plain PyTorch (tests and correctness only). The device of the tensor picks the path; there is no `method=` switch, no `use_fallback`, and no cuEquivariance kernel on any path (replacement completed 2026-10-26, notes topic `native-equivariance-default`; the earlier `cue-kernels-only` ruling is superseded). Precision is fixed at construction (`dtype=`), never cast. Edge convolutions are always indexed (conv fusion): global `indices_out` with `size_out=N`, the CSR edge schedule built once per batch by the encoder. Never `conv_tp(x[source], …)` + Python `scatter_sum`, which materialises an `(E, target.dim)` message (`.claude/notes/notes.md` topic `cueq-conv-fusion`).
-- **Force derivation (one op)**: every batch-level derivative is `molix.autograd.Derivative(energy, *, of="graphs.energy", wrt=(), outputs=None)` — `energy(frame) -> frame` writes `of`; `wrt` names TensorFrame keys (`"atoms.pos" → atoms.forces` scale −1, `"graphs.strain" → graphs.virial` (1,3,3) symmetrised, any other column → `<ns>.<name>_grad`). The op makes a leaf for every variable unless the column already is a live leaf (then it is differentiated as is and left in the frame — the caller's), rebuilds live edge geometry from it, does the one `torch.autograd.grad`, puts the caller's buffers back, detaches `of` iff grad is off; `Derivative.mark_leaves(frame)` is the eager prologue that marks the columns so a force-supervised training step traces as one graph on stock torch (the default steps run it in `forward_loss` before the traced body). Every potential exposes `energy(frame)` and takes `wrt=()` at construction; `forward` is the op built in `__init__` (`MaceMatpes(..., wrt=("atoms.pos",))` ≡ `Derivative(MaceMatpes(...).energy, wrt=("atoms.pos",))`; base class `molix.autograd.Potential`, never `Derivative(<potential object>)`). `MD` composes `Derivative(pots.energy, wrt=("atoms.pos"[, "graphs.strain"]))` once per run; compile with `Compiler(...)(op)` after one eager forward — no `compile_core`, no `compute_forces`, no `calc_forces` family. There is no other force module: `Sonata`, `PotentialComposer`, `Rondo` and the model zoo are `Potential`s on this op; `HessianDerivation` owns its own leaf and calls `torch.autograd` directly. Do not hand-roll a second force or virial path anywhere (decision 2026-09-11, spec `derivation-head-04-molix-derivative`).
-- **Composed potentials**: `PotentialComposer` and `Sonata` are `molix.autograd.Potential`s — `energy` runs heads → terms → aggregation on the frame, `forward` is the `Derivative`
+- **Force derivation (one op)**: every batch-level derivative is `molix.autograd.Derivative(energy, *, of="graphs.energy", wrt=(), outputs=None)` — `energy(frame) -> frame` writes `of`; `wrt` names TensorFrame keys (`"atoms.pos" → atoms.forces` scale −1, `"graphs.strain" → graphs.virial` (1,3,3) symmetrised, any other column → `<ns>.<name>_grad`). The op makes a leaf for every variable unless the column already is a live leaf (then it is differentiated as is and left in the frame — the caller's), rebuilds live edge geometry from it, does the one `torch.autograd.grad`, puts the caller's buffers back, detaches `of` iff grad is off; `Derivative.mark_leaves(frame)` is the eager prologue that marks the columns so a force-supervised training step traces as one graph on stock torch (the default steps run it in `forward_loss` before the traced body). Every potential exposes `energy(frame)` and takes `wrt=()` at construction; `forward` is the op built in `__init__` (`MaceMatpes(..., wrt=("atoms.pos",))` ≡ `Derivative(MaceMatpes(...).energy, wrt=("atoms.pos",))`; base class `molix.autograd.Potential`, never `Derivative(<potential object>)`). `MD` composes `Derivative(pots.energy, wrt=("atoms.pos"[, "graphs.strain"]))` once per run; compile with `Compiler(...)(op)` after one eager forward — no `compile_core`, no `compute_forces`, no `calc_forces` family. There is no other force module: `Sonata`, `Potentials`, `Rondo` and the model zoo are `Potential`s on this op; `HessianDerivation` owns its own leaf and calls `torch.autograd` directly. Do not hand-roll a second force or virial path anywhere (decision 2026-09-11, spec `derivation-head-04-molix-derivative`).
+- **Composed potentials** (operator 2026-10-30): `molpot.potentials.Potentials` is the collection, itself a `Potential`, and the one place energies are summed (`atoms.energy`, `graphs.energy`, `graphs.energy_<name>`). `Sonata` is a fixed composed model on the same contract
 - **Hook protocol**: Lifecycle callbacks (`on_train_start`, `on_epoch_end`, etc.) via `Hook` protocol
 - **Step protocol**: `DefaultTrainStep` / `DefaultEvalStep` wrap forward → loss → backward → optimizer; `forward_loss(trainer, state, batch)` (model forward + loss) is the one traced function and `Trainer.compile(step=True)` compiles it in place (`step=False` compiles the model only; a step whose traced body host-syncs declares `untraceable` and is refused by name). `MultiTaskTrainStep` reads the task label in the eager prologue, outside that body. `smoke` runs the same `forward_loss`. Spec `derivation-head-03-step-compile`.
 
@@ -801,7 +800,7 @@ Every implementation of a physical model, potential, or operator MUST:
 
 ## PyTorch Version Policy
 
-This project tracks **latest stable PyTorch** (currently >=2.10). Use modern PyTorch APIs:
+This project tracks **latest stable PyTorch** (currently 2.15). Use modern PyTorch APIs:
 - `torch.compile` for performance-critical paths
 - `torch.export` for model serialization
 - `torch.nn.functional` over deprecated module alternatives

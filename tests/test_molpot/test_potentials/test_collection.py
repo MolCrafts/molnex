@@ -1,4 +1,4 @@
-"""``Potentials``: the sum of its members, keyed by style."""
+"""``Potentials``: a ``Potential`` whose energy is the sum of its members'."""
 
 from __future__ import annotations
 
@@ -27,14 +27,15 @@ class TestPotentials:
     def test_energy_is_the_sum_of_the_members(self):
         pots = Potentials({"bond:harmonic": BondHarmonic(), "angle:harmonic": AngleHarmonic()})
         batch = chain_batch()
-        parts = [pots[key](batch, **PARAMS[key]) for key in pots]
-        torch.testing.assert_close(pots(batch, PARAMS), parts[0] + parts[1])
+        parts = [pots[key].graph_energy(batch, **PARAMS[key]) for key in pots]
+        torch.testing.assert_close(pots.graph_energy(batch, PARAMS), parts[0] + parts[1])
 
     def test_named_styles_price_only_those(self):
         pots = Potentials({"bond:harmonic": BondHarmonic(), "angle:harmonic": AngleHarmonic()})
         batch = chain_batch()
-        bond = pots["bond:harmonic"](batch, **PARAMS["bond:harmonic"])
-        torch.testing.assert_close(pots(batch, PARAMS, styles=("bond:harmonic",)), bond)
+        bond = pots["bond:harmonic"].graph_energy(batch, **PARAMS["bond:harmonic"])
+        chosen = pots.graph_energy(batch, PARAMS, styles=("bond:harmonic",))
+        torch.testing.assert_close(chosen, bond)
 
     def test_atom_energies_split_each_term_equally_and_sum_to_the_graph(self):
         pots = Potentials({"bond:harmonic": BondHarmonic(), "angle:harmonic": AngleHarmonic()})
@@ -47,22 +48,53 @@ class TestPotentials:
                 for atom in column:
                     expected[atom] += e / len(column)
         torch.testing.assert_close(atoms, expected)
-        graphs = torch.zeros_like(pots(batch, PARAMS)).index_add(0, batch["atoms", "batch"], atoms)
-        torch.testing.assert_close(graphs, pots(batch, PARAMS))
+        total = pots.graph_energy(batch, PARAMS)
+        graphs = torch.zeros_like(total).index_add(0, batch["atoms", "batch"], atoms)
+        torch.testing.assert_close(graphs, total)
 
     def test_a_named_style_it_does_not_hold_is_refused(self):
         pots = Potentials({"bond:harmonic": BondHarmonic()})
         with pytest.raises(ValueError, match="angle:harmonic"):
-            pots(chain_batch(), styles=("angle:harmonic",))
+            pots.graph_energy(chain_batch(), styles=("angle:harmonic",))
 
     def test_params_for_a_style_it_does_not_hold_are_refused(self):
         pots = Potentials({"bond:harmonic": BondHarmonic()})
         with pytest.raises(ValueError, match="angle:harmonic"):
-            pots(chain_batch(), PARAMS)
+            pots.graph_energy(chain_batch(), PARAMS)
+
+    def test_an_mlip_and_classical_terms_sum_in_one_collection(self):
+        from molzoo.pinet import PiNetPotential, PiNetSpec
+        from tests.test_molpot.test_potentials.test_pair import pair_batch
+        from tests.test_molrep.test_encoders.test_pinet.conftest import TINY
+
+        batch = pair_batch()
+        batch["atoms", "Z"] = torch.full((8,), 6, dtype=torch.long)
+        for key, params in PARAMS.items():
+            namespace = "bonds" if key.startswith("bond") else "angles"
+            for name, value in params.items():
+                batch[namespace, name] = value
+        members = {
+            "pinet": PiNetPotential(PiNetSpec(**TINY), dtype=torch.float64),
+            "bond:harmonic": BondHarmonic(),
+            "angle:harmonic": AngleHarmonic(),
+        }
+        both = Potentials(members, wrt=("atoms.pos",))
+        out = both(batch.clone())
+        atoms, graphs, forces = 0.0, 0.0, 0.0
+        for key, member in members.items():
+            alone = Potentials({key: member}, wrt=("atoms.pos",))(batch.clone())
+            atoms = atoms + alone["atoms", "energy"]
+            graphs = graphs + alone["graphs", "energy"]
+            forces = forces + alone["atoms", "forces"]
+            share = key.replace(":", "_").replace("/", "_")
+            torch.testing.assert_close(out["graphs", f"energy_{share}"], alone["graphs", "energy"])
+        torch.testing.assert_close(out["atoms", "energy"], atoms)
+        torch.testing.assert_close(out["graphs", "energy"], graphs)
+        torch.testing.assert_close(out["atoms", "forces"], forces)
 
     def test_an_empty_collection_prices_nothing(self):
         with pytest.raises(ValueError, match="empty"):
-            Potentials()(chain_batch())
+            Potentials().energy(chain_batch())
 
 
 class TestPotentialsCompile:
