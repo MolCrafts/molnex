@@ -8,10 +8,11 @@
 // a tensor-building method on it would drag LibTorch into that layer, while
 // `SpeciesMap` does not own positions.
 //
-// Two deliberate non-changes carried over from the inlined loop it replaces:
-// tensors are allocated per call (no cross-step buffer reuse — that would be an
-// unmeasured performance change smuggled into a structural migration), and
-// `pos` stays fp64, with the model-dtype cast left at the execution site.
+// Two functions because the two tensors change at different times: positions
+// move every step, while types (and so `Z`) change only when the engine
+// reorders its atoms, which it does only at a neighbour rebuild. The caller
+// stages both at a rebuild and positions alone in between. `pos` stays fp64,
+// with the model-dtype cast left at the execution site.
 
 #pragma once
 
@@ -53,5 +54,13 @@ struct NodeTensors {
 ///                             any atom carries a type the map rejects.
 NodeTensors stage_nodes(const LammpsView& view, const SpeciesMap& species,
                         int n_graph);
+
+/// Stage the positions of the first `n_graph` atoms of `view`.
+///
+/// \param view     Borrowed LAMMPS atom arrays.
+/// \param n_graph  Number of leading atoms to stage.
+/// \returns Freshly allocated `(n_graph, 3)` float64 on the CPU, in angstrom.
+/// \throws std::runtime_error  If `n_graph` is outside `[0, view.nall()]`.
+at::Tensor stage_positions(const LammpsView& view, int n_graph);
 
 }  // namespace molnex::lammps_bridge

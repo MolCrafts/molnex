@@ -17,11 +17,21 @@ function(_molnex_cases exe fixture)
   endforeach()
 endfunction()
 
+# CUDA is opt-in, as in the pytest tiers: a default ctest run never touches a
+# GPU (a login node's included). ON registers the CUDA case, labelled `gpu`, and
+# has the fixture export its CUDA package; OFF hides every device from every
+# case (the end of this file).
+option(MOLNEX_INTERFACE_CUDA_TESTS "Register the interface tests that need a CUDA device" OFF)
+set(_FIXTURE_ARGS "${_FIXTURE_DIR}")
+if(MOLNEX_INTERFACE_CUDA_TESTS)
+  list(APPEND _FIXTURE_ARGS --cuda)
+endif()
+
 # Fixture: generate_fixtures.py packages the toy models with molix.export.aoti
 # and writes their molix.deploy metadata and reference tensors.
 add_test(
   NAME fixture_setup
-  COMMAND "${Python_EXECUTABLE}" "${_FIXTURE_SCRIPT}" "${_FIXTURE_DIR}"
+  COMMAND "${Python_EXECUTABLE}" "${_FIXTURE_SCRIPT}" ${_FIXTURE_ARGS}
 )
 # molix from this checkout's src/, so the fixture does not depend on the
 # caller having sourced scripts/env/activate.sh.
@@ -76,13 +86,17 @@ _molnex_cases(test_model_artifact FIXTURE
 
 _molnex_cases(test_aoti_artifact FIXTURE
   cpu_run_matches_reference
-  cuda_run_matches_reference
   update_weights_from_path
   update_weights_from_map
   constant_names
   concurrent_run_and_update
   load_bad_path_throws
 )
+
+if(MOLNEX_INTERFACE_CUDA_TESTS)
+  _molnex_cases(test_aoti_artifact FIXTURE cuda_run_matches_reference)
+  set_tests_properties(cuda_run_matches_reference PROPERTIES LABELS gpu)
+endif()
 
 _molnex_cases(test_atom_energy_exec NONE
   exec_requires_four_outputs
@@ -97,7 +111,7 @@ _molnex_cases(test_atom_energy_exec FIXTURE exec_matches_reference)
 #
 # Not a C++ case: parity_classical.py writes a LAMMPS deck with
 # molix.ff_export.LammpsWriter and drives a real `lmp` binary in a subprocess,
-# which is what confines it to interface/ (CLAUDE.md third-party surface rule —
+# which is what confines it to interface/ (AGENTS.md third-party surface rule —
 # no `import lammps` anywhere, this tool included). It needs neither the plugin
 # nor an exported model, so it carries no FIXTURES_REQUIRED and never pulls in
 # fixture_setup.
@@ -138,6 +152,7 @@ target_link_libraries(test_bridge_atoms PRIVATE molnex_lammps_bridge)
 _molnex_cases(test_bridge_atoms NONE
   bridge_species_map_maps_types
   bridge_stage_nodes_shapes_and_values
+  bridge_stage_positions_values
   bridge_force_scatter_accumulates
   bridge_species_map_rejects_unknown_z
   bridge_species_map_rejects_bad_table_size
@@ -153,13 +168,13 @@ target_link_libraries(test_bridge_graph PRIVATE molnex_lammps_bridge)
 _molnex_cases(test_bridge_graph NONE
   bridge_graph_edge_convention
   bridge_graph_cutoff_refilter
-  bridge_graph_drops_beyond_n_graph
+  bridge_graph_pairs_follow_positions
   bridge_graph_applies_neigh_mask
   bridge_graph_empty_neighbor_list
-  bridge_graph_reuses_buffers_across_calls
-  bridge_graph_rejects_n_graph_over_nall
-  bridge_graph_folds_self_images
+  bridge_graph_restage_replaces_list
+  bridge_graph_atoms_is_staged_nall
   bridge_graph_ghost_closure
+  bridge_graph_local_centres_reverse_ghost_crossings
   bridge_graph_order_shuffle_invariance
   bridge_comm_pack_reverse_layout
   bridge_comm_unpack_accumulates
@@ -170,7 +185,7 @@ add_executable(test_contract_impl test_contract_impl.cpp)
 target_link_libraries(test_contract_impl PRIVATE molnex_lammps_impls)
 _molnex_cases(test_contract_impl NONE
   impl_refuses_non_angstrom_length
-  impl_needs_matches_legacy_request
+  impl_needs_request_table
   impl_compute_composes_pipeline
   impl_compute_n_graph_with_ghost
   impl_reports_no_pair_reverse_comm
@@ -185,8 +200,13 @@ _molnex_cases(test_contract_impl NONE
   impl_init_rejects_newton_off
   impl_init_rejects_insufficient_ghost_cutoff
   impl_reverse_comm_forwards
-  impl_fold_requests_no_ghost_centres
-  impl_fold_refuses_several_ranks
-  impl_fold_compute_folds_images_onto_owners
-  impl_fold_refuses_a_foreign_ghost
+  impl_compute_keeps_staged_list_between_rebuilds
+  impl_compute_refuses_unstaged_atom_count
 )
+
+# Without MOLNEX_INTERFACE_CUDA_TESTS no case may reach a GPU, not even by a
+# `torch::cuda::is_available()` probe.
+if(NOT MOLNEX_INTERFACE_CUDA_TESTS)
+  get_property(_ALL_TESTS DIRECTORY PROPERTY TESTS)
+  set_property(TEST ${_ALL_TESTS} APPEND PROPERTY ENVIRONMENT "CUDA_VISIBLE_DEVICES=")
+endif()

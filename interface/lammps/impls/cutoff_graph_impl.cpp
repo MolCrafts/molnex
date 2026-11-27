@@ -76,16 +76,16 @@ int parse_atomic_number(const std::string& token, int lammps_type) {
 
 CutoffGraphImpl::CutoffGraphImpl(const molnex::runtime::Metadata& metadata,
                                  double energy_factor,
-                                 molnex::runtime::AtomEnergyExec exec,
-                                 GraphMode mode)
+                                 molnex::runtime::AtomEnergyExec exec)
     : cutoff_(metadata.cutoff),
       receptive_field_layers_(metadata.receptive_field_layers),
-      mode_(mode),
       energy_conv_(energy_factor),
       // Kept whole: `pair_coeff` runs after `pair_style` and needs the model's
       // species to reject a Z it was never built for.
       species_(metadata.species),
-      graph_bridge_(cutoff_),
+      // Ghost centres exactly when a message has to cross the ghost shell:
+      // depth above one. The same condition is the neighbour request's.
+      graph_bridge_(cutoff_, exec.device(), receptive_field_layers_ > 1),
       // The force factor equals the energy factor only because the length unit
       // is checked below to be LAMMPS' own.
       force_scatter_(energy_factor),
@@ -103,11 +103,13 @@ CutoffGraphImpl::CutoffGraphImpl(const molnex::runtime::Metadata& metadata,
 
 NeighborNeeds CutoffGraphImpl::needs() const {
   // REQ_FULL for many-body aggregation, the model cutoff, fx/fy/fz in either
-  // newton mode. REQ_GHOST in the ghost mode only: ghost centres in `ilist`
-  // are what lets GraphBridge close the edge set over the ghost shell. The
-  // folded mode reaches every pair from an owned centre and needs none.
+  // newton mode. REQ_GHOST only for a model deeper than one layer: its ghost
+  // centres are what carries a second message through the shell. A depth-1
+  // model's local atom energies depend on pairs with a local endpoint only,
+  // all of which the local centres list (GraphBridge::stage reverses the
+  // ones that reach a ghost).
   return NeighborNeeds{/*full=*/true,
-                       /*ghost=*/mode_ == GraphMode::kGhost,
+                       /*ghost=*/receptive_field_layers_ > 1,
                        /*cutoff=*/cutoff_,
                        /*comm_reverse=*/kReverseCommSize,
                        /*comm_reverse_off=*/kReverseCommSize};
@@ -167,23 +169,6 @@ void CutoffGraphImpl::init(const LammpsRunEnv& env) {
             "one");
       }
     }
-  }
-
-  // The folded mode writes no ghost force and stages no ghost shell, so (2)
-  // and (3) below are ghost-mode conditions. What it needs instead is that
-  // every ghost is an image of an atom THIS rank owns, which on more than one
-  // rank is false for the ghosts other ranks own.
-  if (mode_ == GraphMode::kFold) {
-    if (env.nprocs != 1) {
-      throw std::runtime_error(
-          "pair_molnex: 'mode fold' folds every periodic image onto the atom "
-          "it copies, which this rank must own; with " +
-          std::to_string(env.nprocs) +
-          " ranks a ghost may be another rank's atom. Use 'mode ghost' (the "
-          "default on more than one rank)");
-    }
-    newton_pair_ = env.newton_pair;
-    return;
   }
 
   // (2) Newton pair. Ghost forces are left in atom->f for the integrator's
@@ -249,8 +234,6 @@ EvalResult CutoffGraphImpl::compute(const LammpsView& view) {
         "Z table arrives with pair_coeff)");
   }
 
-  if (mode_ == GraphMode::kFold) return compute_folded(view);
-
   // Re-assert the newton snapshot. An empty optional means init never
   // completed, which drops ghost forces the same way newton off does.
   if (newton_pair_.value_or(0) != 1) {
@@ -263,33 +246,64 @@ EvalResult CutoffGraphImpl::compute(const LammpsView& view) {
         "inside the pair style rather than a configuration problem");
   }
 
-  // Locals and ghosts. With nghost == 0 this is nlocal, and local_mask is
-  // all true.
+  // Locals and ghosts are the graph's nodes.
   const int n_graph = view.nall();
+  const at::Device device = exec_.device();
 
-  // WHICH SITES THIS RANK OWNS, as the model's `local_mask` input. LAMMPS lays
-  // atoms out locals-first, so ownership is the prefix `[0, nlocal)` — the one
-  // fact that turns a graph over local + ghost into a PARTITION of the total
-  // energy. An all-ones mask here would make the model return
-  // sum_{L u G} E_i and every rank would count its ghosts' atom energies as its
-  // own; a mask built from anything but the LAMMPS layout would silently select
-  // the wrong atoms.
-  const at::Tensor local_mask =
-      at::zeros({n_graph}, at::TensorOptions().dtype(at::kBool));
-  if (view.nlocal > 0) local_mask.narrow(0, 0, view.nlocal).fill_(true);
+  // WHAT THE ENGINE CHANGES ONLY AT A REBUILD IS STAGED ONLY AT A REBUILD: the
+  // atom order (so Z and which rows are local) and the neighbour list. Between
+  // rebuilds a step moves positions and nothing else, and positions are all
+  // that cross to the device.
+  at::Tensor pos_host;
+  if (view.rebuilt) {
+    const molnex::lammps_bridge::NodeTensors nodes =
+        molnex::lammps_bridge::stage_nodes(view, *species_map_, n_graph);
+    Z_ = nodes.Z.to(device);
+    // WHICH ATOMS THIS RANK OWNS, as the model's `local_mask` input. LAMMPS
+    // lays atoms out locals-first, so ownership is the prefix `[0, nlocal)` —
+    // the one fact that turns a graph over local + ghost into a PARTITION of
+    // the total energy. An all-ones mask here would make the model return
+    // sum_{L u G} E_i and every rank would count its ghosts' atom energies as
+    // its own.
+    local_mask_ = at::zeros(
+        {n_graph}, at::TensorOptions().dtype(at::kBool).device(device));
+    if (view.nlocal > 0) local_mask_.narrow(0, 0, view.nlocal).fill_(true);
+    graph_bridge_.stage(view);
+    // Ghost copies sit at their image coordinates: every shift is zero. One
+    // block the size of the staged list, narrowed to the live pairs per step.
+    zero_shifts_ = at::zeros(
+        {graph_bridge_.capacity(), 3},
+        at::TensorOptions().dtype(exec_.dtype()).device(device));
+    pos_host = nodes.pos;
+  } else {
+    // Indices staged for another atom count would address the wrong atoms, or
+    // none: refuse rather than evaluate. Reaching this means the engine
+    // changed its atoms without a rebuild, or (atoms() == -1) that compute()
+    // ran before any rebuild was reported.
+    if (graph_bridge_.atoms() != n_graph) {
+      throw std::runtime_error(
+          graph_bridge_.atoms() < 0
+              ? std::string(
+                    "pair_molnex: compute() ran before the engine reported a "
+                    "neighbour rebuild, so no neighbour list has been staged")
+              : "pair_molnex: the neighbour list staged at the last rebuild "
+                "covers " +
+                    std::to_string(graph_bridge_.atoms()) +
+                    " atom(s) and this step has " + std::to_string(n_graph) +
+                    ", with no rebuild in between; the staged pairs would "
+                    "index the wrong atoms");
+    }
+    pos_host = molnex::lammps_bridge::stage_positions(view, n_graph);
+  }
 
-  // stage_nodes copies Z / pos (fp64; the model-dtype cast is the
-  // execution's), GraphBridge collects and refilters against the cutoff in
-  // neighbour-list order, AtomEnergyExec runs the model, ForceScatter
-  // accumulates onto view.f.
-  const molnex::lammps_bridge::NodeTensors nodes =
-      molnex::lammps_bridge::stage_nodes(view, *species_map_, n_graph);
-  const at::Tensor pair_index = graph_bridge_.build(view, n_graph);
-  // Ghost copies are staged at their image coordinates: no shift.
-  const at::Tensor shifts = at::zeros({pair_index.size(0), 3},
-                                      at::TensorOptions().dtype(at::kDouble));
+  // The coordinates are the engine's fp64; the one narrowing to the model
+  // dtype is here, so the cutoff is measured in the precision the model
+  // measures it in.
+  const at::Tensor pos = pos_host.to(exec_.dtype()).to(device);
+  const at::Tensor pair_index = graph_bridge_.pairs(pos);
   const molnex::runtime::AtomEnergyOutputs out =
-      exec_.run(nodes.Z, nodes.pos, pair_index, shifts, local_mask);
+      exec_.run(Z_, pos, pair_index,
+                zero_shifts_.narrow(0, 0, pair_index.size(0)), local_mask_);
   // Forces over ALL n_graph rows, ghosts included. A ghost's force is not a
   // by-product to be discarded: it is the derivative of LOCAL atom energies
   // with respect to that ghost's coordinates, and it belongs to the atom the
@@ -327,44 +341,6 @@ EvalResult CutoffGraphImpl::compute(const LammpsView& view) {
   // unpack_reverse, which LAMMPS can reach through no other route than the
   // facade's existing `if (r.needs_pair_reverse_comm)` call site.
   result.needs_pair_reverse_comm = false;
-  // LAMMPS' fdotr over local + ghost forces is the ghost mode's virial.
-  result.virial_from_model = false;
-  result.virial = {};
-  return result;
-}
-
-EvalResult CutoffGraphImpl::compute_folded(const LammpsView& view) {
-  if (!newton_pair_) {
-    throw std::runtime_error(
-        "pair_molnex reached compute() before CutoffGraphImpl::init accepted "
-        "the run; this is an ordering fault inside the pair style");
-  }
-  // Owned atoms only: every atom is local, every image a shifted pair.
-  const int n = view.nlocal;
-  const at::Tensor local_mask =
-      at::ones({n}, at::TensorOptions().dtype(at::kBool));
-  const molnex::lammps_bridge::NodeTensors nodes =
-      molnex::lammps_bridge::stage_nodes(view, *species_map_, n);
-  const molnex::lammps_bridge::FoldedGraph graph =
-      graph_bridge_.build_folded(view);
-  const molnex::runtime::AtomEnergyOutputs out =
-      exec_.run(nodes.Z, nodes.pos, graph.pair_index, graph.shifts, local_mask);
-  // Forces on owned atoms only. A ghost's share is already in its owner's row:
-  // the image enters the model as the owner's position plus a constant shift.
-  force_scatter_.scatter(view, out.forces, n);
-
-  EvalResult result;
-  result.e_atom = out.atom_energy * energy_conv_;
-  result.e_total = result.e_atom.sum().item<double>();
-  result.needs_pair_reverse_comm = false;
-  // The model's +dE/deps, as LAMMPS' -dE/deps in xx yy zz xy xz yz. fdotr
-  // cannot stand in: it sums r_i . f_i over the atoms present, and with the
-  // images folded away it would miss every periodic contribution.
-  const auto w = out.virial.accessor<double, 2>();
-  result.virial_from_model = true;
-  result.virial = {-energy_conv_ * w[0][0], -energy_conv_ * w[1][1],
-                   -energy_conv_ * w[2][2], -energy_conv_ * w[0][1],
-                   -energy_conv_ * w[0][2], -energy_conv_ * w[1][2]};
   return result;
 }
 

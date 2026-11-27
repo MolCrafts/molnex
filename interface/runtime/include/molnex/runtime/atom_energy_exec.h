@@ -14,10 +14,13 @@
 // molnex's sign (`+dE/deps`; an engine whose convention is `-dE/deps`
 // negates). An engine that stages ghost copies passes zero shifts; one that
 // folds periodic images onto their owners passes the lattice translations.
-// Everything an engine hands in is a CPU tensor: Z int64, pos and shifts
-// float64, pair_index int64 `(E, 2)` (column 0 the source, column 1 the
-// target), local_mask bool. Everything it gets back is a CPU float64 copy it
-// owns. Device transfer and the model-dtype cast happen here, once.
+// What an engine hands in: Z int64, pos and shifts floating, pair_index int64
+// `(E, 2)` (column 0 the source, column 1 the target), local_mask bool. Each
+// may live on any device in any floating precision: whatever is not already on
+// the model's device in the model's dtype is moved and cast here, once, and
+// what already is passes through untouched — so an engine that keeps its
+// neighbour list on the device pays no transfer for it. Everything it gets
+// back is a CPU float64 copy it owns.
 
 #pragma once
 
@@ -57,21 +60,26 @@ class AtomEnergyExec {
 
   /// Evaluate one staged configuration.
   ///
-  /// \param Z           Atomic numbers `(n,)` int64, CPU.
-  /// \param pos_f64     Positions `(n, 3)` float64, CPU, in the model's
-  ///                    length unit.
-  /// \param pair_index  Pairs `(E, 2)` int64, CPU.
-  /// \param shifts_f64  Lattice translation of each pair's target `(E, 3)`
-  ///                    float64, CPU, in the model's length unit.
-  /// \param local_mask  `(n,)` bool, CPU: the atoms whose energy is summed.
+  /// \param Z           Atomic numbers `(n,)` int64.
+  /// \param pos         Positions `(n, 3)` floating, in the model's length
+  ///                    unit.
+  /// \param pair_index  Pairs `(E, 2)` int64.
+  /// \param shifts      Lattice translation of each pair's target `(E, 3)`
+  ///                    floating, in the model's length unit.
+  /// \param local_mask  `(n,)` bool: the atoms whose energy is summed.
   /// \throws std::runtime_error  If the package does not return exactly four
   ///                             tensors, `forces` is not `(n, 3)`,
   ///                             `atom_energy` is not `(n,)`, or `virial` is
   ///                             not `(3, 3)`.
-  AtomEnergyOutputs run(const at::Tensor& Z, const at::Tensor& pos_f64,
-                        const at::Tensor& pair_index,
-                        const at::Tensor& shifts_f64,
+  AtomEnergyOutputs run(const at::Tensor& Z, const at::Tensor& pos,
+                        const at::Tensor& pair_index, const at::Tensor& shifts,
                         const at::Tensor& local_mask);
+
+  /// The device the model runs on: where an engine may stage its inputs.
+  at::Device device() const { return artifact_->device(); }
+
+  /// The model's floating dtype.
+  at::ScalarType dtype() const { return dtype_; }
 
  private:
   ModelArtifact* artifact_;

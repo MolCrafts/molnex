@@ -9,7 +9,7 @@ evaluates it. Nothing here loads a model: the deck is written by
 molnex side evaluates, and the two numbers are then compared.
 
 It lives under ``interface/`` because it drives an external ``lmp`` binary in a
-subprocess, which CLAUDE.md's third-party-surface rule confines to this
+subprocess, which AGENTS.md's third-party-surface rule confines to this
 directory (no ``import lammps`` anywhere, here included). It is registered as
 two ctest cases; see ``interface/tests/CMakeLists.txt``.
 
@@ -158,7 +158,7 @@ KSPACE_SELF_RTOL = 1e-8
 #: this to reach the kcal/mol LAMMPS thermo prints — multiplying converts the
 #: wrong way and silently reports ``0.000000``.
 _MD_PER_KCAL = (
-    (1.0 * units.kilocalorie_per_mole).to("amu * angstrom ** 2 / femtosecond ** 2").magnitude
+    (1.0 * units.kilocalorie_per_mole).to("amu * angstrom ** 2 / femtosecond ** 2").value
 )
 
 
@@ -666,7 +666,8 @@ def water_ion_ff(
         ForceField(
             name="water-ion",
             units="real",
-            nonbonded_scaling=NonbondedScaling(charge=ExclusionScales(0.0, 0.0, 0.5),
+            nonbonded_scaling=NonbondedScaling(
+                charge=ExclusionScales(0.0, 0.0, 0.5),
                 lj=ExclusionScales(0.0, 0.0, 0.5),
             ),
         )

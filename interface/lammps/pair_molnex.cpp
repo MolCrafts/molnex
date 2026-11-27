@@ -28,7 +28,6 @@
 #include "update.h"
 #include "utils.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -81,39 +80,14 @@ void PairMolnex::allocate() {
   memory->create(cutsq, n + 1, n + 1, "pair:cutsq");
 }
 
-/* pair_style molnex <model_dir> [name] [mode fold|ghost] */
+/* pair_style molnex <model_dir> [name] */
 void PairMolnex::settings(int narg, char** arg) {
-  constexpr const char* kUsage =
-      "Illegal pair_style molnex command: pair_style molnex <model_dir> "
-      "[name] [mode fold|ghost]";
-  if (narg < 1) error->all(FLERR, kUsage);
-  model_dir = arg[0];
-  int iarg = 1;
-  if (iarg < narg && strcmp(arg[iarg], "mode") != 0) model_name = arg[iarg++];
-  // The default: fold on one rank, where every ghost is a periodic image of an
-  // owned atom; ghost staging otherwise.
-  fold_ = comm->nprocs == 1;
-  if (iarg < narg) {
-    if (strcmp(arg[iarg], "mode") != 0 || iarg + 2 != narg)
-      error->all(FLERR, kUsage);
-    if (strcmp(arg[iarg + 1], "fold") == 0) {
-      fold_ = true;
-    } else if (strcmp(arg[iarg + 1], "ghost") == 0) {
-      fold_ = false;
-    } else {
-      error->all(FLERR, "pair_style molnex: mode must be fold or ghost, got {}",
-                 arg[iarg + 1]);
-    }
-  }
-  if (fold_ && atom->tag_enable == 0)
+  if (narg < 1 || narg > 2)
     error->all(FLERR,
-               "pair_style molnex: mode fold maps each periodic image to the "
-               "atom it copies by atom ID, and this system has none "
-               "(atom_modify id no); use mode ghost");
-  // Folded forces sit on owned atoms only, so LAMMPS' force-times-position
-  // virial would miss every periodic image: the model's virial is tallied in
-  // compute() instead.
-  no_virial_fdotr_compute = fold_ ? 1 : 0;
+               "Illegal pair_style molnex command: pair_style molnex "
+               "<model_dir> [name]");
+  model_dir = arg[0];
+  if (narg == 2) model_name = arg[1];
 
   // Read <model_dir>/<name>.json, then open the package in the format it
   // names, now, so a bad export fails at pair_style rather than at step 1.
@@ -131,9 +105,7 @@ void PairMolnex::settings(int narg, char** arg) {
   const double factor = energy_factor(meta.energy_unit);
   try {
     impl_ = std::make_unique<molnex::lammps::CutoffGraphImpl>(
-        meta, factor, molnex::runtime::AtomEnergyExec(*artifact_, meta.dtype),
-        fold_ ? molnex::lammps::GraphMode::kFold
-              : molnex::lammps::GraphMode::kGhost);
+        meta, factor, molnex::runtime::AtomEnergyExec(*artifact_, meta.dtype));
   } catch (const std::exception& e) {
     error->all(FLERR, "{}", e.what());
   }
@@ -147,11 +119,11 @@ void PairMolnex::settings(int narg, char** arg) {
     utils::logmesg(lmp,
                    "pair_molnex: loaded '{}' from {} (format={}, device={}, "
                    "dtype={}, model energy={}, LAMMPS units={}, factor={}, "
-                   "cutoff={:.3f} A, layers={}, mode={})\n",
+                   "cutoff={:.3f} A, layers={})\n",
                    model_name, model_dir, meta.format,
                    artifact_->device().str(), c10::toString(meta.dtype),
                    meta.energy_unit, update->unit_style, factor, needs_.cutoff,
-                   meta.receptive_field_layers, fold_ ? "fold" : "ghost");
+                   meta.receptive_field_layers);
 }
 
 double PairMolnex::energy_factor(const std::string& model_energy_unit) const {
@@ -215,7 +187,7 @@ void PairMolnex::coeff(int narg, char** arg) {
 double PairMolnex::init_one(int /*i*/, int /*j*/) { return needs_.cutoff; }
 
 void PairMolnex::init_style() {
-  // The request table, executed verbatim. Ghosts are always requested.
+  // The request table, executed verbatim.
   int flags = needs_.full ? NeighConst::REQ_FULL : NeighConst::REQ_DEFAULT;
   if (needs_.ghost) flags |= NeighConst::REQ_GHOST;
   neighbor->add_request(this, flags);
@@ -236,9 +208,8 @@ void PairMolnex::init_style() {
   // `pair_style` has succeeded, and init_style() is reached only through
   // Pair::init().
   const molnex::lammps::LammpsRunEnv env{
-      force->newton_pair, comm->nprocs,        atom->molecular,
-      force->special_lj,  force->special_coul, comm->cutghostuser,
-      neighbor->skin};
+      force->newton_pair, atom->molecular,     force->special_lj,
+      force->special_coul, comm->cutghostuser, neighbor->skin};
   try {
     impl_->init(env);
   } catch (const std::exception& e) {
@@ -256,7 +227,6 @@ void PairMolnex::compute(int eflag, int vflag) {
     error->all(FLERR,
                "pair_style molnex: pair_style/pair_coeff not initialized");
 
-  if (fold_) fold_owners();
   molnex::lammps::EvalResult r{};
   try {
     r = impl_->compute(current_view());
@@ -298,12 +268,8 @@ void PairMolnex::compute(int eflag, int vflag) {
                "stress/atom); the model returns no per-atom virial. Remove "
                "the per-atom compute");
 
-  // The global virial. Folded: the model's strain derivative, the only source
-  // that sees the periodic images (fdotr is disabled for this mode in
-  // settings). Ghost: LAMMPS' own force-times-distance sum over local and
+  // The global virial is LAMMPS' own force-times-position sum over local and
   // ghost forces, run when LAMMPS asked for that form.
-  if (vflag_global && r.virial_from_model)
-    for (int k = 0; k < 6; ++k) virial[k] += r.virial[k];
   if (vflag_fdotr) virial_fdotr_compute();
 
   // The reduction-ownership seam. Whether the pair style itself must reduce is
@@ -319,8 +285,8 @@ void PairMolnex::compute(int eflag, int vflag) {
 molnex::lammps_bridge::LammpsView PairMolnex::current_view() const {
   // `double**` -> `const double* const*` and `int**` -> `const int* const*` are
   // qualification conversions, so nothing here needs a const_cast at the seam.
-  // NEIGHMASK travels as data: it is LAMMPS' constant, applied by the view's
-  // accessor, which is what keeps every file under bridge/ and impls/ free of
+  // NEIGHMASK travels as data: it is LAMMPS' constant, applied by the bridge's
+  // staging, which is what keeps every file under bridge/ and impls/ free of
   // LAMMPS vocabulary.
   //
   // `list` is live at all three call sites — compute() runs after init_list(),
@@ -331,37 +297,15 @@ molnex::lammps_bridge::LammpsView PairMolnex::current_view() const {
   // has appended that many ghost centres to `ilist` behind the `inum` local
   // ones. Transcribed like every other field: how far to walk is the bridge's
   // decision, not this file's.
+  //
+  // `neighbor->ago == 0` is "the list was rebuilt for this call": the one
+  // moment the atom order, the atom count and the list itself can have
+  // changed, and so the one moment the impl restages them.
   return molnex::lammps_bridge::LammpsView{
       atom->x,        atom->f,          atom->type,
       atom->nlocal,   atom->nghost,     list->ilist,
       list->numneigh, list->firstneigh, list->inum,
-      list->gnum,     NEIGHMASK,        fold_ ? owner_.data() : nullptr};
-}
-
-void PairMolnex::fold_owners() {
-  // owner_[i]: the owned atom atom i is a copy of. On one rank every ghost is
-  // a periodic image of an owned atom, and the owned copy is the one local
-  // index carrying its ID — read off a table of the owned IDs built here, so
-  // this needs no `atom_modify map` (atom->map would give the same answer: it
-  // gives owned atoms precedence over images, atom_map.cpp).
-  const int nlocal = atom->nlocal;
-  const int nall = nlocal + atom->nghost;
-  const tagint* tag = atom->tag;
-  tagint max_tag = 0;
-  for (int i = 0; i < nlocal; ++i) max_tag = std::max(max_tag, tag[i]);
-  local_of_tag_.assign(static_cast<std::size_t>(max_tag) + 1, -1);
-  for (int i = 0; i < nlocal; ++i)
-    local_of_tag_[static_cast<std::size_t>(tag[i])] = i;
-  owner_.resize(static_cast<std::size_t>(nall));
-  for (int i = 0; i < nlocal; ++i) owner_[static_cast<std::size_t>(i)] = i;
-  for (int j = nlocal; j < nall; ++j) {
-    // An ID no owned atom carries maps to -1, which the bridge refuses with a
-    // message naming the ghost: it can only be another rank's atom.
-    const tagint t = tag[j];
-    owner_[static_cast<std::size_t>(j)] =
-        (t > 0 && t <= max_tag) ? local_of_tag_[static_cast<std::size_t>(t)]
-                                : -1;
-  }
+      list->gnum,     NEIGHMASK,        neighbor->ago == 0};
 }
 
 /* ----------------------------------------------------------------------

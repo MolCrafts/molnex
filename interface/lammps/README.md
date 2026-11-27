@@ -20,15 +20,13 @@ writes its own adapter. One generic pair style evaluates any model deployed
 with `molix.deploy` — there is no per-model C++.
 
 ```
-pair_style molnex <model_dir> [name] [mode fold|ghost]
+pair_style molnex <model_dir> [name]
 pair_coeff * * <Z_type1> <Z_type2> ... <Z_typeN>
 ```
 
 * `<model_dir>` — holds `<name>.json` and the package (`<name>.pt2` for the
   `aoti` format).
 * `[name]` — basename inside `<model_dir>` (default `model`).
-* `[mode]` — how periodic neighbours reach the model (default `fold` on one
-  rank, `ghost` on several; see [Two modes](#two-modes-fold-and-ghost)).
 * `pair_coeff` maps each LAMMPS atom type to an atomic number `Z`. Every Z is
   checked against the metadata's `species` — an element the model was not
   built for is refused.
@@ -58,46 +56,70 @@ Z (N,) int64, pos (N, 3), pair_index (E, 2) int64, shifts (E, 3), local_mask (N,
 The runtime refuses any other output count (`AtomEnergyExec`). `N` and `E` are
 dynamic (`molix.deploy.contract.DYNAMIC_SHAPES`), so one package serves every
 frame. Edges are **not** sorted; a model that needs `(source, target)` order
-sorts inside its own `forward`.
+sorts inside its own `forward`. The convention carries `shifts` and `virial`
+for any engine; what this pair style puts in the one and does with the other is
+the next section.
 
-## Two modes: `fold` and `ghost`
+## How the graph reaches the model
 
-The same package serves both; they differ in what the pair style stages.
+Every atom LAMMPS holds on a rank is a graph node at its own coordinates: the
+`nlocal` owned atoms and every ghost. A periodic neighbour is a ghost node, not
+a shifted image, and the same holds for an atom owned by another rank, so one
+path serves any number of ranks.
 
-| | `fold` (default on one rank) | `ghost` (default on several ranks) |
+| | |
+|---|---|
+| graph nodes | owned atoms + every ghost (`nall`) |
+| `shifts` | zero, one row per pair |
+| `local_mask` | true for the owned prefix `[0, nlocal)` |
+| energy tallied | the sum of the owned atoms' `atom_energy` |
+| forces written | owned and ghost rows; ghost rows go home by the integrator's reverse comm |
+| global virial | `virial_fdotr_compute()`; the model's `virial` output is not read |
+| ghost shell needed | `T * cutoff + skin` (`comm_modify cutoff`, [below](#comm_modify-cutoff)) |
+| `newton` | `newton on` required ([below](#ghost-forces-and-newton-on)) |
+
+### The neighbour list: staged per rebuild, cut per step
+
+The list is LAMMPS' own. LAMMPS builds it at `cutoff + skin` and rebuilds it
+only when atoms have moved far enough (`neigh_modify`); between rebuilds neither
+the list nor the atom order changes — only positions move. The pair style
+splits its work along that line (`CutoffGraphImpl::compute`):
+
+| step | what crosses to the model's device | by |
 |---|---|---|
-| graph nodes | the `nlocal` owned atoms | owned atoms + every ghost within `T * cutoff + skin` |
-| a periodic neighbour | folded onto the atom it copies, `shift = x[image] - x[owner]` | a node of its own, `shift = 0` |
-| `local_mask` | all true | true for the owned prefix |
-| forces written | owned atoms | owned and ghost rows; ghosts go home by the integrator's reverse comm |
-| global virial | the model's `virial`, negated to LAMMPS' `-dE/deps` and converted like the energy | `virial_fdotr_compute()` |
-| ghost shell needed | `cutoff + skin` (LAMMPS' default) | `T * cutoff + skin` (`comm_modify cutoff`) |
-| `newton` | not required | `newton on` required |
+| LAMMPS rebuilt its list for this call (`neighbor->ago == 0`) | atomic numbers, `local_mask`, positions, and the whole list as `(source, target)` rows — flag bits stripped, nothing filtered | `stage_nodes`, `GraphBridge::stage` |
+| any other step | positions | `stage_positions` |
 
-**Why fold.** On one GPU the ghost mode evaluates the model on the whole ghost
-shell every step. For a 35 Å PEO box (4600 atoms) at `T * cutoff + skin = 14 Å`
-that is about 5-6 times the atoms: MACE-OFF24-M measured 927 ms/step against
-179 ms in molnex's own periodic path, and Allegro-OAM-L / MACE-OMol-0 ran out
-of memory. The folded graph is exactly the periodic graph molnex itself
-evaluates in Python (`molix.md.NeighborList` + shifts), so nothing is computed
-twice.
+Every step, `GraphBridge::pairs` keeps the staged rows with
+`|pos[target] - pos[source]|² < cutoff²`, on the device and in the model's
+dtype. The model receives that exact cutoff graph, freshly sized: the package
+is the same one `molix.deploy` wrote, and nothing in it knows the list was
+staged. The host walks LAMMPS' list once per rebuild and never per step.
 
-**How the fold is built** (`GraphBridge::build_folded`). The pair style walks
-the full neighbour list of the owned centres only (no `REQ_GHOST`). Each
-neighbour `j` within the cutoff becomes the pair `(i, owner(j))` with
-`shift = x[j] - x[owner(j)]`. `owner(j)` is the owned atom carrying `j`'s atom
-ID, read off a per-step ID table of the owned atoms (`atom_modify map` is not
-needed; LAMMPS' own map would agree — it gives owned atoms precedence over
-images). Because the shift is the difference of two LAMMPS coordinates it is
-exactly the lattice translation LAMMPS applied to make the image, for
-orthogonal and triclinic boxes alike. In a box under twice the cutoff an atom
-can be its own neighbour's original: that is the pair `(i, i)` with a non-zero
-shift, which is the periodic self-interaction the model must see.
+A step that is not a rebuild must have the atom count the list was staged for;
+any other count — or a first step with no rebuild before it — is refused,
+because the staged rows would index the wrong atoms.
 
-The fold requires every ghost to be an image of an owned atom, which holds on
-one rank and not on several, so `mode fold` with more than one rank is refused
-at `init`; a ghost whose ID no owned atom carries is refused at `compute`. It
-also needs atom IDs (`atom_modify id no` is refused).
+### Ghost centres only for a model deeper than one layer
+
+The neighbour request follows `receptive_field_layers` (`T`):
+
+| | `T == 1` | `T > 1` |
+|---|---|---|
+| request | `REQ_FULL` | `REQ_FULL \| REQ_GHOST` |
+| centres in the list | owned atoms | owned atoms, then ghosts |
+| an owned–ghost pair | listed from the owned end; `GraphBridge::stage` stages it a second time reversed | listed from both ends by LAMMPS |
+| a ghost–ghost pair | absent | listed from both ends |
+
+At `T == 1` an owned atom's energy depends only on pairs that have an owned
+endpoint, and the staged set is exactly both directions of each of those — so a
+model that aggregates onto the target and one that aggregates onto the source
+are both served, without LAMMPS building a list for every ghost. From `T == 2`
+a message has to pass through the ghost shell, which takes the ghost centres.
+
+`pair_index` rows are in neighbour-list order — centres as LAMMPS lists them,
+each with its neighbours in list order — followed, at `T == 1`, by the reversed
+owned–ghost rows. The pair style does not sort.
 
 A long-range term (MACE-POLAR's electrostatics, MACE-LES's latent Ewald sum) is
 not a sum of atom energies, so those models cannot be deployed through this
@@ -219,17 +241,15 @@ energy is the sum of those local entries, re-summed from the same tensor, so
 `compute reduce` over `pe/atom` agrees with `pe`.
 
 `compute stress/atom` errors out, along with anything that pulls it in (a
-per-atom dump, `fix ave/atom` over it), in both modes. The model returns no
-per-atom virial. LAMMPS' `ev_init` allocates `vatom`, and a pair style that
-never writes it would hand back a legal-looking all-zero field. The refusal
-names the compute and does not mention a file version.
+per-atom dump, `fix ave/atom` over it). The model returns no per-atom virial.
+LAMMPS' `ev_init` allocates `vatom`, and a pair style that never writes it
+would hand back a legal-looking all-zero field. The refusal names the compute
+and does not mention a file version.
 
-Global pressure: in the `ghost` mode `virial_fdotr_compute()` when LAMMPS asks
-for the force-times-distance form (`vflag_fdotr`). In the `fold` mode the
-model's `virial` output (`+dE/deps`), negated into LAMMPS' `-dE/deps`,
-converted with the energy factor and tallied as `xx yy zz xy xz yz`; `fdotr` is
-disabled for that mode (`no_virial_fdotr_compute`), because with the images
-folded onto their owners it would miss every periodic contribution.
+Global pressure is LAMMPS' own `virial_fdotr_compute()`, run when LAMMPS asks
+for the force-times-position form (`vflag_fdotr`). It is the periodic virial
+because every ghost carries its force at its image coordinates: the sum runs
+over owned and ghost rows alike. The model's `virial` output is not read.
 
 ## Runbook — parity evidence, and when it expires
 
@@ -252,10 +272,10 @@ a machine nobody has any more.
 The block below is the export API of 2026-08-30, kept as the provenance of
 that run. That API (`molix.engine.export_for_lammps`, a LAMMPS unit table in the
 JSON) has since been replaced by `molix.deploy` + `molix.export.aoti`, and the
-calling convention by the atom-energy one (shifts + virial) with the `fold` / `ghost`
-modes; the run must be re-recorded against the current layers, now as four
-comparisons — Python, one rank `fold`, one rank `ghost`, two ranks `ghost` —
-plus the `fold` virial against Python's `graphs.virial`.
+calling convention by the atom-energy one (shifts + virial); the run must be
+re-recorded against the current layers, as the same three comparisons — Python,
+one rank, two ranks — for a `T == 1` and a `T > 1` model, since the two take
+different neighbour requests.
 
 Recorded run (SLURM job 1805410, NAISS Arrhenius GH200 node):
 
@@ -438,6 +458,13 @@ cmake --build build/interface-$(uname -m) -j
 ctest --test-dir build/interface-$(uname -m) -E '^parity_classical_'
 ```
 
+With a CUDA build of torch, `find_package(Torch)` needs a CUDA toolkit at
+configure time even though these cases run on the CPU: add
+`-DCUDA_TOOLKIT_ROOT_DIR=<root> -DCMAKE_CUDA_COMPILER=<root>/bin/nvcc`. No
+case touches a GPU unless configured with `-DMOLNEX_INTERFACE_CUDA_TESTS=ON`,
+which registers the `cuda_*` cases (label `gpu`) — on a GPU node only; without
+it every case runs with `CUDA_VISIBLE_DEVICES=` empty.
+
 Every build is out of source under the repository's `build/`, one directory
 per architecture — `build/interface-<arch>/` (this suite), `build/plugin-<arch>/`
 (the plugin below), `build/csrc-<arch>/` (the native op libraries) — so x86_64
@@ -472,21 +499,18 @@ no wheel — `build_lammps.sh` + `build_plugin.sh`) is kept **outside this
 repository** as developer scratch and is not shipped with molnex; the recipe
 above is the supported path.
 
-## The `ghost` mode
+## Ghost forces and `newton on`
 
-Ghosts are requested (`Neighbor` full list plus ghost centres). `newton
-on` is required; it is LAMMPS' default. Ghost forces are the derivative of
-local atom energies with respect to a ghost's coordinates, and the only thing
-that returns them to the owning atom is `Verlet::run`'s global reverse
+`newton on` is required; it is LAMMPS' default. Ghost forces are the derivative
+of local atom energies with respect to a ghost's coordinates, and the only
+thing that returns them to the owning atom is `Verlet::run`'s global reverse
 communication, which LAMMPS performs only when `force->newton` is set. With
 newton off those cross-terms are discarded, so `init` refuses the script. The
 pair style issues no reverse communication of its own: doing both would send
 the same contribution home twice. When a rank has no ghosts, `local_mask` is
 all-true and that reverse communication is a no-op.
 
-`pair_index` is the neighbour list's own order. The pair style does not sort.
-
-### `comm_modify cutoff` (ghost mode)
+## `comm_modify cutoff`
 
 A `T`-layer network's atom energy depends on every atom within `T * cutoff`,
 and the pair style evaluates the model in one shot, so each rank must hold a
@@ -507,15 +531,13 @@ ghost cutoff  >=  receptive_field_layers * cutoff + neighbor skin
 
 The diagnostic names `T`, the effective cutoff, the required cutoff, and the
 `comm_modify cutoff` line to add. A wider shell costs memory and communication
-that grow with `T * cutoff`.
+that grow with `T * cutoff`, and every ghost in it is a node the model is
+evaluated on: for a 35 Å periodic box at `T * cutoff + skin = 14 Å` that is
+about 5-6 times the owned atoms.
 
 On a single non-periodic rank there are no ghosts to widen, `local_mask` is
 all-true, and the same check still runs against whatever ghost cutoff LAMMPS
 reports.
-
-The `fold` mode has no such condition: only the owned atoms are nodes, and a
-neighbour within the cutoff is all it reads, which LAMMPS' default ghost
-cutoff (`cutoff + skin`) always supplies.
 
 ## Weight reload
 

@@ -18,13 +18,12 @@
 // (`ilist` / `numneigh` / `firstneigh` / `inum` / `neigh_mask`) arrived with
 // `lammps-iface-03-graph` because `GraphBridge` — their only consumer — did,
 // and `gnum` arrived with `lammps-iface-05-pbc` for the same reason, when that
-// same consumer started walking the ghost centres too. `owner` arrived with the
-// folded periodic mode (`GraphBridge::build_folded`, its one reader): the
-// tag -> local mapping it needs is computed by the facade, which is the layer
-// allowed to read `atom->tag`, and handed over as plain indices. There is no
+// same consumer started walking the ghost centres too. `rebuilt` arrived when
+// that consumer stopped walking the list every step: it stages the engine's
+// list once per rebuild and needs to be told when one happened. There is no
 // `q` (no reader).
 //
-// The neighbour mask travels as **data**, applied by the `neighbor()` accessor:
+// The neighbour mask travels as **data**, applied by `GraphBridge::stage`:
 // that is what keeps the bridge from restating a LAMMPS constant. The facade
 // fills the member from LAMMPS' own value at the seam.
 
@@ -36,7 +35,7 @@ namespace molnex::lammps_bridge {
 ///
 /// A POD aggregate on purpose: no user-provided constructor, so the facade (and
 /// a test) writes `LammpsView{x, f, type, nlocal, nghost, ilist, numneigh,
-/// firstneigh, inum, gnum, neigh_mask}` at the seam and nothing downstream can
+/// firstneigh, inum, gnum, neigh_mask, rebuilt}` at the seam and nothing downstream can
 /// accidentally take ownership. `double**` converts to `const double* const*`
 /// as a qualification conversion, so the facade needs no `const_cast` to hand
 /// over `atom->x`. A caller with no neighbour data to offer may
@@ -61,10 +60,10 @@ struct LammpsView {
   /// Indices of the atoms to evaluate, `(inum + gnum,)`: `NeighList::ilist`.
   ///
   /// Under `REQ_FULL` alone, LAMMPS lists only atoms in `[0, nlocal)` here.
-  /// Under `REQ_FULL | REQ_GHOST` — what this pair style requests — it appends
-  /// `gnum` GHOST centres after those `inum` local ones, in the same array. So
-  /// the domain of a centre index is `[0, nall())`, and how far a consumer
-  /// walks decides which it gets.
+  /// Under `REQ_FULL | REQ_GHOST` — what this pair style requests for a model
+  /// deeper than one layer — it appends `gnum` GHOST centres after those `inum`
+  /// local ones, in the same array. So the domain of a centre index is
+  /// `[0, nall())`, and how far a consumer walks decides which it gets.
   const int* ilist;
   /// Neighbour counts, indexed by *local atom index* (not by `ilist` position):
   /// `NeighList::numneigh`.
@@ -79,10 +78,10 @@ struct LammpsView {
   /// Number of GHOST centres following them: `NeighList::gnum`.
   ///
   /// Zero unless the neighbour request carried `REQ_GHOST`. It arrives with its
-  /// consumer (`GraphBridge::build`, which walks `inum + gnum`): a ghost centre
-  /// is what supplies the ghost->local edges a target-aggregating model needs
-  /// at its first layer, and the ghost->ghost ones a source-aggregating model
-  /// needs at its second.
+  /// consumer (`GraphBridge::stage`, which copies `inum + gnum` centres): a
+  /// ghost centre is what supplies the ghost->ghost edges a model needs from
+  /// its second layer on. Without ghost centres the ghost->local edges of the
+  /// first layer are the local centres' own rows, reversed by that consumer.
   int gnum;
   /// Mask stripping the high flag bits LAMMPS packs into a neighbour entry.
   ///
@@ -90,29 +89,21 @@ struct LammpsView {
   /// **data** rather than a constant restated here, which is what keeps every
   /// file under `bridge/` free of LAMMPS vocabulary.
   int neigh_mask;
-  /// The owned atom each atom is a copy of, `(nall,)`: `owner[i] == i` for a
-  /// local atom, and for a ghost the local index carrying its tag.
+  /// Whether the engine rebuilt its neighbour list for this call:
+  /// `neighbor->ago == 0`.
   ///
-  /// Filled only when every ghost is a periodic image of an atom this rank
-  /// owns — one rank — and read only by `GraphBridge::build_folded`. Null
-  /// otherwise (the member value-initialises when a caller leaves it out).
-  const int* owner;
+  /// A rebuild is the only moment LAMMPS reorders atoms, changes `nall` or
+  /// changes the list, so it is the only moment `GraphBridge::stage` has to
+  /// run. Between rebuilds the staged list stays valid and only positions
+  /// move. The flag is `ago == 0` and not "the build counter advanced": a
+  /// second `run` rebuilds and re-sorts at an unchanged timestep.
+  bool rebuilt;
 
   /// Total number of addressable atoms: owned plus ghosts.
   ///
   /// \returns `nlocal + nghost`, the exclusive upper bound of every array
   /// above.
   int nall() const { return nlocal + nghost; }
-
-  /// The `jj`-th neighbour of atom `i`, with the flag bits stripped.
-  ///
-  /// \param i   Atom index, as taken from `ilist` — local, or ghost when the
-  ///            request carried `REQ_GHOST`.
-  /// \param jj  Position within that atom's neighbour list, in
-  ///            `[0, numneigh[i])`.
-  /// \returns   `firstneigh[i][jj] & neigh_mask`: a local atom index in
-  ///            `[0, nall())`.
-  int neighbor(int i, int jj) const { return firstneigh[i][jj] & neigh_mask; }
 };
 
 }  // namespace molnex::lammps_bridge
