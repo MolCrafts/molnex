@@ -8,6 +8,8 @@ from typing import Any
 from molix import logging as _logging_mod
 from molix.core.hook import BaseHook, ScalarHook
 from molix.core.state import Path, display, resolve
+from molix.core.steps import DefaultEvalStep, DefaultTrainStep
+from molix.core.steps.base import term_keys
 
 
 class ProgressBarHook(BaseHook):
@@ -238,6 +240,14 @@ class Log(BaseHook):
         # and they are not hooks; every Step declares ``scalar_keys``.
         advertised.update(trainer.train_step.scalar_keys)
         advertised.update(trainer.eval_step.scalar_keys)
+        # The default steps publish every named term of a combined objective as
+        # ``loss_<name>`` (``publish_terms``), the eval side under its own
+        # objective when it has one, as the trainer's eval phase averages them.
+        if isinstance(trainer.train_step, DefaultTrainStep):
+            advertised.update(term_keys("train", trainer.loss_fn))
+        if isinstance(trainer.eval_step, DefaultEvalStep):
+            own = trainer.eval_step.objective
+            advertised.update(term_keys("eval", own if own is not None else trainer.loss_fn))
 
         unknown = [p for p in self.keys if p not in advertised]
         if unknown:

@@ -456,14 +456,15 @@ def test_a_frame_without_atomic_numbers_is_refused_by_name():
         collate_molecules([sample])
 
 
-def test_an_equivalence_index_is_shifted_like_any_atom_index():
-    """``atoms.equi_index`` names an atom of the same molecule, so it moves with the atom offset."""
+@pytest.mark.parametrize("column", ["equi_index", "molecule"])
+def test_a_self_index_column_is_shifted_like_any_atom_index(column):
+    """``equi_index`` / ``molecule`` name an atom of the same frame: they move with the offset."""
     frames = []
     for z, classes in (([8, 1, 1], [0, 1, 1]), ([6, 1], [0, 1])):
         f = frame(Z=z, pos=np.zeros((len(z), 3)))
         block = {key: np.asarray(f["atoms"][key]) for key in f["atoms"].keys()}
-        block["equi_index"] = np.asarray(classes, dtype=np.int64)
+        block[column] = np.asarray(classes, dtype=np.int64)
         f["atoms"] = block
         frames.append(f)
     batch = collate_molecules(frames)
-    assert batch["atoms", "equi_index"].tolist() == [0, 1, 1, 3, 4]
+    assert batch["atoms", column].tolist() == [0, 1, 1, 3, 4]

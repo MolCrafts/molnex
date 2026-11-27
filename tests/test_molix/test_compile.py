@@ -331,3 +331,38 @@ class TestUnwrap:
         assert isinstance(compiled, OptimizedModule)
         assert unwrap(compiled) is inner
         assert unwrap(inner) is inner
+
+
+class TestWithoutCollection:
+    """The CUDA-graph step runs with the cyclic collector paused (a collection inside a
+    capture can unload a Triton module and invalidate the graph)."""
+
+    def test_collection_is_paused_during_the_call_and_restored_after(self):
+        import gc
+
+        from molix.compile import without_collection
+
+        seen = []
+        wrapped = without_collection(lambda: seen.append(gc.isenabled()) or 7)
+        assert gc.isenabled()
+        assert wrapped() == 7 and seen == [False] and gc.isenabled()
+
+    def test_restored_after_an_exception_and_left_off_if_it_was_off(self):
+        import gc
+
+        import pytest
+
+        from molix.compile import without_collection
+
+        def fail():
+            raise RuntimeError("boom")
+
+        with pytest.raises(RuntimeError, match="boom"):
+            without_collection(fail)()
+        assert gc.isenabled()
+        gc.disable()
+        try:
+            without_collection(lambda: None)()
+            assert not gc.isenabled()
+        finally:
+            gc.enable()

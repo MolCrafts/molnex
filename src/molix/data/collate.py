@@ -103,11 +103,12 @@ _ATOM_STRUCTURAL = frozenset(
 GRAPH_LEAF = {"pe": "energy"}
 
 _ATOM_INDEX_COLS: frozenset[str] = frozenset({"atomi", "atomj", "atomk", "atoml"})
-#: ``atoms`` columns whose entries are atom indices of the same molecule:
+#: ``atoms`` columns whose entries are atom indices of the same frame:
 #: ``equi_index`` names the representative of the atom's topological
-#: equivalence class, so concatenating
-#: molecules shifts it by the atom offset like any other atom index.
-_ATOM_SELF_INDEX: frozenset[str] = frozenset({"equi_index"})
+#: equivalence class and ``molecule`` a representative atom of the atom's
+#: molecule, so concatenating frames shifts them by the atom offset like any
+#: other atom index.
+ATOM_SELF_INDEX: frozenset[str] = frozenset({"equi_index", "molecule"})
 
 #: Valence columns that index **another namespace's rows**, by prefix.
 #:
@@ -130,7 +131,7 @@ def rebase_kind(ns: str, name: str) -> tuple[str, int]:
     """
     if ns == "atoms" and name == "batch":
         return "graph", 0
-    if ns == "atoms" and name in _ATOM_SELF_INDEX:
+    if ns == "atoms" and name in ATOM_SELF_INDEX:
         return "atom", 0
     if ns == "graphs" and name == "row":
         return "row", 0
@@ -366,7 +367,7 @@ def collate_molecules(frames: Sequence[Any], *, dtype: torch.dtype | None = None
             # torch cannot hold numpy.str_.
             if array.dtype.kind in {"U", "S", "O"}:
                 continue
-            if name in _ATOM_SELF_INDEX:
+            if name in ATOM_SELF_INDEX:
                 index = torch.as_tensor(array.astype(np.int64), dtype=torch.long)
                 atom_extras.setdefault(name, []).append(index + offset)
                 continue

@@ -27,13 +27,19 @@ class GradClipHook(ScalarHook):
     Args:
         max_norm: Maximum norm of the gradients.
         norm_type: Type of the used p-norm (default: 2.0, i.e. L2).
+        error_if_nonfinite: Raise before modifying gradients or stepping the
+            optimizer if their total norm is NaN or infinite. This check
+            synchronizes CUDA; disabled by default for throughput workloads.
     """
 
     scalar_keys = (("train", "grad_norm"),)
 
-    def __init__(self, max_norm: float, norm_type: float = 2.0):
+    def __init__(
+        self, max_norm: float, norm_type: float = 2.0, *, error_if_nonfinite: bool = False
+    ):
         self.max_norm = max_norm
         self.norm_type = norm_type
+        self.error_if_nonfinite = error_if_nonfinite
 
     def on_after_backward(self, trainer, state):
         """Clip gradients in-place and record the pre-clip L2 norm.
@@ -55,6 +61,7 @@ class GradClipHook(ScalarHook):
             trainer.model.parameters(),
             self.max_norm,
             norm_type=self.norm_type,
+            error_if_nonfinite=self.error_if_nonfinite,
         )
         state["train"]["grad_norm"] = total_norm.detach()
 

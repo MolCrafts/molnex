@@ -47,6 +47,7 @@ from molix.core.losses.molecular import (
     ChargeMSELoss,
     LogRatioPrior,
     MeanTermEnergyLoss,
+    MolecularDipoleLoss,
     NormPrior,
     ParsleyEnergyWeight,
     PartialHessianLoss,
@@ -65,6 +66,7 @@ from molix.core.losses.molecular import (
 
 __all__ = [
     "AtomicChargeLoss",
+    "MolecularDipoleLoss",
     "BoltzmannProfileLoss",
     "ChargeMSELoss",
     "LogRatioPrior",

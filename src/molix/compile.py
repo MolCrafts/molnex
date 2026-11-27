@@ -48,6 +48,8 @@ fallback broke AOTInductor packages on torch ≤ 2.14 (the proxy executor counts
 
 from __future__ import annotations
 
+import functools
+import gc
 from collections.abc import Callable
 from typing import Any, NamedTuple, cast
 
@@ -154,6 +156,32 @@ def unwrap(module: torch.nn.Module) -> torch.nn.Module:
             module = module.module
         else:
             return module
+
+
+def without_collection(call: Callable[..., Any]) -> Callable[..., Any]:
+    """``call`` with Python's cyclic garbage collector paused for its duration.
+
+    A compiled function under CUDA graphs records its graph on a later call
+    than the one that compiles it. Inductor's autotuning leaves discarded
+    Triton kernels behind; if a collection runs while a graph is being
+    captured, a discarded kernel's ``__del__`` unloads its module, CUDA
+    invalidates the capture (``cudaErrorStreamCaptureInvalidated``) and the
+    step fails. Seen 2026-11-17 on a MACE training step over OMol25 clusters;
+    the same step on THEMol molecules passed only because no collection fell
+    inside a capture. Collections are deferred to between calls, never lost.
+    """
+
+    @functools.wraps(call)
+    def paused(*args: object, **kwargs: object) -> object:
+        enabled = gc.isenabled()
+        gc.disable()
+        try:
+            return call(*args, **kwargs)
+        finally:
+            if enabled:
+                gc.enable()
+
+    return paused
 
 
 class Compiler:
@@ -282,7 +310,9 @@ class Compiler:
 
             wrapper.__qualname__ = getattr(target, "__qualname__", "compiled")
             wrapper.__name__ = getattr(target, "__name__", "compiled")
-            return cast(T, wrapper)
+            compiled = wrapper
+        if self.cuda_graphs and not isinstance(target, torch.nn.Module):
+            compiled = without_collection(compiled)
         return cast(T, compiled)
 
     @staticmethod

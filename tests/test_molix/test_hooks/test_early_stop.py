@@ -142,6 +142,18 @@ class TestEarlyStopPlateau:
             EarlyStop(patience=patience)
 
 
+class TestEarlyStopValidation:
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf")])
+    def test_nonfinite_validation_aborts_even_without_plateau_rule(self, bad, tmp_path):
+        trainer = _trainer()
+        guard = EarlyStop(if_nan=True, model=trainer.model, out_dir=tmp_path)
+        trainer.hooks = []
+        trainer.state["eval"]["loss"] = bad
+        with pytest.raises(RuntimeError, match="non-finite validation"):
+            guard.on_eval_step_complete(trainer, trainer.state)
+        assert (tmp_path / "nan_checkpoint.pt").is_file()
+
+
 class TestEarlyStopRegression:
     """A run that leaves its best by an order of magnitude, twice."""
 
