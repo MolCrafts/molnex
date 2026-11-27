@@ -89,6 +89,22 @@ def pytest_configure(config: pytest.Config) -> None:
         os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
 
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_setupnodes(config: pytest.Config, specs: list[object]) -> None:
+    """Share the CPU cores among the ``pytest-xdist`` workers about to start.
+
+    Each process otherwise opens one OpenMP / BLAS thread per core, OpenBLAS at
+    ``import numpy``, before any worker-side hook runs; so the limit goes into
+    the environment the workers inherit, here, before they are spawned. Under
+    ``-n auto`` on a 48-core node that was 48 workers × 48 threads: the default
+    tier went from 25 s to over 16 min, or failed to start threads at all
+    (``Resource temporarily unavailable``), on 2026-11-27.
+    """
+    threads = str(max(1, (os.cpu_count() or 1) // max(1, len(specs))))
+    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ.setdefault(name, threads)
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Mark ``gpu`` every test that takes the ``cuda`` fixture or a CUDA parameter.
@@ -603,7 +619,7 @@ BUTANE_PAIR_MASS = {6: 12.011, 1: 1.008}
 #: order. ``impropers`` is absent: n-butane has no improper centre. ``bonds``
 #: is absent for a different reason — ``collate_molecules`` turns a frame's
 #: bonds block into the ``(2, N)`` COO ``bonds.bond_index`` rather than into
-#: 1-D columns (the anti-alias shape of CLAUDE.md § pair_index vs bond_index),
+#: 1-D columns (the anti-alias shape of AGENTS.md § pair_index vs bond_index),
 #: so the batch's bonds are addressed as one tensor and not through this map.
 BUTANE_PAIR_TOPOLOGY_COLUMNS: dict[str, tuple[str, ...]] = {
     "angles": ("atomi", "atomj", "atomk"),
