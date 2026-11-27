@@ -1833,7 +1833,7 @@ class Potentials(Potential):
         """The batch's placed ``pairs`` list, priced at the **live** positions.
 
         ``molpot`` consumes the cutoff graph; it never enumerates one. Both
-        owners live upstream in ``molix`` (CLAUDE.md dependency graph;
+        owners live upstream in ``molix`` (AGENTS.md dependency graph;
         ``.claude/notes/architecture.md`` §Layer roles):
 
         * :class:`molix.neighbor.NeighborList` — the training path and the Edge

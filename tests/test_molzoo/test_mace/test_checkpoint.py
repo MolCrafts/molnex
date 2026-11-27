@@ -117,7 +117,7 @@ OFFICIAL_MLP_DIM = 16
 #: Offline OMol assets: the cueq ``state_dict`` of
 #: ``MACE-omol-0-extra-large-1024``, dumped out of tree from the pickled
 #: ``OMOL-cueq.model`` (reading that needs ``mace`` and ``e3nn``, which
-#: CLAUDE.md forbids; the converter sits beside the asset), and upstream's
+#: AGENTS.md forbids; the converter sits beside the asset), and upstream's
 #: evaluation on the conditioned fixture cluster.
 OMOL_WEIGHTS_FILE = "omol_cueq_state.pt"
 OMOL_REFERENCE_FILE = "omol_cluster_reference.pt"

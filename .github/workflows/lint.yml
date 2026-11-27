@@ -1,7 +1,7 @@
 name: lint
 
 # The commit-stage hooks of .pre-commit-config.yaml (hygiene + ruff) on every
-# file, and ty. Same jobs in every context; see "CI" in CLAUDE.md.
+# file, and ty. Same jobs in every context; see "CI" in AGENTS.md.
 on:
   push:
     branches: ["**"]

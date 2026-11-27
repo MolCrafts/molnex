@@ -297,7 +297,7 @@ validation is out of scope for this spec (tracked in `scripts/omol_port/SPEC.md`
 
 ## 10. Drift Policy
 
-Triggers a `molzoo-auditor` pass when: (a) `MaceOmol.load` refuses a missing
+Triggers a code-vs-paper re-audit of this spec when: (a) `MaceOmol.load` refuses a missing
 learnable key, or `TestOfficialOMolWeights` sees a new unhoused key; (b) `verify_e2e.py` E/F residual regresses > 10×;
 (c) cuEquivariance is bumped (cue-O3 CG basis may shift, A3);
 (d) the per-layer irreps schedule (A7) changes. §6/§7 are the enforcement

@@ -2724,7 +2724,7 @@ class TestPotentials:
 
         molnex speaks two shapes — a molpy ``Frame`` at rest, the post-collate
         batch in the model — and ``TensorFrame`` is the *typed read* of the
-        second (CLAUDE.md § TensorDict Contract): the same leaves, declared, no
+        second (AGENTS.md § TensorDict Contract): the same leaves, declared, no
         storage of its own. The pair of assertions is the whole contract: the
         wrapped ``pos`` is the same tensor, and the assembled energy of the
         butane-pair box is the same number to the last bit — not to a tolerance,

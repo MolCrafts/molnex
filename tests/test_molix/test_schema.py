@@ -26,7 +26,7 @@ def _batch(*, energy: bool = False, forces: bool = False) -> TensorDict:
 
 
 def test_keys_match_the_documented_schema():
-    """The tuple keys are the CLAUDE.md post-collate contract, verbatim."""
+    """The tuple keys are the AGENTS.md post-collate contract, verbatim."""
     assert ENERGY_KEY == ("graphs", "energy")
     assert ATOMIC_ENERGY_KEY == ("atoms", "energy")
     assert FORCES_KEY == ("atoms", "forces")

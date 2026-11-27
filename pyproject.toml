@@ -120,11 +120,11 @@ ignore = [
 "tests/test_molrep/test_eq/**" = ["E501", "I001"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-# Rule (CLAUDE.md, third-party surface): no lammps / openmm Python imports under
+# Rule (AGENTS.md, third-party surface): no lammps / openmm Python imports under
 # src/, tests/, scripts/. LAMMPS-driven code lives only under interface/; OpenMM
 # export is text-only. Enforced here (ci-lint on every commit), not by a test.
-"lammps".msg = "LAMMPS-driven Python lives only under interface/ (CLAUDE.md third-party surface rule)"
-"openmm".msg = "OpenMM export is text-only; no openmm import under src/, tests/, scripts/ (CLAUDE.md)"
+"lammps".msg = "LAMMPS-driven Python lives only under interface/ (AGENTS.md third-party surface rule)"
+"openmm".msg = "OpenMM export is text-only; no openmm import under src/, tests/, scripts/ (AGENTS.md)"
 "cuequivariance".msg = "The equivariance frontend is molrep.eq. Do not import the cuequivariance package."
 "cuequivariance_torch".msg = "The torch equivariance frontend is molrep.eq.torch; the kernels are molrep.equivariance."
 

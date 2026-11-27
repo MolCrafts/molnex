@@ -33,7 +33,7 @@ T = TypeVar("T")
 class TensorFrame(TypedTensorDict):
     """The post-collate batch, with its namespaces declared as fields.
 
-    Fields mirror the schema in ``CLAUDE.md`` — ``atoms`` is the only namespace
+    Fields mirror the schema in ``AGENTS.md`` — ``atoms`` is the only namespace
     every batch has; the rest depend on what the frames carried and on which
     tasks have run:
 
@@ -111,7 +111,7 @@ def as_tensor_frame(system: TensorDictBase | Mapping[str, Any]) -> TensorFrame:
       pairs, which is the one failure mode that reaches a caller as a number.
 
     Module-level beside the view, because :class:`TensorFrame` adds no
-    behaviour (CLAUDE.md § TensorDict Contract) and the conversion has no other
+    behaviour (AGENTS.md § TensorDict Contract) and the conversion has no other
     owning type. molpot imports it from here — the dependency runs
     ``molix ← molrep ← molzoo / molpot`` — as do molix's own readers
     (:class:`~molix.data.charge.TotalCharge`, :mod:`molix.md.driver`,

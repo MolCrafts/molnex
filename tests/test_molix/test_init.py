@@ -7,7 +7,7 @@ from pathlib import Path
 
 import molix
 
-#: The one documented molix -> molpot edge (CLAUDE.md, ``.claude/notes/architecture.md``).
+#: The one documented molix -> molpot edge (AGENTS.md, ``.claude/notes/architecture.md``).
 _EXCEPTIONS = {"ff_export"}
 
 

@@ -2,7 +2,7 @@
 
 The nested ``atoms / edges / graphs`` TensorDict layout produced by
 :func:`molix.data.collate.collate_molecules` is a molix contract (see
-CLAUDE.md, "Post-collate batch schema"). The tuple keys under which models
+AGENTS.md, "Post-collate batch schema"). The tuple keys under which models
 write energy/force outputs live here so every layer — molix execution
 utilities and the higher molpot/molzoo packages alike — addresses one schema
 without molix ever importing upward. Potential-side code (molpot, molzoo)

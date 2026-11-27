@@ -146,7 +146,7 @@ class _TensorDictForce:
         # potential and the neighbour list are handed — the container the caller
         # built, so a potential that refuses it names the container the caller
         # actually passed. ``_frame`` is what *this* adapter reads and swaps
-        # through (CLAUDE.md § TensorDict Contract).
+        # through (AGENTS.md § TensorDict Contract).
         self._work: TensorDict | None = None
         self._frame: TensorFrame | None = None
         self._cell_view: torch.Tensor | None = None
@@ -178,7 +178,7 @@ class _TensorDictForce:
         trace cannot do — and the compiler is applied to it afterwards.
 
         The batch is wrapped **once here** as its typed view
-        (:func:`~molix.data.as_tensor_frame`, CLAUDE.md § TensorDict Contract)
+        (:func:`~molix.data.as_tensor_frame`, AGENTS.md § TensorDict Contract)
         and every read and swap below addresses that view — the wrap is a view,
         so the caller's batch is the storage throughout and one rollout pays
         one wrap rather than one per step. This is the **only** place the two

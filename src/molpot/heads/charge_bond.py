@@ -98,7 +98,7 @@ class BondChargeHead(nn.Module):
     Forward inputs (keyword-only):
         node_features: ``(N, node_dim)`` invariant per-atom features.
         pair_index: ``(E, 2)`` directed edges; ``[:, 0]`` source,
-            ``[:, 1]`` target (matches CLAUDE.md edge convention).
+            ``[:, 1]`` target (matches AGENTS.md edge convention).
         pair_dist: ``(E,)`` per-edge distances ``\\|r_{ij}\\|``.
         atom_batch: ``(N,)`` int graph membership of each atom.
         num_graphs: number of graphs in the batch.

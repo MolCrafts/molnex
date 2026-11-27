@@ -76,7 +76,7 @@ class TotalCharge(BatchTask):
         """Fill an absent ``graphs.total_charge``, or float-cast a present one.
 
         Read and written through :class:`~molix.data.TensorFrame`, the typed
-        view of the post-collate batch (CLAUDE.md § TensorDict Contract), via
+        view of the post-collate batch (AGENTS.md § TensorDict Contract), via
         :func:`~molix.data.as_tensor_frame`. The wrap is a *view* — it shares
         every leaf — so the column written below lands in the batch the caller
         still holds, whether that caller handed in the batch or a view of it.

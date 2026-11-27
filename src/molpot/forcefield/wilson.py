@@ -375,7 +375,7 @@ class WilsonBMatrix:
             raise ValueError(
                 f"{name} must be COO [{arity}, n_terms] covalent topology; got shape "
                 f"{tuple(index.shape)}. A neighbour-graph pair_index [E, 2] is not a bond "
-                "or angle list — see the bond_index vs pair_index distinction in CLAUDE.md."
+                "or angle list — see the bond_index vs pair_index distinction in AGENTS.md."
             )
 
     @staticmethod

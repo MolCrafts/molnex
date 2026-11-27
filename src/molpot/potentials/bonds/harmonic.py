@@ -8,13 +8,13 @@ def _require_bond_index(bond_index: torch.Tensor) -> None:
 
     Deliberately a different shape from the geometric neighbour graph
     ``pair_index`` ``[E, 2]``, so a cutoff pair can never be silently
-    mis-indexed as a bond (CLAUDE.md, bond_index vs pair_index).
+    mis-indexed as a bond (AGENTS.md, bond_index vs pair_index).
     """
     if bond_index.ndim != 2 or bond_index.shape[0] != 2:
         raise ValueError(
             f"bond_index must be COO [2, num_bonds] covalent topology; got shape "
             f"{tuple(bond_index.shape)}. A neighbour-graph pair_index [E, 2] is not "
-            "a bond list — see the bond_index vs pair_index distinction in CLAUDE.md."
+            "a bond list — see the bond_index vs pair_index distinction in AGENTS.md."
         )
 
 

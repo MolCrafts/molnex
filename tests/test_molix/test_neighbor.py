@@ -287,7 +287,7 @@ class TestDenseNeighborList:
 
     @pytest.mark.slow
     def test_it_traces_as_one_graph_with_no_break(self) -> None:
-        """A hot-path module compiles whole — CLAUDE.md's iron law.
+        """A hot-path module compiles whole — AGENTS.md's iron law.
 
         Asserts ``graph_count == 1`` alongside the break count: upstream defines
         ``graph_break_count = graph_count - 1``, so a target that never traced

@@ -14,7 +14,7 @@ keys. Same goes for ``state.get(...)`` and ``key in state``. The
 :func:`resolve` free function exists for use against arbitrary
 ``Mapping`` instances and accepts the same shapes.
 
-See CLAUDE.md "State namespace contract" for the full rules.
+See AGENTS.md "State namespace contract" for the full rules.
 """
 
 from dataclasses import dataclass, field
@@ -90,7 +90,7 @@ class TrainState(dict):
             raise ValueError(
                 f"TrainState does not accept slash-prefix keys for writes. "
                 f"Write state[{ns!r}][{sub!r}] = ... instead of state[{key!r}] = .... "
-                f"See CLAUDE.md 'State namespace contract'."
+                f"See AGENTS.md 'State namespace contract'."
             )
         if isinstance(key, tuple):
             head = key[0] if key else "<empty>"
@@ -99,7 +99,7 @@ class TrainState(dict):
                 f"TrainState does not accept tuple-path writes. "
                 f"Write state[{head!r}]{''.join(f'[{p!r}]' for p in tail)} = ... "
                 f"instead of state[{key!r}] = .... "
-                f"See CLAUDE.md 'State namespace contract'."
+                f"See AGENTS.md 'State namespace contract'."
             )
         if key in NAMESPACES and not isinstance(value, dict):
             raise ValueError(

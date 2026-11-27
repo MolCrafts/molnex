@@ -426,7 +426,7 @@ class TestMD:
         """``MD.run`` on a ``TensorFrame`` is the same trajectory, bit for bit.
 
         The driver casts and writes back ``atoms.pos`` / ``vel`` / ``mass`` on
-        whatever it is handed, and the typed view of the batch (CLAUDE.md
+        whatever it is handed, and the typed view of the batch (AGENTS.md
         § TensorDict Contract) holds exactly those leaves. So a view must be
         integrable: the same state out, *and* the caller's own batch advanced,
         since the view owns no storage of its own and every write lands in the

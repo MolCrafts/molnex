@@ -161,7 +161,7 @@ class TestForceField:
         """``TensorFrame`` in, the same assignment out.
 
         ``TensorFrame.from_tensordict`` is a zero-copy typed view of the
-        post-collate batch (CLAUDE.md § TensorDict Contract) — the same leaves,
+        post-collate batch (AGENTS.md § TensorDict Contract) — the same leaves,
         declared. Typing reads ``atoms.pos``, ``atoms.charge`` and the bonded
         namespaces off whichever of the two it is handed, so an assignment that
         moved between them would mean some reader branched on the container's

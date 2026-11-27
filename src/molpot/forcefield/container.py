@@ -1512,7 +1512,7 @@ class ForceField(MolpyForceField):
             ValueError: ``bonds.bond_index`` is not the schema's ``(arity, N)``
                 COO. A cutoff neighbour list's ``(E, 2)`` ``pair_index`` is the
                 shape this catches, and the whole reason the two differ
-                (CLAUDE.md § pair_index vs bond_index): read as bonds it would
+                (AGENTS.md § pair_index vs bond_index): read as bonds it would
                 type and export a molecule that is bonded by proximity.
         """
         if ns not in frame.keys():

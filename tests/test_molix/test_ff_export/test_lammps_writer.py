@@ -549,7 +549,7 @@ class TestLammpsWriter:
 
         The writer reads the post-collate batch: ``atoms.pos``, the bonded
         namespaces and ``graphs.cell``. Wrapping that batch in its typed view
-        (CLAUDE.md § TensorDict Contract) replaces no storage — ``pos`` is the
+        (AGENTS.md § TensorDict Contract) replaces no storage — ``pos`` is the
         same tensor — so the only thing a difference in the text could mean is
         that some reader took a different branch on the container's *type*
         rather than on its content.

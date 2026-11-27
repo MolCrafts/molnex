@@ -125,7 +125,7 @@ cython_debug/
 # Examples (not shipped)
 /examples/
 
-.claude/worktrees/
+.claude/
 
 # HPC sbatch logs
 slurm-*.out
@@ -139,7 +139,6 @@ benchmarks/results/
 # machine-local benchmark/probe run logs and arch-tagged op builds
 benchmarks/*.err
 benchmarks/*.out
-.claude/scheduled_tasks.lock
 
 # machine-local toolchains and virtualenvs (GH200/L40 build environments)
 .cargo-gh200/

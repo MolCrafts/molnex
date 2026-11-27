@@ -20,7 +20,7 @@ Required system contract (post-collate nested TensorDict)::
     system["propers"]["atomi" … "atoml"]
 
 Read through :class:`~molix.data.TensorFrame` — the batch's typed view — so a
-``TensorDict`` and a view of it are one system here (CLAUDE.md § TensorDict
+``TensorDict`` and a view of it are one system here (AGENTS.md § TensorDict
 Contract). The wrap is :func:`~molix.data.as_tensor_frame`, the one accessor
 this side and :meth:`~molpot.forcefield.ForceField.assign_types` both read the
 deck's system through. ``ForceField`` and ``TypeAssignment`` come in over the

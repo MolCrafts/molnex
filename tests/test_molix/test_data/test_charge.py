@@ -130,7 +130,7 @@ class TestTotalCharge:
     def test_a_typed_view_writes_the_column_into_the_batch_it_wraps(self) -> None:
         """``TensorFrame`` is a view, so a task run on it fills the caller's batch.
 
-        The typed read of the post-collate batch (CLAUDE.md § TensorDict
+        The typed read of the post-collate batch (AGENTS.md § TensorDict
         Contract) adds no storage: ``from_tensordict`` wraps the leaves that are
         already there. A ``BatchTask`` handed that view must therefore be
         indistinguishable from one handed the batch — same column, same dtype,
