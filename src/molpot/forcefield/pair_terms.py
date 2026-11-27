@@ -508,6 +508,10 @@ class CoulombPeriodicPotential:
         if frozen is None:
             expanded = self._reciprocal_shape(lattice * self.capacity_factor)
             self._bound_ns = (int(expanded[0]), int(expanded[1]), int(expanded[2]))
+            # The calculator was built on the default device and this term is no
+            # ``nn.Module``, so no ``.to()`` ever reaches it: the first bind is
+            # where it learns the device of the cell it will be handed.
+            self._calc.to(device=lattice.device)
             if isinstance(self._calc, PMECalculator):
                 self._calc.bind(self._bound_ns)
             return

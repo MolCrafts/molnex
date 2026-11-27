@@ -34,9 +34,10 @@ from molpot.charge import (
     ElectronegativityEqualization,
 )
 from molpot.forcefield import ForceField, Potentials
+from molpot.forcefield.pair_terms import CoulombPeriodicPotential
 from molpot.ir.scaling import ExclusionScales, NonbondedScaling
 from molpot.potentials.elec.prefactors import kcalmol_A
-from tests.conftest import place_edges
+from tests.conftest import on_gpu, place_edges
 from tests.test_molpot.test_forcefield.conftest import with_graphs
 
 #: Floating dtype every module under test is built at.
@@ -644,6 +645,38 @@ class TestCoulombPeriodicPotential:
         formula_units = charges.shape[0] / 2.0
         expected = -formula_units * MADELUNG_ROCKSALT * kcalmol_A / ROCKSALT_SPACING
         assert math.isclose(float(energy), expected, rel_tol=1e-6, abs_tol=0.0)
+
+    @pytest.mark.parametrize("device", [on_gpu()])
+    def test_the_first_bind_moves_the_calculator_to_the_cell_device(self, device: str) -> None:
+        """A term built on the default device and bound to a CUDA cell sums there, unchanged."""
+        positions, charges, edge = _rocksalt(ROCKSALT_CELLS, ROCKSALT_SPACING)
+        batch = _periodic_batch(positions, edge=edge, list_cutoff=ROCKSALT_CUTOFF)
+
+        def energy(where: str) -> float:
+            term = CoulombPeriodicPotential(
+                smearing=ROCKSALT_SMEARING,
+                calculator="pme",
+                mesh_spacing=ROCKSALT_MESH_SPACING,
+                real_space_cutoff=ROCKSALT_CUTOFF,
+            )
+            placed = batch.to(where)
+            cell = placed["graphs", "cell"][0]
+            term.bind_cell(cell)
+            distances = placed["pairs", "pair_diff"].norm(dim=-1)
+            return float(
+                term.energy(
+                    positions=placed["atoms", "pos"],
+                    charges=charges.to(where),
+                    cell=cell,
+                    pair_index=placed["pairs", "pair_index"],
+                    distances=distances,
+                    pair_mask=torch.ones_like(distances, dtype=torch.bool),
+                    excluded_pairs=torch.zeros(0, 2, dtype=torch.long, device=where),
+                    excluded_scales=torch.zeros(0, dtype=distances.dtype, device=where),
+                )
+            )
+
+        assert math.isclose(energy(device), energy("cpu"), rel_tol=1e-9, abs_tol=0.0)
 
     def test_binding_the_cell_freezes_the_reciprocal_shape_not_the_energy(
         self, monkeypatch: pytest.MonkeyPatch

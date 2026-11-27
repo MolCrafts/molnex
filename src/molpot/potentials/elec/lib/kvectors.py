@@ -95,7 +95,9 @@ def get_ns_mesh(cell: torch.Tensor, mesh_spacing: float) -> torch.Tensor:
     basis_norms = torch.linalg.norm(cell, dim=1)
     ns_approx = basis_norms / mesh_spacing
     ns_actual_approx = 2 * ns_approx + 1
-    return torch.tensor(2).pow(torch.ceil(torch.log2(ns_actual_approx)).long())
+    # ``exp2`` on the cell's device: a CPU ``torch.tensor(2)`` base is a
+    # device mix Inductor cannot lower on CUDA. Exact for integer exponents.
+    return torch.exp2(torch.ceil(torch.log2(ns_actual_approx))).long()
 
 
 def get_ns_ewald(cell: torch.Tensor, lr_wavelength: float) -> torch.Tensor:
