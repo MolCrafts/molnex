@@ -206,17 +206,26 @@ class TestVerify:
 
 
 class TestExampleInputs:
-    def test_every_pair_is_inside_the_cutoff_and_every_species_present(self):
+    def test_pairs_are_exactly_those_inside_the_cutoff(self):
         Z, pos, pair_index, shifts, mask = example_inputs([1, 6, 8], 5.0, torch.float64, "cpu")
         n = Z.shape[0]
-        assert n >= 8 and set(Z.tolist()) == {1, 6, 8} and bool(mask.all())
-        assert pair_index.shape == (n * (n - 1), 2) and pair_index.is_contiguous()
-        assert shifts.shape == (n * (n - 1), 3) and not shifts.any()
+        assert n == 512 and set(Z.tolist()) == {1, 6, 8} and bool(mask.all())
+        dist = (pos[:, None] - pos[None]).norm(dim=-1)
+        inside = (dist < 5.0) & ~torch.eye(n, dtype=torch.bool)
+        assert pair_index.is_contiguous() and torch.equal(pair_index, inside.nonzero())
+        assert shifts.shape == (pair_index.shape[0], 3) and not shifts.any()
 
-    def test_no_atom_is_paired_with_itself(self):
-        # cdist's matmul path (> 25 rows) leaves the float64 diagonal slightly
-        # above zero, so a distance test alone would pair an atom with itself.
-        Z, _, pair_index, _, _ = example_inputs(list(range(1, 30)), 12.0, torch.float64, "cpu")
-        n = Z.shape[0]
+    def test_density_is_condensed_phase_like_without_close_contacts(self):
+        _, pos, pair_index, _, _ = example_inputs([1, 6, 8], 5.0, torch.float64, "cpu")
+        length = (pos[pair_index[:, 1]] - pos[pair_index[:, 0]]).norm(dim=-1)
+        assert length.min() > 1.0
+        # 0.1 atoms per cubic angstrom: about 52 neighbours inside 5 A in the bulk,
+        # fewer on the cluster's surface.
+        assert 25 < pair_index.shape[0] / pos.shape[0] < 52
+
+    def test_small_request_still_covers_every_species(self):
+        Z, _, pair_index, _, _ = example_inputs(
+            list(range(1, 30)), 12.0, torch.float64, "cpu", atoms=8
+        )
+        assert Z.shape[0] == 58 and set(Z.tolist()) == set(range(1, 30))
         assert bool((pair_index[:, 0] != pair_index[:, 1]).all())
-        assert pair_index.shape == (n * (n - 1), 2)
