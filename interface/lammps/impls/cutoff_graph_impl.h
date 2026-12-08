@@ -1,4 +1,4 @@
-// Copyright (c) MolNex contributors. SPDX-License-Identifier: MIT
+// Copyright (c) MolNex contributors. SPDX-License-Identifier: BSD-3-Clause
 //
 // The cutoff-graph contract: rebuild the neighbour graph from a cutoff every
 // step, evaluate the model over it, scatter the forces back.

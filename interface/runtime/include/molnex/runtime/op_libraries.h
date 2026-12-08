@@ -1,4 +1,4 @@
-// Copyright (c) MolNex contributors. SPDX-License-Identifier: MIT
+// Copyright (c) MolNex contributors. SPDX-License-Identifier: BSD-3-Clause
 //
 // Native operator libraries a package needs before it can be loaded.
 //

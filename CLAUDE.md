@@ -128,9 +128,11 @@ leaving rot you already saw.
 - Unit tests **only** under `tests/`, path mirrors source
   (`src/foo/boo.py` → `tests/test_foo/test_boo.py`), types mirror
   (`FooClass` → `TestFooClass`). Single-function tests — no e2e under
-  `tests/`. There is no separate regression tier: `regressions/` was
-  deleted on 2026-09-07 because nothing in this repo is finished enough to
-  regress against. Details: `tester` agent.
+  `tests/`. `regressions/` holds on-demand scripts moved out of the unit
+  suite (reference-value parity, official-checkpoint loading, an NVE
+  trajectory); pytest does not collect them and CI does not run them. The
+  earlier tier of public-API scenarios with hard-coded goldens was deleted on
+  2026-09-07. Details: `tester` agent.
 
 ## Default workflow
 
@@ -301,15 +303,15 @@ validates nothing — and `forward = Derivative(self.energy, wrt)` built as the
 last line of `__init__`. No `energy_core` / `atomic_energy` /
 `configure_input_dtype` / `shifts=` in between (`input_dtype` is a constructor
 kwarg). Products take the typed spec object: `MaceMatpes(MACEMatpesSpec(...),
-wrt=(), energy_dtype=torch.float64, input_dtype=None)`,
-`AllegroPotential(AllegroSpec(...), wrt=())`, `PiNetPotential(PiNetSpec(),
-wrt=())`. Official loading: `MaceMatpes.load(path, *, config=None, wrt=(), ...)`
+wrt=(), energy_dtype=torch.float64, input_dtype=None, dtype=...)`,
+`AllegroPotential(AllegroSpec(...), wrt=(), dtype=...)`,
+`PiNetPotential(PiNetSpec(), wrt=(), dtype=...)`; `dtype` is required. Official loading: `MaceMatpes.load(path, *, config=None, wrt=(), ...)`
 → `MaceArchive.read` → typed `MaceOfficialConfig` →
 `MACEMatpesSpec.from_official(cfg)` → `CheckpointRemap(matpes_keys,
 skip=MACE_SKIP, conversions=MACE_CONVERSIONS)` (a module whose weight the
 official checkpoint stores in another layout is converted by type through
 `conversions`, registered by the network, never declared on the module);
-`AllegroPotential.load(path, *, wrt=(), tp_method=None)` over
+`AllegroPotential.load(path, *, wrt=(), dtype)` over
 `NequipPackage.read(path) -> (state, AllegroSpec)`. `molzoo/__init__.py` is a
 docstring: import a family from its subpackage, eagerly (`from molzoo.mace
 import MaceMatpes`), no lazy tables. An encoder's own blocks live in its
@@ -378,7 +380,8 @@ GH200 / `.aarch64`: on every env/torch change rebuild **all** native libs togeth
   below: a *bounded* rollout, compile trace or export check that asserts one
   gate (e.g. the 200-step NVE drift in `test_runner.py`) is `slow`-marked and
   runs on demand; LAMMPS-driven parity lives under `interface/`, never here. The `regressions/` tier that used to hold public-API
-  scenarios with hard-coded goldens was deleted on 2026-09-07.
+  scenarios with hard-coded goldens was deleted on 2026-09-07; the directory
+  now holds only on-demand scripts outside pytest and CI.
 - **Two tiers, orthogonal tests (hard rule).** The default `pytest` run is
   the fast unit tier (`addopts = -m "not slow and not gpu"`) and must finish in a couple
   of minutes on 12 workers. Anything that compiles,
@@ -801,7 +804,7 @@ Every implementation of a physical model, potential, or operator MUST:
 
 ## PyTorch Version Policy
 
-This project tracks **latest stable PyTorch** (currently >=2.10). Use modern PyTorch APIs:
+This project tracks **latest stable PyTorch** (currently >=2.14 at run time; the build-system floor in `pyproject.toml` is `torch>=2.10`). Use modern PyTorch APIs:
 - `torch.compile` for performance-critical paths
 - `torch.export` for model serialization
 - `torch.nn.functional` over deprecated module alternatives

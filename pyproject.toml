@@ -76,7 +76,7 @@ bench = ["pytest-benchmark>=4.0"]
 molnex = "molix.cli:app"
 
 [project.urls]
-Repository = "https://github.com/molcrafts/molnex"
+Repository = "https://github.com/MolCrafts/molnex"
 
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
