@@ -80,7 +80,7 @@ MolNex is installed from a source checkout. Requirements:
 - PyTorch 2.14 or later and TensorDict 0.14 or later
 - a C++20 compiler, CMake 4.0 or later and Ninja, for the native operator
   library that the build compiles against the installed PyTorch
-- [molpy](https://github.com/MolCrafts/molpy) (`molcrafts-molpy` ≥ 0.13),
+- [molpy](https://github.com/MolCrafts/molpy) (`molcrafts-molpy` ≥ 0.20.0),
   which provides the `Frame`, the force-field model and the unit registry, and
   [mollog](https://github.com/MolCrafts/mollog) (`molcrafts-mollog` ≥ 1.3);
   both are installed from PyPI as dependencies
