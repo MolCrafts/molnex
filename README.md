@@ -3,26 +3,71 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/MolCrafts/molnex/test.yml?label=CI)](https://github.com/MolCrafts/molnex/actions/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
 
-MolNex is a molecular machine-learning framework for training, composing and
-deploying interatomic potentials and molecular property models. It is written
-in Python on PyTorch and TensorDict, with native C++ and CUDA operator
-libraries, and is used as four Python packages: `molix` (training, data,
-molecular dynamics and deployment), `molrep` (representations), `molpot`
-(potentials) and `molzoo` (named models). A deployed model is evaluated in
-LAMMPS through the `pair_style molnex` plugin, and the `molnex` command checks
-and profiles an installation.
+## Vision
 
-Molecular machine-learning projects rarely need just one model. They accumulate
-training infrastructure, representation modules, compositional output layers
-and several reference architectures, and when all of that collapses into a
-single library built around one preferred model, the code becomes hard to
-extend, test and reason about. MolNex is built to keep those concerns apart:
-each layer has a defined responsibility and a one-way dependency on the layers
-below it (`molix` ← `molrep` ← `molzoo` and `molpot`). The aim is a framework
-in which several model families live in one code base, training infrastructure
-and representation modules are shared between them, and the reference models
-remain replaceable examples of assembly instead of becoming the framework
-itself.
+How much of a gain in force accuracy comes from the molecular representation?
+MolNex aims to make that question testable by letting researchers change a
+model while keeping the data, training procedure and evaluation fixed.
+
+## Example
+
+This [training example](docs/molzoo/tutorials/index.md) assumes two prepared
+datasets, `train_ds` and `val_ds`, with reference energies and forces. The
+data module builds a neighbour list for each batch. The model predicts
+energies and differentiates them with respect to position to obtain forces.
+
+```python
+import torch
+import torch.nn.functional as F
+from molix.core.trainer import Trainer
+from molix.data import DataModule
+from molix.neighbor import NeighborList
+from molzoo.allegro import AllegroPotential, AllegroSpec
+
+dm = DataModule(
+    train_ds, val_ds, batch_tasks=[NeighborList(cutoff=5.0)], batch_size=32
+)
+
+model = AllegroPotential(
+    AllegroSpec(atomic_numbers=[1, 6, 7, 8], r_max=5.0, l_max=2, num_layers=2),
+    wrt=("atoms.pos",),
+    dtype=torch.float64,
+)
+
+
+def loss_fn(pred, batch):
+    energy = F.mse_loss(pred["graphs", "energy"], batch["graphs", "energy_ref"].double())
+    forces = F.mse_loss(pred["atoms", "forces"], batch["atoms", "forces_ref"])
+    return energy + 10.0 * forces
+
+
+trainer = Trainer(
+    model=model,
+    loss_fn=loss_fn,
+    optimizer_factory=lambda params: torch.optim.Adam(params, lr=1e-3),
+)
+trainer.train(dm, max_epochs=100)
+```
+
+Once exported, the model can run as a pair style with each atom type
+mapped to an atomic number.
+
+```text
+plugin load molnexplugin.so
+pair_style molnex model_dir
+pair_coeff * * 1 6 7 8
+```
+
+## How models share a training loop
+
+A batch gives atoms, pairs and graphs distinct namespaces. A representation
+can change internally while the trainer and loss still read the same named
+quantities. In the example, differentiating energy with respect to atomic
+positions supplies the forces for the second loss term.
+
+The packages follow this division of work. `molix` handles data, training and
+deployment. `molrep` supplies representations, `molpot` composes potentials
+and `molzoo` assembles reference models.
 
 MolNex is under active development and has no tagged release. Public
 interfaces may change between minor versions.
@@ -58,57 +103,49 @@ LAMMPS source build, as described in the
 [plugin guide](interface/lammps/README.md). The
 [installation page](docs/installation.md) covers the Python side.
 
-## Example
+## Documentation
 
-A model is a typed specification plus the quantities to differentiate, and it
-reads and writes one nested batch with `atoms`, `pairs` and `graphs`
-namespaces. An Allegro potential is trained on energies and forces; the
-neighbor list is a batch task of the data module, and `wrt=("atoms.pos",)`
-makes the forward pass write `atoms.forces` next to `graphs.energy`:
+- [The manual](https://docs.molcrafts.org/molnex/) is built from
+  [`docs`](docs/index.md) with Zensical.
+- [Molix](docs/molix/index.md): the trainer, hooks, data modules, molecular
+  dynamics, units, force-field export and profiling
+- [MolRep](docs/molrep/index.md): encoders and embeddings
+- [MolPot](docs/molpot/index.md): potential components, the Class-I force
+  field, gradients and forces
+- [MolZoo](docs/molzoo/index.md): the model tutorial, the Allegro and MACE
+  guides, and the model specifications
+- [API reference](docs/api/index.md), generated from the source
+- [`pair_style molnex`](interface/lammps/README.md): the calling convention,
+  the two modes, units and the plugin build
+- [Issue tracker](https://github.com/MolCrafts/molnex/issues)
 
-```python
-import torch
-import torch.nn.functional as F
-from molix.core.trainer import Trainer
-from molix.data import DataModule
-from molix.neighbor import NeighborList
-from molzoo.allegro import AllegroPotential, AllegroSpec
+## Directory organization
 
-dm = DataModule(
-    train_ds, val_ds, batch_tasks=[NeighborList(cutoff=5.0)], batch_size=32
-)
+- [`src/molix`](src/molix): Training, data pipeline, molecular dynamics,
+  compilation, export and the command line
+- [`src/molrep`](src/molrep): Embeddings, encoders and equivariant operations
+- [`src/molpot`](src/molpot): Potential terms, force fields, heads and
+  composition
+- [`src/molzoo`](src/molzoo): Named models and their specifications
+- [`csrc`](csrc): Native operator libraries, `molix` and `equivariance`
+- [`interface`](interface): The C++ runtime, the LAMMPS plugin and their
+  tests
+- [`tests`](tests): Unit tests, mirroring `src`
+- [`benchmarks`](benchmarks): Timing and verification scripts and their batch
+  job files
+- [`regressions`](regressions): Reference-comparison scripts
+- [`docs`](docs): Sources of the manual
 
-model = AllegroPotential(
-    AllegroSpec(atomic_numbers=[1, 6, 7, 8], r_max=5.0, l_max=2, num_layers=2),
-    wrt=("atoms.pos",),
-    dtype=torch.float64,
-)
+## Contributing
 
+Changes are submitted as pull requests against the `dev` branch of
+<https://github.com/MolCrafts/molnex>. The hooks in
+`.pre-commit-config.yaml` run the same lint and test commands as the CI
+workflow, whose required check is `test / result`.
 
-def loss_fn(pred, batch):
-    energy = F.mse_loss(pred["graphs", "energy"], batch["graphs", "energy_ref"].double())
-    forces = F.mse_loss(pred["atoms", "forces"], batch["atoms", "forces_ref"])
-    return energy + 10.0 * forces
+## License
 
-
-trainer = Trainer(
-    model=model,
-    loss_fn=loss_fn,
-    optimizer_factory=lambda params: torch.optim.Adam(params, lr=1e-3),
-)
-trainer.train(dm, max_epochs=100)
-```
-
-`train_ds` and `val_ds` are any `molix.data.BaseDataset`. This is an excerpt
-from the [MolZoo tutorial](docs/molzoo/tutorials/index.md). Once exported, the
-same model is one pair style in a LAMMPS input, with each atom type mapped to
-an atomic number:
-
-```text
-plugin load molnexplugin.so
-pair_style molnex model_dir
-pair_coeff * * 1 6 7 8
-```
+MolNex is distributed under the [BSD 3-Clause License](LICENSE).
 
 ## Capabilities
 
@@ -188,47 +225,3 @@ pair_coeff * * 1 6 7 8
 MolNex defines no dataset file format. A dataset reaches it as an indexable
 collection of molpy frames; downloading, parsing and caching are left to
 [molhub](https://github.com/MolCrafts/molhub).
-
-## Documentation
-
-- [The manual](https://docs.molcrafts.org/molnex/) is built from
-  [`docs`](docs/index.md) with Zensical.
-- [Molix](docs/molix/index.md): the trainer, hooks, data modules, molecular
-  dynamics, units, force-field export and profiling
-- [MolRep](docs/molrep/index.md): encoders and embeddings
-- [MolPot](docs/molpot/index.md): potential components, the Class-I force
-  field, gradients and forces
-- [MolZoo](docs/molzoo/index.md): the model tutorial, the Allegro and MACE
-  guides, and the model specifications
-- [API reference](docs/api/index.md), generated from the source
-- [`pair_style molnex`](interface/lammps/README.md): the calling convention,
-  the two modes, units and the plugin build
-- [Issue tracker](https://github.com/MolCrafts/molnex/issues)
-
-## Directory organization
-
-- [`src/molix`](src/molix): Training, data pipeline, molecular dynamics,
-  compilation, export and the command line
-- [`src/molrep`](src/molrep): Embeddings, encoders and equivariant operations
-- [`src/molpot`](src/molpot): Potential terms, force fields, heads and
-  composition
-- [`src/molzoo`](src/molzoo): Named models and their specifications
-- [`csrc`](csrc): Native operator libraries, `molix` and `equivariance`
-- [`interface`](interface): The C++ runtime, the LAMMPS plugin and their
-  tests
-- [`tests`](tests): Unit tests, mirroring `src`
-- [`benchmarks`](benchmarks): Timing and verification scripts and their batch
-  job files
-- [`regressions`](regressions): Reference-comparison scripts
-- [`docs`](docs): Sources of the manual
-
-## Contributing
-
-Changes are submitted as pull requests against the `dev` branch of
-<https://github.com/MolCrafts/molnex>. The hooks in
-`.pre-commit-config.yaml` run the same lint and test commands as the CI
-workflow, whose required check is `test / result`.
-
-## License
-
-MolNex is distributed under the [BSD 3-Clause License](LICENSE).
