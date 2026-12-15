@@ -5,9 +5,8 @@
 Before installing MolNex, ensure you have:
 
 - Python >= 3.12
-- PyTorch >= 2.10 (with CUDA support recommended for GPU training)
-- `molcrafts-molpy` ≥ 0.13 with `UnitSystem` `k_B` / `openmm` preset
-  (pint-style `molix.units.units` requires them)
+- PyTorch >= 2.14 (with CUDA support recommended for GPU training)
+- `molcrafts-molpy` ≥ 0.20.0 for `Unit`, `UnitPreset` and `UnitRegistry`
 - `molcrafts-mollog` ≥ 1.3.0
 
 Check your versions:
@@ -22,7 +21,7 @@ python3 -c "import torch; print(torch.__version__)"
 Clone the repository and install in editable mode:
 
 ```bash
-git clone https://github.com/molcrafts/molnex.git
+git clone https://github.com/MolCrafts/molnex.git
 cd molnex
 
 # Install with dev dependencies

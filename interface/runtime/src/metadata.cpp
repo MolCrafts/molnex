@@ -1,4 +1,4 @@
-// Copyright (c) MolNex contributors. SPDX-License-Identifier: MIT
+// Copyright (c) MolNex contributors. SPDX-License-Identifier: BSD-3-Clause
 //
 // See metadata.h.
 //
