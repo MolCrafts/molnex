@@ -29,7 +29,7 @@ dependencies = [
   "torch>=2.14",
   # TypedTensorDict backs molix.TensorFrame.
   "tensordict>=0.14",
-  # Needs UnitSystem k_B + openmm preset (current 0.13 line).
+  # molix.units imports Unit, UnitPreset and UnitRegistry.
   "molcrafts-molpy>=0.20.0",
   "python-multipart",
   "molcrafts-mollog>=1.3.0",
