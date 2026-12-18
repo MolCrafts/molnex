@@ -52,7 +52,8 @@ class TestChannelWiseTensorProduct:
 
     @pytest.mark.parametrize(
         "channels,l1,l2",
-        [(c, l1, 3) for c in (32, 64, 128) for l1 in (0, 1, 2, 3)] + [(64, 1, 2), (32, 3, 2)],
+        [(c, l1, 3) for c in (32, 64, 128) for l1 in (0, 1, 2, 3)]
+        + [(64, 1, 2), (32, 3, 2), (192, 0, 3), (192, 1, 3)],
     )
     def test_angular_orders_channels_and_streams(self, device, channels, l1, l2):
         # MACE has scalar first-layer features and l<=3 edge harmonics; the

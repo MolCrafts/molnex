@@ -25,7 +25,7 @@ import molrep.eq as meq
 #: output orders. The term table itself is built for any uniform multiplicity
 #: and any ``(l1, l2)``; the CPU reference evaluates all of them, the CUDA
 #: operator refuses what it has no kernel for.
-CUDA_CHANNELS = (8, 16, 32, 64, 128)  # and any multiple of 128, in tiles of 128
+CUDA_CHANNELS = (8, 16, 32, 64, 128)  # and any multiple of 64: tiles of 128, else of 64
 CUDA_CONFIGS = ((0, 1), (1, 1), (0, 2), (1, 2), (2, 2), (3, 2), (0, 3), (1, 3), (2, 3), (3, 3))
 
 
