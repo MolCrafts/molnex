@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import cast
 
 import torch
 from tensordict import TensorDictBase
@@ -339,19 +340,21 @@ class OneFourFold:
         """
         if torsion_k.shape[1] < _ORDERS:
             raise ValueError(f"torsion_k must have at least {_ORDERS} columns")
-        bond_index = frame["bonds", "bond_index"]
+        bond_index = cast(torch.Tensor, frame["bonds", "bond_index"])
         bond_row = {(min(a, b), max(a, b)): row for row, (a, b) in enumerate(bond_index.T.tolist())}
-        angles = torch.stack([frame["angles", c] for c in ("atomi", "atomj", "atomk")], dim=1)
+        angles = torch.stack(
+            [cast(torch.Tensor, frame["angles", c]) for c in ("atomi", "atomj", "atomk")], dim=1
+        )
         angle_row = {
             (min(a, c), b, max(a, c)): row for row, (a, b, c) in enumerate(angles.tolist())
         }
         quads = torch.stack(
-            [frame["propers", c] for c in ("atomi", "atomj", "atomk", "atoml")], dim=1
+            [cast(torch.Tensor, frame["propers", c]) for c in ("atomi", "atomj", "atomk", "atoml")],
+            dim=1,
         ).tolist()
-        relation = frame["pairs", "relation"]
-        one_four = {
-            (min(a, b), max(a, b)) for a, b in frame["pairs", "pair_index"][relation == 3].tolist()
-        }
+        relation = cast(torch.Tensor, frame["pairs", "relation"])
+        pair_index = cast(torch.Tensor, frame["pairs", "pair_index"])
+        one_four = {(min(a, b), max(a, b)) for a, b in pair_index[relation == 3].tolist()}
         share: dict[tuple[int, int], int] = {}
         rows = []
         for row, (i, _, _, l) in enumerate(quads):

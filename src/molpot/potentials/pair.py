@@ -231,7 +231,7 @@ class PairCoulCut(PairPotential):
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Per-pair energy; ``charge`` per atom, else ``atoms.charge``."""
         pair_index, r, weight = self.geometry(frame)
-        charge = params["charge"] if params else frame["atoms", "charge"]
+        charge = params["charge"] if params else cast(torch.Tensor, frame["atoms", "charge"])
         charge = charge.to(r.dtype)
         qq = charge[pair_index[:, 0]] * charge[pair_index[:, 1]]
         per_pair = weight * self.coulomb * qq / (self.dielectric * (r + self.delta))
