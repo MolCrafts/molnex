@@ -1,0 +1,457 @@
+--- a/kernel.py
++++ b/kernel.py
+@@ -1,4 +1,4 @@
+-"""Pure, full-graph FP64 functions for two independent 256-coefficient site tables."""
++"""Pure, full-graph FP64 functions for a two-by-two ablation in static and mutual mode."""
+
+ from __future__ import annotations
+
+@@ -6,16 +6,29 @@
+
+ import torch
+
+-TOTAL = 4096
+-REPORT = 128
++TOTAL = 16384
++REPORT = 256
+ SEED = 137
+ CAPS = (65536, 262144, 1048576)
+-L2 = 0.002
++L2 = 0.016
+ AUX = 0.025
+-CLIP = 16.0
++CLIP = 32.0
+ TOL = 2.0e-8
+ DT = torch.float64
+-ARMS = ("static", "mutual")
++ARMS = (
++    "coarse25_static",
++    "coarse25_mutual",
++    "fine25_static",
++    "fine25_mutual",
++    "coarse50_static",
++    "coarse50_mutual",
++    "fine50_static",
++    "fine50_mutual",
++)
++WIDTH = 1024
++N = len(ARMS)
++WIDTHS = (512, 512, 1024, 1024, 512, 512, 1024, 1024)
++ORGANIC = (0.25, 0.25, 0.25, 0.25, 0.5, 0.5, 0.5, 0.5)
+
+
+ def schedule(steps, device):
+@@ -25,19 +38,19 @@
+     for k in range(1, steps + 1):
+         phase = max(0.0, (k - REPORT) / (TOTAL - REPORT))
+         lr = min(k / REPORT, 1.0) * (
+-            (1 + math.cos(math.pi * phase)) * 0.5 * (1.0 / 256 - 1.0 / 16384) + 1.0 / 16384
++            (1 + math.cos(math.pi * phase)) * 0.5 * (1.0 / 1024 - 1.0 / 65536) + 1.0 / 65536
+         )
+         a.append((lr, 1 - 0.9**k, 1 - 0.999**k))
+     return torch.tensor(a, dtype=DT, device=device)
+
+
+ def start(device):
+-    return tuple(torch.zeros((64, 2, 4), device=device, dtype=DT) for _ in range(3))
++    return tuple(torch.zeros((WIDTH, N, 4), device=device, dtype=DT) for _ in range(3))
+
+
+ def coefficients(w, immutable):
+-    features, prior, limit = immutable
+-    logits = (features @ w.flatten(1)).view(-1, 2, 4)
++    features, prior, limit, mask, _, _ = immutable
++    logits = (features @ (w * mask).flatten(1)).view(-1, N, 4)
+     return prior[:, None, :] * torch.exp(limit * torch.tanh(logits))
+
+
+@@ -51,7 +64,7 @@
+     rep = a[:, :, 0] * b[:, :, 0] * (1.0 + t + t.square() * (1.0 / 3.0)) * torch.exp(-t)
+     disp = -(a[:, :, 2] * b[:, :, 2]) / (d.pow(6) + (a[:, :, 3] + b[:, :, 3]).pow(6))
+     # Only masked frames own dead contacts. No gradients escape its mask.
+-    summed = d.new_zeros((frame.shape[0], 2, 2)).index_add(0, index[2], torch.stack((rep, disp), 2))
++    summed = d.new_zeros((frame.shape[0], N, 2)).index_add(0, index[2], torch.stack((rep, disp), 2))
+     return summed * frame[:, 5, None, None]
+
+
+@@ -62,12 +75,13 @@
+ def objective(w, immutable, packed):
+     frame = packed[2]
+     energy = energies(w, immutable, packed)
+-    errors = energy.sum(2) - torch.stack((frame[:, 0], frame[:, 0] - frame[:, 1]), dim=1)
++    errors = energy.sum(2) - (frame[:, 0, None] - frame[:, 1, None] * immutable[5])
+     err_disp = energy[:, :, 1] - frame[:, 2, None]
+-    mass = frame[:, 4, None]
++    mix = torch.where(frame[:, 6, None] > 0, immutable[4], 1.0 - immutable[4])
++    mass = frame[:, 4, None] * mix
+     fit = (phuber(errors) * mass).sum(0)
+     aux = (phuber(err_disp) * mass * frame[:, 3, None]).sum(0)
+-    penalty = w.square().sum((0, 2))
++    penalty = (w * immutable[3]).square().sum((0, 2))
+     value = fit + AUX * aux + L2 * penalty
+     stats = torch.stack(
+         (value, fit, aux, penalty, (mass * errors.abs()).sum(0), (mass * errors.square()).sum(0))
+@@ -100,5 +114,5 @@
+ def predict(w, immutable, packed):
+     frame = packed[2]
+     e = energies(w, immutable, packed)
+-    diff = e.sum(2) - torch.stack((frame[:, 0], frame[:, 0] - frame[:, 1]), 1)
++    diff = e.sum(2) - (frame[:, 0, None] - frame[:, 1, None] * immutable[5])
+     return torch.cat((e, diff[:, :, None]), 2) * frame[:, 5, None, None]
+--- a/oracle.py
++++ b/oracle.py
+@@ -6,11 +6,16 @@
+ import torch
+
+ from nonbonded.kernel import (
++    ARMS,
+     AUX,
+     CLIP,
+     DT,
+     L2,
++    ORGANIC,
+     TOL,
++    WIDTH,
++    WIDTHS,
++    N,
+     advance,
+     derivative,
+     energies,
+@@ -26,8 +31,11 @@
+     # Write each molecular sum explicitly and use separate weight matrices.
+     raw = data.arr
+     device = w.device
+-    h, bound, scale = data.fixed
+-    site = [bound * torch.exp(scale * torch.tanh(torch.mm(h, w[:, k, :]))) for k in range(2)]
++    h, bound, scale = data.fixed[:3]
++    site = [
++        bound * torch.exp(scale * torch.tanh(torch.mm(h[:, : WIDTHS[k]], w[: WIDTHS[k], k, :])))
++        for k in range(N)
++    ]
+     values = []
+     for j in ids:
+         first = int(data.starts[j])
+@@ -45,16 +53,26 @@
+     value = torch.stack(values)
+     t = torch.as_tensor(raw["y"][ids] - raw["cp"][ids], device=device)
+     pol = torch.as_tensor(raw["pol"][ids], device=device)
+-    err = value.sum(2) - torch.stack((t, t - pol), dim=1)
++    err = value.sum(2) - torch.stack([t - pol if k.endswith("mutual") else t for k in ARMS], 1)
+     valid = torch.as_tensor(raw["sapt"][ids], device=device)
+     dref = torch.as_tensor(raw["dispersion"][ids], device=device)
+     # pseudo-Huber has the hypot form, not torch's piecewise Huber.
+-    fit = (torch.hypot(torch.ones_like(err), err) - 1).mean(0)
++    rates = np.array(ORGANIC)[None, :]
++    prior = raw["scale"][ids, None] * np.where(raw["domain"][ids, None], rates, 1.0 - rates)
++    mass = torch.as_tensor(prior, device=device)
++    fit = ((torch.hypot(torch.ones_like(err), err) - 1) * mass).mean(0)
+     disp_err = value[:, :, 1] - dref[:, None]
+-    aux = ((torch.hypot(torch.ones_like(disp_err), disp_err) - 1) * valid[:, None]).mean(0)
+-    pen = w.square().sum(dim=(0, 2))
++    aux = ((torch.hypot(torch.ones_like(disp_err), disp_err) - 1) * valid[:, None] * mass).mean(0)
++    pen = torch.stack([w[:width, k, :].square().sum() for k, width in enumerate(WIDTHS)])
+     summary = torch.stack(
+-        (fit + AUX * aux + L2 * pen, fit, aux, pen, err.abs().mean(0), err.square().mean(0))
++        (
++            fit + AUX * aux + L2 * pen,
++            fit,
++            aux,
++            pen,
++            (mass * err.abs()).mean(0),
++            (mass * err.square()).mean(0),
++        )
+     )
+     return value, summary
+
+@@ -69,7 +87,9 @@
+     fixed = data.fixed
+     batch = data.pack(ids, capacity)
+     lr = schedule(1, device)[0]
+-    w = (torch.arange(512, dtype=DT, device=device) * 0.83).sin().reshape(64, 2, 4) * 0.017
++    w = (torch.arange(WIDTH * N * 4, dtype=DT, device=device) * 0.83).sin().reshape(
++        WIDTH, N, 4
++    ) * 0.017
+     state = (w, *start(device)[1:])
+     ref = w.clone().requires_grad_(True)
+     opt = torch.optim.Adam([ref], lr=float(lr[0]), betas=(0.9, 0.999), eps=1.0e-8, foreach=False)
+@@ -77,7 +97,7 @@
+     stats[0].sum().backward()
+     gr = ref.grad.clone()
+     with torch.no_grad():
+-        for j in range(2):
++        for j in range(N):
+             g = ref.grad[:, j]
+             g.mul_(min(1.0, CLIP / (float(g.norm()) + 1.0e-6)))
+     opt.step()
+@@ -102,12 +122,14 @@
+     details["compiled_grad"] = error(z[1] * 10.0, ref.grad)
+     if min(details["per_head"]) <= 0:
+         raise ValueError("No gradients")
+-    v = torch.sin(torch.arange(512, dtype=DT, device=device) * 0.749).reshape_as(w)
++    v = torch.sin(torch.arange(WIDTH * N * 4, dtype=DT, device=device) * 0.749).reshape_as(w)
+     v = v / v.norm()
+-    eps = 1.0e-6
+-    fd = (objective(w + eps * v, fixed, batch)[0] - objective(w - eps * v, fixed, batch)[0]) / (
+-        2 * eps
+-    )
++    eps = 1.0e-3
++
++    def sample(sign):
++        return objective(w + eps * sign * v, fixed, batch)[0]
++
++    fd = (8 * (sample(1) - sample(-1)) + sample(-2) - sample(2)) / (12 * eps)
+     details["directional"] = error(fd, (v * gr).sum())
+     return details
+
+@@ -151,4 +173,20 @@
+         ids[np.argmin(r["atoms"][ids])],
+         ids[~r["sapt"][ids]][0],
+     ]
+-    return np.unique(np.r_[data.rng_order[:10], picks, test_ids(data)])
++    organic = ids[r["domain"][ids]]
++    selected = organic[[np.argmin(r["y"][organic]), np.argmax(r["y"][organic])]]
++    return np.unique(np.r_[data.rng_order[:10], picks, selected, test_ids(data), organic_ids(data)])
++
++
++def organic_ids(data):
++    r = data.arr
++    acceptable = r["domain"] & (abs(r["y"]) < 8.0) & (r["rep0"] < 15.0) & (r["rep0"] > 1.0)
++    ids = []
++    for j in data.rng_order:
++        if acceptable[j] and all(r["pair"][j] != r["pair"][i] for i in ids):
++            ids.append(int(j))
++        if len(ids) == 4:
++            break
++    if len(ids) != 4:
++        raise ValueError("Missing organic overfit sample")
++    return np.asarray(ids)
+--- a/packing.py
++++ b/packing.py
+@@ -10,10 +10,10 @@
+ import torch
+
+ from nonbonded.identity import digest, read
+-from nonbonded.kernel import SEED
++from nonbonded.kernel import ARMS, ORGANIC, SEED, WIDTH, WIDTHS
+
+-MANIFEST = "560fb1cc679cd9e669a140a30570149be61462476972750d06562897b9720933"
+-PROTOCOL = "82164c01feb835bcbcae8200996717122d15223aba0aa7a78bb5d47b74178e7d"
++MANIFEST = "@MANIFEST@"
++PROTOCOL = "@PROTOCOL@"
+
+
+ def power(n):
+@@ -53,11 +53,22 @@
+         self.starts = np.cumsum(s["n"], dtype=np.int64) - s["n"]
+         self.ns = len(s["features"])
+         self.sitecap = power(self.ns + 1)
+-        f = np.zeros((self.sitecap, 64), float)
++        f = np.zeros((self.sitecap, WIDTH), float)
+         a = np.ones((self.sitecap, 4), float)
+         f[: self.ns] = s["features"]
+         a[: self.ns] = s["prior"]
+-        self.fixed = tuple(torch.from_numpy(t).to(device) for t in (f, a, s["limits"]))
++        mask = (np.arange(WIDTH)[:, None, None] < np.asarray(WIDTHS)[None, :, None]).astype(float)
++        induced = np.array([float(k.endswith("_mutual")) for k in ARMS])
++        mix = np.array(ORGANIC, dtype=float)
++        self.fixed = tuple(
++            torch.from_numpy(t).to(device) for t in (f, a, s["limits"], mask, mix, induced)
++        )
++        if (
++            np.any(s["sapt"] & s["domain"])
++            or np.any(s["dispersion"][s["domain"]])
++            or np.any(s["scale"] <= 0)
++        ):
++            raise ValueError("Invented supervision or nonpositive weights")
+         if not ((s["r"] > 0).all() and (s["n"] >= s["atoms"]).all() and (a > 0).all()):
+             raise ValueError("Geometry, contact or atom capacity")
+         if any(np.min(s[k]) < 0 or np.max(s[k]) >= self.ns for k in ("l", "u")):
+@@ -121,7 +132,7 @@
+         index[2, count:] = len(ids) + pad % (frames - len(ids))
+         dist = np.full(cap, 8.0, dtype=float)
+         dist[:count] = s["r"][select]
+-        frame = np.zeros((frames, 6), dtype=float)
++        frame = np.zeros((frames, 7), dtype=float)
+         weights = np.full(len(ids), 1.0 / len(ids)) if masses is None else masses[ids]
+         frame[: len(ids)] = np.stack(
+             (
+@@ -129,8 +140,9 @@
+                 s["pol"][ids],
+                 s["dispersion"][ids],
+                 s["sapt"][ids],
+-                weights,
++                weights * s["scale"][ids],
+                 np.ones(len(ids)),
++                s["domain"][ids],
+             ),
+             1,
+         )
+@@ -149,6 +161,14 @@
+             raise ValueError("Nonzero weight outside the split")
+         if abs(float(mass[ids].sum()) - len(seq)) > 1e-8:
+             raise ValueError("Pair mass")
++        for value in (False, True):
++            part = ids[self.arr["domain"][ids] == value]
++            if not len(part):
++                raise ValueError("Missing domain")
++            if mode == "fit" and abs(float(mass[part] @ self.arr["scale"][part]) - len(seq)) > 1e-8:
++                raise ValueError("Inconsistent domain weight")
++        if mode == "dev" and (self.arr["scale"][ids] != 1).any():
++            raise ValueError("Unexpected validation weights")
+         return [self.pack(batch, capacity, masses=mass) for batch in seq]
+
+     def describe(self, plans, cap):
+--- a/fit.py
++++ b/fit.py
+@@ -21,6 +21,8 @@
+     REPORT,
+     SEED,
+     TOTAL,
++    WIDTH,
++    N,
+     coefficients,
+     predict,
+     schedule,
+@@ -118,7 +120,7 @@
+     if len(payload["state"]) != 3 or not 0 <= payload["step"] <= TOTAL:
+         raise ValueError("Wrong iteration")
+     if any(
+-        t.shape != (64, 2, 4) or t.dtype != torch.float64 or not torch.isfinite(t).all()
++        t.shape != (WIDTH, N, 4) or t.dtype != torch.float64 or not torch.isfinite(t).all()
+         for t in payload["state"]
+     ):
+         raise ValueError("Invalid parameter or Adam moments")
+@@ -152,15 +154,28 @@
+     group = data.arr["pair"][data.dev]
+     n = np.bincount(group)
+     keep = n > 0
++    domain = data.arr["domain"][data.dev]
++    is_new = np.bincount(group, domain.astype(float))[keep]
++    if (
++        not ((is_new == 0) | (is_new == n[keep])).all()
++        or (is_new > 0).sum() != 512
++        or (is_new == 0).sum() != 240
++    ):
++        raise ValueError("Validation pair collision")
++    organic = is_new > 0
+     results = {}
+     for j, name in enumerate(ARMS):
+         e = r[:, j, 2]
+         mae = np.bincount(group, abs(e))[keep] / n[keep]
+         rmse = np.sqrt(np.bincount(group, e**2)[keep] / n[keep])
++        ma = float(0.5 * (mae[~organic].mean() + mae[organic].mean()))
++        rms = float(0.5 * (rmse[~organic].mean() + rmse[organic].mean()))
+         results[name] = dict(
+-            mae=float(mae.mean()),
+-            rmse=float(rmse.mean()),
+-            score=float(mae.mean() + 0.5 * rmse.mean()),
++            mae=ma,
++            rmse=rms,
++            score=ma + 0.5 * rms,
++            des=[float(mae[~organic].mean()), float(rmse[~organic].mean())],
++            organic=[float(mae[organic].mean()), float(rmse[organic].mean())],
+             pooled_mae=float(np.mean(abs(e))),
+             pooled_max=float(abs(e).max()),
+             p95=float(np.percentile(abs(e), 95)),
+@@ -174,6 +189,7 @@
+     arr = torch.stack(history).detach().cpu().numpy()
+     if (
+         not np.isfinite(arr).all()
++        or any(not torch.equal(t, t * data.fixed[3]) for t in state)
+         or any(not torch.isfinite(t).all() for t in state)
+         or not (fields > 0).all()
+         or not torch.isfinite(fields).all()
+--- a/preflight.py
++++ b/preflight.py
+@@ -23,7 +23,7 @@
+ )
+ from nonbonded.identity import digest, read, save
+ from nonbonded.kernel import ARMS, CAPS, TOL, predict, schedule, start
+-from nonbonded.oracle import accuracy_cases, error, explain, parity, test_ids
++from nonbonded.oracle import accuracy_cases, error, explain, organic_ids, parity, test_ids
+ from nonbonded.packing import Samples
+
+
+@@ -32,8 +32,10 @@
+     return time.perf_counter()
+
+
+-def tiny(data, capacity, fn):
+-    ids = test_ids(data)
++def tiny(data, capacity, fn, organic=False):
++    ids = organic_ids(data) if organic else test_ids(data)
++    if len(ids) != 4 or np.any(data.arr["domain"][ids] != organic):
++        raise ValueError("Tiny domain")
+     batch = data.pack(ids, capacity)
+     state = start("cuda")
+     records = []
+@@ -42,14 +44,19 @@
+         records.append(log)
+     summary = inspect(state, records, data)
+     vals = torch.stack(records).cpu().numpy()
+-    change = vals[-16:, 1:3].mean(0) / vals[0, 1:3]
++    tail = vals[-16:, 1:3].mean(0)
++    if organic and np.any(vals[:, 2] != 0.0):
++        raise ValueError("Organic auxiliary signal")
++    if (vals[0, 1] <= 0).any() or (not organic and (vals[0, 2] <= 0).any()):
++        raise ValueError("Cannot measure tiny-set progress")
++    change = np.divide(tail, vals[0, 1:3], out=np.zeros_like(tail), where=vals[0, 1:3] > 0)
+     summary.update(
+         geometry=ids.tolist(),
+         initial=vals[0, 1:3].tolist(),
+         last16=vals[-16:, 1:3].mean(0).tolist(),
+         ratio=change.tolist(),
+     )
+-    print("overfit", change.tolist(), flush=True)
++    print("overfit", organic, change.tolist(), flush=True)
+     if not (change[0] < 0.12).all() or not (change[1] < 0.3).all():
+         raise ValueError("Tiny-set overfit failure")
+     return summary
+@@ -160,6 +167,7 @@
+     if signature(runner.layout) != plan_key(data, selected):
+         raise ValueError("Packing changed")
+     test = tiny(data, data.plan(selected)[1], ops[0])
++    extra = tiny(data, data.plan(selected)[1], ops[0], organic=True)
+     initial = runner.beginning()
+     v0 = validation(data, runner.dev, runner.evaluate, initial["state"][0])
+     run, h1 = runner.train(initial, RESUME)
+@@ -188,6 +196,7 @@
+             explain=graph,
+             trials=rows,
+             tiny=test,
++            organic=extra,
+             initial=v0,
+             smoke=[h1, h2],
+             saved=saved,
+--- a/launch.py
++++ b/launch.py
+@@ -1,4 +1,4 @@
+-"""Fail-closed launch for the signed DES short-range solver."""
++"""Fail-closed launch for the signed dual-domain solver."""
+
+ from __future__ import annotations
+
+@@ -70,6 +70,14 @@
+         and max(verify["ratio"][1]) < 0.3,
+         "tiny fit",
+     )
++    check = record["organic"]
++    require(
++        len(check["ratio"][0]) == len(verify["ratio"][0]) == len(ARMS)
++        and check["updates"] == 512
++        and max(check["ratio"][0]) < 0.12
++        and all(z == 0 for z in check["initial"][1] + check["last16"][1]),
++        "organic tiny fit",
++    )
+     require(
+         record["rejected_partial"] and restart["calibration"] == digest(ev / "calibration.json"),
+         "unverified restart",
+@@ -85,6 +93,8 @@
+             record["smoke"][-1]["validation"][k]["score"] < record["initial"][k]["score"], "smoke"
+         )
+     files = [
++        "profile.json",
++        "quantum.md",
+         "calibration.json",
+         "recovery.json",
+         "smoke.pt",

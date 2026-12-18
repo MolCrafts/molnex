@@ -1,0 +1,258 @@
+{
+  "schema": "general-ff.mbis-pretest.v1",
+  "scope": "CPU FP64 B8-M joint initialization from frozen B5-all and B7-S",
+  "excluded": [
+    "holdout labels",
+    "CUDA, fused AdamW and GPU sizing",
+    "full training",
+    "R1 signoff"
+  ],
+  "device": "cpu",
+  "threads": 1,
+  "torch": "2.14.0+cpu",
+  "molpy": "0.20.1",
+  "extension_sha256": "1b13a2d7db035a32e39d600728a87efdbd05c6e521a1416a2ccd0c5df93508ac",
+  "source": {
+    "shard": 0,
+    "zero_based_rows": [
+      0,
+      1,
+      13,
+      16,
+      20,
+      27,
+      37,
+      40,
+      58,
+      59
+    ],
+    "molecules": 10,
+    "distinct_training_scaffolds": 10,
+    "atoms": 318,
+    "bonds": 331,
+    "elements": [
+      1,
+      5,
+      6,
+      7,
+      8,
+      9,
+      14,
+      15,
+      16,
+      17,
+      35,
+      53
+    ],
+    "charges": [
+      0,
+      0,
+      -1,
+      -2,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    "bond_bounds_angstrom": [
+      1.0109924020937349,
+      2.187897304208807
+    ],
+    "label_charge_max_error_e": 0.00031323919728754035,
+    "uid_sha256": "211cf08157e994eb3e6f5b9723621b8ddaa92fdf97952e81bf23ac43d18f671c",
+    "tensors_sha256": "9c9c5ecd13956bed6bcb4127855ae0e9f7a598c1bb8648dc0ad92fe1e1e6e6e7",
+    "registry_sha256": "b64ef33a6a33a2689ccfc7f2dffd03965f72f9166d62a93ee19e0c2d1fc3aea1"
+  },
+  "parameters": 37689356,
+  "trainable": 36487430,
+  "frozen_sha256": "4122dba43099dee347b867c3faed3966d834f002e4544937d59a18701613f308",
+  "parents": {
+    "b5all": "dfb7eb9dba28ca47025874c2dea3e5cb7c5c18752d48ddbaafa2f462bd1e2659",
+    "b7s": "e48ae82822c07753494e5053ca32d11e26cdb1d9bcb2942f7bded494d4463997"
+  },
+  "comparisons": {
+    "max_abs_errors": {
+      "loss": 4.440892098500626e-15,
+      "terms": 6.705747068735946e-14,
+      "effective": 4.996003610813204e-16,
+      "charge": 5.551115123125783e-16,
+      "coefficients": 1.1102230246251565e-16,
+      "shell_population": 8.881784197001252e-16,
+      "shell_inverse_width": 8.881784197001252e-16,
+      "valence": 8.881784197001252e-16,
+      "gradient": 6.328271240363392e-14,
+      "geometry_label_leakage": 0.0,
+      "rotation_permutation": 3.2751579226442118e-15
+    },
+    "trainable_tensors": 112,
+    "element_matrix_gradients": 192,
+    "min_element_gradient_norm": 0.00017274875484893278
+  },
+  "training_batch_steps": [
+    {
+      "step": 1,
+      "molecules": 6,
+      "pre_update_loss": 4.4829704234626,
+      "grad_norm": 16.18667513841656
+    },
+    {
+      "step": 2,
+      "molecules": 4,
+      "pre_update_loss": 2.9672993201625766,
+      "grad_norm": 26.000591295779778
+    }
+  ],
+  "same_ten_before": {
+    "loss": 3.958308275164329,
+    "metrics": {
+      "point_esp": 1.6255136580440108,
+      "point_dipole": 0.2742037469309499,
+      "point_charge": 0.08490027194694276,
+      "esp": 1.095668596520047,
+      "dipole": 0.3059833409576539,
+      "charge": 0.021290057842042943,
+      "dipole_atom": 0.009946661344587692,
+      "quadrupole_atom": 0.01430114836469894,
+      "log_width": 0.008620278991617372,
+      "core": 0.005674042679127836
+    },
+    "max_charge_error_e": 2.0539125955565396e-15,
+    "min_valence": 0.581894759632056
+  },
+  "same_ten_after": {
+    "loss": 3.9476277294952355,
+    "metrics": {
+      "point_esp": 1.6240448737822377,
+      "point_dipole": 0.2690818545034228,
+      "point_charge": 0.08489847626572197,
+      "esp": 1.0937675809508234,
+      "dipole": 0.3039279680454242,
+      "charge": 0.0212841193612381,
+      "dipole_atom": 0.00994669931039144,
+      "quadrupole_atom": 0.014300211106976105,
+      "log_width": 0.00861967669357988,
+      "core": 0.005674042679127836
+    },
+    "max_charge_error_e": 1.6653345369377348e-15,
+    "min_valence": 0.581961477383906
+  },
+  "restart": {
+    "checkpoint_step": 1,
+    "final_step": 2,
+    "independent_process": true,
+    "equal_model_optimizer_schedule_accumulators": true,
+    "equal_final_gradients": true,
+    "optimizer_slots": 112,
+    "temporary_checkpoint_bytes": 885444349
+  },
+  "elapsed_seconds": 30.555018323939294,
+  "production_readiness": {
+    "status": "blocked",
+    "blockers": [
+      "training_seal_conflict",
+      "historical_sources_changed",
+      "different_molpy_extension",
+      "missing_cached_blocks",
+      "missing_resident_fields",
+      "hardware_mismatch"
+    ],
+    "historical_plan_sha256": "36dadc0483af35fdcf2991145fcad086e8fa586462d66e4baefed3eeacea8eff",
+    "historical_contract_verified": true,
+    "historical_epochs": 24,
+    "historical_steps": 110760,
+    "signed_files": 39,
+    "changed_source_files": [
+      "packed.py",
+      "train.py",
+      "reference.py",
+      "permanent.py",
+      "axes.py",
+      "density_cache.py",
+      "train_permanent.py",
+      "train_expanded.py",
+      "scaling/large_data.py",
+      "scaling/audit_charges.py",
+      "scaling/prepare_eligible.py",
+      "scaling/train_scale.py",
+      "scaling/seal_training.py",
+      "scaling/scale_panel.py",
+      "scaling/seal_splits.py",
+      "medium/cache.py",
+      "production/freeze.py"
+    ],
+    "historical_settings_rejection": "Unregistered training seal",
+    "scale_required_seal": "67ba7b250538de5b2260c8a8ead5e1f215e6ed0923302730c7933e0279398972",
+    "medium_required_seal": "f862f95b3f4e9d505c159fe7cb31fa2a924638d864e610c8fa58a925d756139c",
+    "new_seal_accepted_by_both": false,
+    "historical": {
+      "training_sha256": "f862f95b3f4e9d505c159fe7cb31fa2a924638d864e610c8fa58a925d756139c",
+      "resident_sha256": "a50acbf8fd4f342d8ad5f4548478eaa65603924d089f71c72f7763d334638f6b",
+      "registered_extension_sha256": null,
+      "train_before_geometry": 2438720,
+      "excluded_geometry": 400,
+      "train_after_geometry": 2438320,
+      "monitor": 14450,
+      "active_atoms_bonds": [
+        75518506,
+        78253140
+      ],
+      "cached_blocks_expected": 2611,
+      "cached_blocks_present": 0,
+      "resident_fields_expected": 24,
+      "resident_fields_present": 0,
+      "resident_bytes": 33148717466,
+      "resident_producer_matches": false,
+      "first_eight_epoch_steps_before_geometry_cap_16384": [
+        4615,
+        4615,
+        4615,
+        4615,
+        4615,
+        4615,
+        4615,
+        4615
+      ]
+    },
+    "molpy": {
+      "training_sha256": "67ba7b250538de5b2260c8a8ead5e1f215e6ed0923302730c7933e0279398972",
+      "resident_sha256": "d2380f89443722fdc9444ad6dca651efe91422d80826683be650a20ac700bf09",
+      "registered_extension_sha256": "2a69b87256bd529c036e0c17ded4a6d2a960ba0ad9427aa0ec81415ea1703750",
+      "train_before_geometry": 2168895,
+      "excluded_geometry": 291,
+      "train_after_geometry": 2168604,
+      "monitor": 12707,
+      "active_atoms_bonds": [
+        68072515,
+        70762649
+      ],
+      "cached_blocks_expected": 2317,
+      "cached_blocks_present": 0,
+      "resident_fields_expected": 24,
+      "resident_fields_present": 0,
+      "resident_bytes": 29861307747,
+      "resident_producer_matches": true,
+      "first_eight_epoch_steps_before_geometry_cap_16384": [
+        4160,
+        4160,
+        4160,
+        4160,
+        4160,
+        4160,
+        4160,
+        4160
+      ]
+    },
+    "registered_extension_matches_runtime": false,
+    "checkpoint_present": false,
+    "smoke_checkpoint_present": false,
+    "terminal_model_present": true,
+    "hardware": {
+      "required": "1 x NVIDIA A100 80GB PCIe, SM 8.0, >=78 GiB",
+      "cuda_build": null,
+      "visible_cuda_devices": 0,
+      "matches": false
+    }
+  }
+}

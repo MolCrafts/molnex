@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>五条分子扭转扫描 · B8-M 与 ByteFF</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#132a3b;--sub:#506571;--mint:#006c70;--amber:#b75026;--paper:#fff;--edge:#d6dfdf}
+body{margin:auto;max-width:1220px;color:var(--ink);background:#edf2f2;font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;padding:23px 20px 34px;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3.5vw,44px);letter-spacing:-.02em;line-height:1.35;margin:7px 0 12px}h2{font-size:20px}p+p{margin-top:9px}
+header{background:#132e40;color:white;padding:27px 34px;border-radius:14px}
+header p{font-size:15px;color:#d5e5ea;max-width:870px}
+.kicker{font:600 13px ui-monospace,monospace;letter-spacing:.12em;color:#88d7d6}
+section,.pick,.tile{background:white;padding:22px;border:1px solid var(--edge);border-radius:13px;margin-top:15px;min-width:0}
+.pick{padding:16px 20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:end}
+label{display:grid;gap:5px;font-size:13px;color:var(--sub);font-weight:600;min-width:0}
+button,select{background:#fff;cursor:pointer;color:var(--ink);font:inherit;font-size:14px;border:1px solid #aec0c4;border-radius:7px;max-width:100%;min-width:0;padding:7px 10px}
+select{width:100%}button{white-space:nowrap}button:hover,button[aria-pressed=true]{background:#19374a;color:white}
+input{accent-color:var(--mint);width:100%;cursor:pointer;min-width:30px;margin:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:#7c8abf solid 3px;outline-offset:2px}
+.a{color:var(--mint)}.b{color:var(--amber)}.muted,footer,small{font-size:13px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.55fr);gap:15px}
+#model{display:block;aspect-ratio:360/270;width:100%;background:#112d3f;border-radius:10px;max-height:325px}
+.top{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-bottom:10px}
+.graph{display:block;width:100%;max-height:356px;overflow:visible}
+.graph text{font-size:12px;fill:#4c626e}
+#deg{color:var(--mint);font-size:24px;font-weight:650}
+.flex{display:flex;align-items:center;gap:8px}
+.legend{display:flex;gap:15px;align-items:center;flex-wrap:wrap;font-weight:600;font-size:13px}
+.hint{background:#ecf5f4;padding:12px 15px;border-radius:8px;margin-top:12px;font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{padding:14px 17px}
+.tile strong{font-size:24px;display:block}.tile small{display:block}
+.scroll{overflow:auto;margin:11px 0}.table{text-align:right;border-collapse:collapse;font-size:14px;width:100%;white-space:nowrap}
+th,td{padding:8px 10px;border-bottom:1px solid #e6ecee}
+th{background:#edf5f6}th:first-child,td:first-child{text-align:left}
+tr.a{background:#eaf6f4}tr.b{background:#fff2e9}tr.a,tr.b,tr.qm{font-weight:600}tr:hover{background:#f2f6f7}
+button.table-btn{background:none;border:0;padding:0;color:inherit;text-decoration:underline dotted;text-underline-offset:4px}
+button.table-btn:hover{color:#004f5b}
+summary{cursor:pointer;font-weight:600}footer{padding:18px 6px}
+@media(max-width:940px){.grid{grid-template-columns:1fr;gap:0}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}#model{max-height:280px}.pick{gap:10px}}
+@media(max-width:585px){body{padding:10px;font-size:14px}.pick{grid-template-columns:repeat(2,minmax(0,1fr))}.pick label:first-child{grid-column:1/-1}
+header,section,.pick{padding:15px}button,select{padding:6px;font-size:13px}.graph text{font-size:17px}.tile{padding:11px}h2{font-size:17px}.tile strong{font-size:21px}.tile small{font-size:12px}.legend{gap:8px}}
+@media print{body{background:#fff}header,#model{print-color-adjust:exact}section{break-inside:avoid}.scroll{overflow:visible}}
+</style></head>
+<body>
+<header>
+<div class="kicker">B8-M R1　/　80　/　TORSION</div>
+<h1>同一个扭角，势能和力差多少？</h1>
+<p>四个分子，五条独立设定的转轴。每条固定其余几何，转一整圈。用同一批坐标比较原生 LAMMPS 表、ByteFF 发布模型和独立量化参照。所有曲线都保留 24 个点。</p>
+</header>
+<main>
+<div class="pick">
+<label>分子与转轴<select id="scan"></select></label>
+<label class="a">主模型<select id="primary" class="a"></select></label>
+<label class="b">对照<select id="secondary" class="b"></select></label>
+</div>
+<div class="grid">
+<section>
+<div class="top"><h2 id="axis"></h2><output id="deg"></output></div>
+<svg id="model" viewBox="0 0 360 270" role="img" aria-label="所选构型的原子、键和二面角编号"></svg>
+<div class="flex" style="margin:11px 0"><button id="prev" aria-label="上一个扭角">−15°</button><input type="range" id="pose" min="0" max="23" value="3" aria-label="扫描步号"><button id="next" aria-label="下一个扭角">+15°</button></div>
+<label>查看方向<input type="range" min="-180" max="180" value="25" id="yaw" aria-label="视角，不改变构型"></label>
+<p class="muted" id="atoms"></p>
+</section>
+<section><div class="top"><h2 id="plotTitle"></h2><div class="flex"><button aria-pressed="true" id="energy">相对能量</button><button aria-pressed="false" id="torque">轴向扭矩</button></div></div>
+<div class="legend" id="labels"></div>
+<svg class="graph" id="plot" viewBox="0 0 632 304" role="img" aria-label="24 个相同扭角的对照曲线"></svg>
+<p class="muted" id="explain"></p>
+<div class="hint" id="point" aria-live="polite"></div>
+</section>
+</div>
+<div class="tiles" id="tiles"></div>
+<section>
+<div class="top"><h2 id="subhead"></h2><div class="flex"><button id="single" aria-pressed="true">本条扫描</button><button id="total" aria-pressed="false">五条等权</button></div></div>
+<p class="muted">点击模型名可设为主模型。能量以 kcal/mol 计，扭矩以 kcal/(mol·rad) 计。势垒是同一 24 点网格的最高能量减最低能量。</p>
+<div class="scroll"><table class="table" id="stats"><thead></thead><tbody></tbody></table></div>
+<p class="hint" id="contrast"></p>
+</section>
+<section>
+<div class="top"><h2>逐条对照</h2><span class="muted">点击路径查看实际构型</span></div>
+<div class="scroll"><table class="table" id="paths"><thead></thead><tbody></tbody></table></div>
+<p class="muted" id="scope"></p>
+</section>
+<section><h2>如何判断差距</h2>
+<p>60A 与 30A 使用给定的 GAFF2 键、角和单项二面角。整分子各为一个极化组，在独立真空分子内没有直接诱导场。这里 P2 和 S2 的差别来自各自的短程表，不能据此判断液体里的互诱导贡献。关闭 1–4 仍保留 1–5。</p>
+<p>ByteFF-26 使用五个成员的平均参数，ByteFF-Pol-25 使用发布的单模型，两者均用原版力场层算全分子能量与力。表中两行“宿主 + … 非键”保留与 60A 相同的给定键合项，分别配相应官方非键层，用于判断误差来源。</p>
+<p id="numeric"></p>
+</section></main>
+<footer>CPU PySCF · ωB97M-V/def2-TZVPD · MolPy 0.20.1 · LAMMPS 22 Jul 2025 Update 4 · 非周期单点 · 图表完全离线</footer>
+<script type="application/json" id="data">{{DOC}}</script><script>{{DRAW}}</script>
+</body></html>
