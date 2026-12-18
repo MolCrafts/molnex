@@ -1,0 +1,403 @@
+{
+  "numerical": {
+    "batch_exact": true,
+    "gradient_relative_l2": 0.0,
+    "gradient_size": 142219,
+    "loss": 2.8270301818847656,
+    "max_abs": {
+      "force": 0.0,
+      "gradient": 0.0,
+      "loss": 0.0,
+      "reg": 0.0,
+      "relative": 0.0
+    },
+    "statistics_max_abs": {
+      "energy": 0.0,
+      "upper": 0.0
+    }
+  },
+  "platform": {
+    "affinity": [
+      303
+    ],
+    "close_pair": true,
+    "cpu": "AMD EPYC 9965 192-Core Processor",
+    "engineering_sha256": "25ad35b01069ba98814344a8dd856a8e839465abd4b9927ba8745e36345fccd7",
+    "h5py": "3.16.0",
+    "harness_sha256": "d8aa8e8858285452724a3ec321d97fdc078ae4bd983c180a89dc2a90c8a5208c",
+    "launcher_sha256": "d47b85a9b0d7d87db547f31d55a84892bd699e88e6ac75f944fbac83fe711fca",
+    "molpy": "0.20.1",
+    "molpy_binary_sha256": "1b13a2d7db035a32e39d600728a87efdbd05c6e521a1416a2ccd0c5df93508ac",
+    "numpy": "2.5.5",
+    "numpy_madvise_hugepage": "default",
+    "ordinary_sha256": "1924cd2cf7917cf3794a8859202f30ce07d26b305190c8579456f426e85f8377",
+    "platform": "Linux-5.15.0-119-generic-x86_64-with-glibc2.39",
+    "python": "3.12.16",
+    "research_manifests": {
+      "general-ff-classical": "7f5bb91affb4ae2a576ba894466bebb3bf4b6da37db4c9026897a45513f34116",
+      "general-ff-compact-v2": "edabea3f57f22d072abff57e567b6f715d449c4178c2d22f910c4feb4d14b8b5",
+      "molpy-runtime": "15a185fd88bc9aa925e80770599f986afed0b801c69c0b508fa9e224b6f0b89b"
+    },
+    "runtime_manifest_sha256": "77e7c32e208c962890e69e86c00b142e8474a19662b05875aed62623a41fadf8",
+    "scipy": "1.18.1",
+    "script_sha256": "fb3ad055d09c7b1ddb38ee9a30b42ae589f6030b0defdbbf64df1f48e533d23d",
+    "threads": {
+      "MKL_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1"
+    },
+    "torch": "2.14.0+cpu",
+    "torch_interop": 1,
+    "torch_threads": 1,
+    "transparent_hugepage": "always [madvise] never"
+  },
+  "public": {
+    "direct_max_abs": {
+      "fp32": {
+        "energy_mse": 4.2800604489912075e-05,
+        "force_mse": 0.0012995007605560716
+      },
+      "fp64": {
+        "energy_mse": 1.8607337892717624e-13,
+        "force_mse": 2.1529444893531036e-12
+      }
+    },
+    "restart": {
+      "first": {
+        "energy_rmse": 1.970639519531553,
+        "epoch": 1,
+        "force_rmse": 5.434669562558808,
+        "grad_norm": 4.759374618530273,
+        "learning_rate": 0.0018,
+        "loss": 2.8270283739195223,
+        "molecules": 64,
+        "regularizer": 0.1945340931415558,
+        "step": 1
+      },
+      "frozen_table_exact": true,
+      "resumed_metrics_exact": true,
+      "resumed_model_exact": true,
+      "resumed_optimizer_exact": true,
+      "second": {
+        "energy_rmse": 3.0753248740083237,
+        "epoch": 2,
+        "force_rmse": 6.14190163062181,
+        "grad_norm": 28.21000099182129,
+        "learning_rate": 0.0018,
+        "loss": 3.8601460604397735,
+        "molecules": 64,
+        "regularizer": 0.2028757482767105,
+        "step": 2
+      }
+    },
+    "tensor_bytes": 252707980,
+    "timing": {
+      "after": "public FP64 statistics",
+      "before": "grouped FP32 statistics",
+      "forward_backward": {
+        "after": {
+          "graphs_s": 688.543034439922,
+          "median_ms": 92.949891,
+          "p25_ms": 92.5564955,
+          "p75_ms": 93.282589,
+          "samples_ms": [
+            92.95460899999999,
+            92.504316,
+            93.595137,
+            92.60867499999999,
+            92.949891,
+            92.891232,
+            91.987675,
+            94.044247,
+            92.166917,
+            94.090707,
+            92.970041
+          ]
+        },
+        "before": {
+          "graphs_s": 720.0743404749106,
+          "median_ms": 88.879712,
+          "p25_ms": 88.7174565,
+          "p75_ms": 89.410616,
+          "samples_ms": [
+            91.322829,
+            88.94038499999999,
+            88.696084,
+            89.693754,
+            90.04275299999999,
+            88.879712,
+            88.738829,
+            89.127478,
+            88.67985999999999,
+            88.87158,
+            88.669173
+          ]
+        },
+        "speedup": 0.9562110406347868
+      },
+      "network": "float32",
+      "pack": {
+        "after": {
+          "graphs_s": 562.9205995392882,
+          "median_ms": 113.69276599999999,
+          "p25_ms": 109.03395699999999,
+          "p75_ms": 114.747072,
+          "samples_ms": [
+            113.69276599999999,
+            108.12366,
+            114.48191,
+            108.372706,
+            114.76151399999999,
+            108.18829799999999,
+            114.73263,
+            110.161693,
+            115.52308599999999,
+            109.695208,
+            116.627276
+          ]
+        },
+        "before": {
+          "graphs_s": 1070.6375184710066,
+          "median_ms": 59.777468,
+          "p25_ms": 58.816199,
+          "p75_ms": 66.9405265,
+          "samples_ms": [
+            58.825627999999995,
+            58.651534,
+            73.583337,
+            58.533485999999996,
+            65.926402,
+            58.80677,
+            67.774919,
+            59.046572,
+            66.106134,
+            59.777468,
+            67.96920399999999
+          ]
+        },
+        "speedup": 0.5257807519609471
+      }
+    },
+    "training_only": {
+      "default": {
+        "completed_updates": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "energy_rmse": [
+          1.970639519531553,
+          3.0753248740083237,
+          2.1334194566639306,
+          2.073309210415812,
+          1.9032864134886152,
+          1.8371761404191627
+        ],
+        "force_rmse": [
+          5.434669562558808,
+          6.14190163062181,
+          5.741151178564479,
+          5.60988976689192,
+          5.556673345693823,
+          5.411507454097401
+        ],
+        "learning_rate": 0.0018,
+        "loss": [
+          2.8270283739195223,
+          3.8601460604397735,
+          3.1072178018228387,
+          2.9943177716069616,
+          2.8819886948295204,
+          2.755251372823333
+        ]
+      },
+      "small_step": {
+        "completed_updates": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "energy_rmse": [
+          1.970639519531553,
+          1.960476811591557,
+          1.9550570646893721,
+          1.948574587301762,
+          1.9392482418058794,
+          1.9275049508051074
+        ],
+        "force_rmse": [
+          5.434669562558808,
+          5.3994566857770705,
+          5.374917493361802,
+          5.358000501258283,
+          5.345804526189969,
+          5.336252214602026
+        ],
+        "learning_rate": 0.0001,
+        "loss": [
+          2.8270283739195223,
+          2.798383227965603,
+          2.7790963167400657,
+          2.7646500353173087,
+          2.7523219603575897,
+          2.7408641638308118
+        ]
+      }
+    }
+  },
+  "sample": {
+    "atoms": 2479,
+    "coefficient_count": 36982,
+    "dataset": "SPICE 2.0.1 PubChem",
+    "excluded": 0,
+    "frames": 3200,
+    "gram_block_size": 4,
+    "gram_widths": [
+      208,
+      320,
+      384,
+      416,
+      464,
+      544,
+      576,
+      656,
+      672,
+      688,
+      704,
+      720,
+      736,
+      768,
+      848,
+      1136
+    ],
+    "molecules": 64,
+    "padded_width": 1136,
+    "split": "fit",
+    "start": 0,
+    "tensor_bytes": {
+      "after": 129053836,
+      "before": 350307468
+    }
+  },
+  "sha256": {
+    "benchmark": "fb3ad055d09c7b1ddb38ee9a30b42ae589f6030b0defdbbf64df1f48e533d23d",
+    "candidate": {
+      "molzoo.general_ff.encoder": "840fd7545fbe5f2d50c3185323ce78b7150beb24afd1bb929935fc2f29b19c13",
+      "molzoo.general_ff.packing": "c7f98eda9287fc28736edf28c01c799bb6f8bd4e2ce255c0ca1f58e05fa11c47",
+      "molzoo.general_ff.physics": "56f3437c10da3fdefc903f84f90166200a7b8539c23fd0f1a51bd2b499d88951",
+      "molzoo.general_ff.readout": "30df498c7f00833e896625d40d36887e86fea48f74c4c5e3de7098caa61356eb",
+      "molzoo.general_ff.training": "1f69206638aa413035fe786543bfa6b1b6c17d16cd26db38a3f4c74fa6360665"
+    },
+    "census": "cc683641ee9053b2374c7ae40e78e8f1b1878f5f82cd91cb0d59bc9a8d7cf986",
+    "encoder_index": "5b068d596778fdb1d4bb74cf24a6b8dfc30eeb42e03f42b25522bec020b75ab4",
+    "fit_sample": "b0a1816d81d6164380ed55e5cc62cd28772d714402f57b2ad7e1acd5ed514dea",
+    "primary": "e76c68c2668f562513e245c160577f79396c337258519371d0b4893f06129bad",
+    "reference": {
+      "bonded_profiles.batches": "4c643d8568f0472ac098fc114bd7d816b5a86e77bf5efe0b6bd0601e16ca34b6",
+      "bonded_profiles.readout": "f9c58b15df69390df645af1dc11eff2e6fdec74ff0477cc8f47640d27c268fc6",
+      "bonded_profiles.statistics": "470f0d2d727571ff05b74da3e357df23c6e03f841d9b1885bb708e14ca51b093"
+    }
+  },
+  "timing": {
+    "after": "molzoo.general_ff",
+    "before": "bonded_profiles",
+    "dtype": "float32",
+    "forward_backward": {
+      "after": {
+        "graphs_s": 715.8083729089616,
+        "median_ms": 89.409404,
+        "p25_ms": 88.7270755,
+        "p75_ms": 89.594944,
+        "samples_ms": [
+          88.704657,
+          89.96608599999999,
+          88.749494,
+          88.305804,
+          88.445695,
+          89.08442099999999,
+          99.43462199999999,
+          89.409404,
+          89.75671899999999,
+          89.43316899999999,
+          89.42018999999999
+        ]
+      },
+      "before": {
+        "graphs_s": 336.3601436648832,
+        "median_ms": 190.272246,
+        "p25_ms": 189.913028,
+        "p75_ms": 190.5387745,
+        "samples_ms": [
+          190.89789299999998,
+          190.587122,
+          190.49042699999998,
+          189.92405,
+          189.835916,
+          189.797969,
+          190.65071899999998,
+          190.31409,
+          190.272246,
+          189.902006,
+          190.110041
+        ]
+      },
+      "speedup": 2.128101044046776
+    },
+    "loss_config": {
+      "penalty": 0.04,
+      "scale": 5.0,
+      "weight": 1.55
+    },
+    "order": "alternating",
+    "pack": {
+      "after": {
+        "graphs_s": 1389.6254687950375,
+        "median_ms": 46.055575,
+        "p25_ms": 45.7843655,
+        "p75_ms": 46.2075445,
+        "samples_ms": [
+          45.875453,
+          46.055575,
+          45.835513,
+          45.733218,
+          45.597513,
+          47.756969,
+          45.585434,
+          46.210048,
+          46.205041,
+          46.195968,
+          46.338404
+        ]
+      },
+      "before": {
+        "graphs_s": 1248.8172091226177,
+        "median_ms": 51.248492999999996,
+        "p25_ms": 51.088044999999994,
+        "p75_ms": 51.503092499999994,
+        "samples_ms": [
+          51.493663999999995,
+          51.028309,
+          54.800748,
+          51.147780999999995,
+          50.937400999999994,
+          51.248492999999996,
+          51.284326,
+          52.871638,
+          51.512521,
+          51.022711,
+          51.224426
+        ]
+      },
+      "speedup": 1.1127532985963153
+    },
+    "repeats": 11,
+    "scope": "training, RAM records, packed forward/backward, no optimizer update",
+    "warmup": 3
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "shards": {
+    "0": {
+      "counts": {
+        "train": 303145,
+        "quarantine": 48534,
+        "held": 79150,
+        "reserved": 77
+      },
+      "train": "0ec6d3232a16a48ace0335bf336653f817c84449b40ac4bd610eb96b6f38be41",
+      "eligible": "0ec6d3232a16a48ace0335bf336653f817c84449b40ac4bd610eb96b6f38be41",
+      "accepted": {
+        "molecules": 303145,
+        "atoms": 9517214
+      },
+      "table": "4e5cf1b4ef6a7910ac3919912a6c30dff447598500bc60245f24dbe25da0a02b"
+    },
+    "1": {
+      "counts": {
+        "held": 79093,
+        "train": 304355,
+        "quarantine": 48521,
+        "reserved": 104
+      },
+      "train": "3968b8ba13c3783d9420eebfb6c90af845edcae41e11f68067dde75b9975b80f",
+      "eligible": "3968b8ba13c3783d9420eebfb6c90af845edcae41e11f68067dde75b9975b80f",
+      "accepted": {
+        "molecules": 304355,
+        "atoms": 9555175,
+        "edges": 9933221
+      },
+      "table": "89acb14ee183883d844620d40f6f3740ab95343b8682a58cc7a7b74d00781d96"
+    },
+    "2": {
+      "counts": {
+        "train": 260947,
+        "held": 67864,
+        "quarantine": 41742,
+        "reserved": 53
+      },
+      "train": "016a89ceee7d21ea6bceab63f5ff3c55a118ab93a599e96e2dd76c41973a61fc",
+      "eligible": "016a89ceee7d21ea6bceab63f5ff3c55a118ab93a599e96e2dd76c41973a61fc",
+      "accepted": {
+        "molecules": 260947,
+        "atoms": 8179747,
+        "edges": 8502344
+      },
+      "table": "0eceffe59b331c00c496237c8ecb30c5f1f31347fd84db3216812696f9085487"
+    },
+    "3": {
+      "counts": {
+        "train": 259771,
+        "held": 67749,
+        "quarantine": 42044,
+        "reserved": 40
+      },
+      "train": "2e6eb255b08e52f9f9df92daed6de1bc1b9118da253a1e6586ad67cfdd97a7ed",
+      "eligible": "2e6eb255b08e52f9f9df92daed6de1bc1b9118da253a1e6586ad67cfdd97a7ed",
+      "accepted": {
+        "molecules": 259771,
+        "atoms": 8157487,
+        "edges": 8480636
+      },
+      "table": "1c05b561bb469e4d8f98bba2191c6c04082193030815b15ffdeeb33f9c5256de"
+    },
+    "4": {
+      "counts": {
+        "quarantine": 41783,
+        "train": 260669,
+        "held": 67621,
+        "reserved": 38
+      },
+      "train": "bb5f4aaa00f162e0ebf90a0bb7267d3fb9f39cee85e031f36e8ef221be07697d",
+      "eligible": "87557c5732491ee206cc51ef2fcb709feb28e40ec5da9dc10f9c892f5b1ff70e",
+      "accepted": {
+        "molecules": 260668,
+        "atoms": 8183522,
+        "edges": 8507115,
+        "excluded": 1
+      },
+      "table": "f23538eec9a261a294c2b0c399078db006dce558065a734c26c9faeafe5bd18f"
+    },
+    "5": {
+      "counts": {
+        "held": 67591,
+        "train": 260098,
+        "quarantine": 41940,
+        "reserved": 57
+      },
+      "train": "ab60808a745d17e1be2d8b3b8518c52fb611f9ec03b06f4b1a623f38f8582ee6",
+      "eligible": "ab60808a745d17e1be2d8b3b8518c52fb611f9ec03b06f4b1a623f38f8582ee6",
+      "accepted": {
+        "molecules": 260098,
+        "atoms": 8168798,
+        "edges": 8491402
+      },
+      "table": "379ce1c5bc8381f87945919ddce4a77183f940e40d4bb9ab4ffe38ffcc783f55"
+    },
+    "6": {
+      "counts": {
+        "quarantine": 41791,
+        "train": 260020,
+        "held": 67740,
+        "reserved": 44
+      },
+      "train": "78dc4fd92805dda207e54dd3e1aaff870bd11d2738916b14289b62693e71dd13",
+      "eligible": "78dc4fd92805dda207e54dd3e1aaff870bd11d2738916b14289b62693e71dd13",
+      "accepted": {
+        "molecules": 260020,
+        "atoms": 8155148,
+        "edges": 8477314
+      },
+      "table": "cd0eb11d8c05f646fbc5e2179011f5b834556691eff6451a4b3f6984be5b0ffa"
+    },
+    "7": {
+      "counts": {
+        "train": 259891,
+        "quarantine": 42091,
+        "held": 67543,
+        "reserved": 45
+      },
+      "train": "d7d42703e64cce55f868a66fbe149fe50e1085b41e5f81b2ffe30c1851d605be",
+      "eligible": "d7d42703e64cce55f868a66fbe149fe50e1085b41e5f81b2ffe30c1851d605be",
+      "accepted": {
+        "molecules": 259891,
+        "atoms": 8161978,
+        "edges": 8483989
+      },
+      "table": "e6360b72de677a255e481963bbfffdf28f27743854cefbbada3c6fcdd34bfc8e"
+    }
+  },
+  "counts": {
+    "train": 2168896,
+    "quarantine": 348446,
+    "held": 564351,
+    "reserved": 458
+  },
+  "groups": {
+    "train": 472153,
+    "quarantine": 3915,
+    "held": 116263,
+    "reserved": 108
+  },
+  "external": {
+    "held": 181,
+    "quarantine": 11
+  }
+}

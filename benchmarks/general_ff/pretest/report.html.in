@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>经典力场参数优化器 · 网络精简与训练前预检</title>
+<style>
+:root{--paper:#f2f5f3;--ink:#133139;--sub:#47626a;--muted:#597078;--green:#006952;--mint:#e2f4ec;--bad:#a44216;--warm:#fff2e7;--rule:#d7e3e0;--old:#8aa6b2;--focus:#227491}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102f39;color:white;border-top:5px solid #3eb795}
+.wrap,main,footer{width:min(1160px,95%);margin:auto;padding:0 18px}header .wrap{padding-top:21px;padding-bottom:45px}
+.brand,nav,.row,fieldset,.kpi,.act,.legend,.columns,.group{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.brand{justify-content:space-between;font-size:13px;font-weight:600;color:#ccebe5;border-bottom:1px solid #ffffff33;padding-bottom:17px}
+.mark{display:inline-flex;align-items:center;gap:10px;letter-spacing:.06em}h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,3.7vw,42px);font-weight:740;letter-spacing:-.02em;line-height:1.4;padding:23px 0 10px}header p{color:#d4e9e7;max-width:62em}
+a{color:var(--green);text-underline-offset:3px}nav a{color:#e1f5f2;text-decoration:none;font-weight:500}
+nav a:hover,nav a:focus-visible{text-decoration:underline}h2{font-size:22px;line-height:1.4}h3{font-size:16px;line-height:1.5}p{color:var(--sub);margin-top:7px}
+.kpi,section{background:#fff;border:1px solid var(--rule);border-radius:14px;padding:25px;margin-top:18px;scroll-margin-top:12px}
+.kpi{margin-top:-25px;box-shadow:0 5px 16px #152d3410;display:grid;grid-template-columns:repeat(4,1fr);padding:20px 4px;gap:0}
+.kpi>div{padding:2px 22px;border-left:1px solid var(--rule)}.kpi>div:first-child{border:0}.kpi strong{display:block;color:var(--green);font-size:30px;line-height:1.38;letter-spacing:-.03em}.kpi .warn strong{color:var(--bad)}
+.label,small,.small{font-size:13px;color:var(--muted)}.kpi .label{color:var(--ink);font-weight:600}
+.num{font-weight:650;font-size:13px;background:var(--mint);color:var(--green);padding:2px 9px;border-radius:5px;display:inline-flex;vertical-align:middle;margin-right:9px;letter-spacing:.025em}
+.row{justify-content:space-between}.row+.row{margin-top:14px}.act{gap:6px;justify-content:flex-end}
+button,select{color:var(--ink);font:inherit;font-size:14px;min-height:37px;cursor:pointer;border-radius:7px;border:1px solid var(--rule);padding:6px 12px;background:white}
+button:hover,select:hover{background:#e7f1ef}button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+:focus-visible{outline:3px solid #3490b6;outline-offset:3px}select{max-width:100%}
+.legend{font-size:13px;color:var(--sub);margin:12px 0 10px;gap:16px}.legend i{height:9px;width:18px;display:inline-block;border-radius:2px;margin-right:6px}.legend i:first-child{background:var(--old)}.legend span:nth-child(2) i{background:var(--green)}
+.bargrid{display:grid;grid-template-columns:minmax(100px,165px) 1fr 84px 104px;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #e6ecea}
+.bars{display:grid;gap:8px}.bars>div{height:11px;background:#f0f4f4;border-radius:3px;overflow:hidden}.bars i{display:block;background:var(--old);height:100%;border-radius:3px}.bars div+div i{background:var(--green)}.times{font-size:13px;text-align:right;line-height:1.6}.times span{color:var(--green);font-weight:650;display:block}
+.save{text-align:right;color:var(--green);font-size:21px;font-weight:690}.save small{font-weight:450;font-size:12px;display:block}
+.good{color:var(--green)}.warn{color:var(--bad)}.note{margin-top:14px;padding:11px 16px;border-radius:7px;border-left:3px solid var(--green);background:#ecf6f3;color:#1c4941}
+.note.warn{border-color:var(--bad);background:var(--warm);color:#7a3516}
+.scroll{overflow:auto;margin-top:12px}table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;white-space:nowrap}th,td{padding:10px 12px;border-bottom:1px solid #e1eae7}th{font-weight:600;color:#38545b;background:#eef4f1}th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}
+td.good,td.warn{font-weight:630}tr.focus td{background:#e9f5f1}td button{padding:1px 2px;background:none;border:0;min-height:28px;font-size:14px;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+td button[aria-pressed=true]{background:none;color:#035d4c}td button:hover{background:none;color:#006952}
+.details{margin-top:16px;border:1px solid var(--rule);padding:16px 18px;border-radius:10px;background:#fcfdfd}.details .scroll{margin-top:6px}.details table{font-size:13px}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch;margin-top:16px}.columns>div{padding:16px 19px;background:#f5f8f7;border-radius:10px}.columns>div.warn{background:#fff5ee}.columns p{font-size:14px}
+.cap{font-size:13px;color:var(--muted);margin-top:10px}details{padding-top:12px;margin-top:15px;border-top:1px solid var(--rule)}summary{cursor:pointer;color:var(--green);font-weight:610}li{margin:7px 0}ul,ol{padding-left:1.45em;color:var(--sub)}
+footer{padding-top:18px;padding-bottom:30px;font-size:13px;color:var(--muted)}footer a{white-space:nowrap}
+#heat small{display:block;line-height:1.25}.phone{display:none}h1{text-wrap:balance}h1 span{display:inline-block}
+@media(max-width:360px){.kpi>div{padding:2px 7px}.kpi strong{font-size:19px}.kpi .label,.kpi small{font-size:11px}h1{font-size:26px}h2{font-size:17px}}
+sup{font-size:.74em;line-height:0}.unit{white-space:nowrap}
+@media screen and (max-width:880px){.scroll :is(th,td):first-child{position:sticky;left:0;box-shadow:1px 0 #d7e3e0}.scroll td:first-child{background:white}.scroll tr.focus td:first-child{background:#e9f5f1}}
+@media(max-width:880px){.wrap,main,footer{width:98%;padding-inline:12px}.kpi{grid-template-columns:1fr 1fr;gap:16px 0}.kpi>div:nth-child(odd){border:0}.kpi strong{font-size:26px}section{padding:20px}.columns{grid-template-columns:1fr;gap:12px}.act{justify-content:flex-start}.wide{display:none}.phone{display:inline}.bargrid{grid-template-columns:105px 1fr 72px 85px;gap:9px}.save{font-size:18px}}
+@media(max-width:540px){body{font-size:14px}.kpi>div{padding:2px 11px}.kpi .label,small,.small{font-size:12px}.kpi strong{font-size:23px}section{padding:16px 13px}.bargrid{grid-template-columns:74px 1fr 57px 60px;gap:6px}.save{font-size:16px}.times{font-size:12px}h2{font-size:19px}h3{font-size:14px}.bargrid h3{font-size:13px}.details{padding:12px 9px}.label{font-size:12px}th,td{padding:8px 9px}header .wrap{padding-top:14px}button,select{padding:6px 9px;font-size:13px}nav{gap:14px}.legend{gap:8px;font-size:12px}}
+@media print{header{color:var(--ink);background:white}header p,.brand{color:var(--sub)}nav,button:not(td button),select,footer{display:none}.kpi,section{break-inside:avoid;margin-top:9px;box-shadow:none}body{background:white;font-size:11pt}table{font-size:10pt}.scroll{overflow:visible}td button{color:var(--ink)}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="brand"><div class="mark"><svg aria-hidden="true" width="33" height="29" viewBox="0 0 33 29"><path d="M5 21L16 5L28 21L5 21" stroke="#82d7c0" stroke-width="1.8" fill="none"/><g stroke="#193944" stroke-width="2" fill="#dcf6ee"><circle cx="5" cy="21" r="5"/><circle cx="28" cy="21" r="5"/><circle cx="16" cy="5" r="5" fill="#55dbb3"/></g></svg>MolPy　/　经典力场参数优化器</div>
+<nav><a href="#cost">计算开销</a><a href="#accuracy">精度对照</a><a href="#fit">短程训练</a><a href="#decision">训练条件</a></nav></div>
+<h1>保留宽度 64，<span>复用等价原子的计算</span></h1>
+<p>7 个精简方案都让至少一项能量或力误差超出门槛。热构象保留第 140 轮，扭转扫描保留第 144 轮。<br>本次仅做 CPU 小样本预检，正式权重未变。等价原子优化可单独试用。</p>
+</div></header>
+<main>
+<div class="kpi">
+<div><div class="label">经典势预检</div><strong>214 个骨架</strong><small>拟合 64 个，开发 150 个</small></div>
+<div><div class="label">完整建表耗时变化</div><strong id="buildkpi">−5.8% / −9.0%</strong><small>默认调度 / 批量调度</small></div>
+<div><div class="label">成键读出恢复一致</div><strong>8 / 8</strong><small>每个条件仅 16 步</small></div>
+<div class="warn"><div class="label">大规模训练</div><strong>未启动</strong><small>旧入口与新数据不兼容</small></div>
+</div>
+<noscript><p class="note warn">浏览器未启用 JavaScript。可在同目录的 README.md 阅读数据表与结论。</p></noscript>
+<section id="cost">
+<div class="row"><h2><span class="num">01</span>相同权重，建表省了多少时间</h2><div class="act">
+<select id="panel" aria-label="计时数据"><option value="real">214 个真实分子</option><option value="ordinary">96 个示例模板</option><option value="low_symmetry">8 个低对称分子</option></select>
+<div class="act" id="modes"><button data-mode="default" aria-pressed="true">默认</button><button data-mode="batched" aria-pressed="false">批量</button></div></div></div>
+<p id="scope"></p>
+<div class="legend"><span><i></i>原调度</span><span><i></i>等价原子复用</span><span>预热后 12 组配对中位数，单位 ms</span></div>
+<div id="bars" aria-live="polite"></div>
+<p id="variation" class="small"></p>
+<div id="consistency" class="note"></div>
+<p class="cap">计时使用同一套联合读出和内部势。各行单独计时、独立缩放。完整建表包含 MolPy 解析、构图、推理和内存表生成。固定拓扑的 MD 每步调用网络 0 次。</p>
+<details><summary>查看每次计时和舍入边界</summary><div class="scroll"><table id="samples"></table></div>
+<p>最初的融合乘加使一个特征跨过 FP32 舍入中点。修正后，默认路径保留拼接投影，批量路径保留先分别投影再相加的次序。14 组输入顺序与分块复核均通过。不同 CPU 或矩阵库仍需在相同调度下复验。</p></details>
+</section>
+<section id="accuracy">
+<div class="row"><h2><span class="num">02</span>精简读出对能量和力有何影响</h2>
+<div class="act"><select id="fold" aria-label="开发样本"><option value="common">补充开发组</option><option value="dev">严格压力组</option></select>
+<select id="stat" aria-label="误差统计量"><option value="mean">均值</option><option value="p95">P95</option><option value="median">中位数</option><option value="worst">最大值</option></select></div></div>
+<p>将默认读出从宽度 64 缩到 48，可减少 38.5% 的读出参数。计入冻结编码器后，整网参数量只降了 4.29%，权重字节数只降了 2.27%。热构象力误差均值在严格组上增加 20.53%，在补充组上增加 12.36%。</p>
+<p id="coverage"></p><p class="small">相对各自基线的误差变化。<b class="good">负数表示改善</b>，<b class="warn">正数表示退步</b>。点击模型名可查看两域的绝对误差与配对区间。<span class="phone">左右滑动可查看完整表格。</span></p>
+<div class="scroll"><table id="heat"></table></div>
+<div class="details" id="detail" aria-live="polite"></div>
+<p class="note warn">读出参数要减少至少 20%，两组开发数据的两域能量与力误差均值增幅都要在 1% 以内，P95 增幅在 3% 以内。7 个候选均未通过。样本曾用于开发，结果无法证明宽度 64 全局最优。</p>
+<details><summary>缩窄模型能否稳定加快建表</summary>
+<p>这里只比较 64 个拟合分子，使用常规编码器。完整建表还受构图、编码等开销影响。<span id="widthwins"></span></p>
+<div class="scroll"><table id="widths"></table></div>
+<p class="small">表内耗时是各自的中位数。变化取 12 对耗时比值的中位数，再减 1。对照为同一调度下的宽度 64 单读出。</p></details>
+<details><summary>基线绝对误差、样本用途和统计口径</summary><div class="scroll"><table id="base"></table></div>
+<p>140 为单读出。144 在物理系数空间按 25% / 75% 混合 140 和后期读出。先逐分子计算去均值的相对能量 RMSE、笛卡尔力分量 RMSE、能量极差的绝对误差，再按分子等权统计。极差取同一批帧中最大能量减最小能量。</p>
+<p>严格组排除了历史 MBIS 的全部登记角色，每域仅 12 张图，P95 对个别分子敏感。严格扫描中有 7 个含 Br、3 个含 Si、2 个含 B。补充组与本轮拟合组分离，骨架曾用于 MBIS 训练。两条扫描因双键立体冲突在读取能量与力前整图排除，未补抽。两组都曾用作历史开发数据。95% 区间由 4,096 次骨架配对重采样得到，未作多重比较校正。</p></details>
+</section>
+<section id="fit">
+<div class="row"><h2><span class="num">03</span>训练损失下降后，开发误差怎样变化</h2>
+<select id="tfold" aria-label="训练效果分组"><option value="dev">严格压力组</option><option value="common">补充开发组</option></select></div>
+<p>每个条件使用同一批 64 个拟合分子，更新 16 步。种子只改变批次顺序。误差均值变化与各自的起点比较，宽 64 对照原始 140，宽 48 对照未经短程更新的 140 缩窄版。</p>
+<div class="scroll"><table id="training"></table></div>
+<p id="change" class="note warn" aria-live="polite"></p>
+<div class="columns">
+<div><h3>相同权重下的分批诊断</h3><p>两域各 32 个分子。按图宽分批时，4 批中的热构象分子数为 1、6、12、13。分域排序后每批各取 8 个，梯度范数更集中。</p>
+<div id="grad"></div>
+<p class="small">虚线为梯度裁剪阈值 8。8 个试验的主序列共 128 步，有 104 步触发裁剪。上图用初始权重计算，均衡分批后四批仍都超过阈值，尚不能判断精度会否改善。</p></div>
+<div><h3>数值、恢复与引擎检查</h3>
+<ul><li>双精度统计与逐帧计算的力分量均方误差最大差为 2.85 × 10<sup>−12</sup>，能量为 1.27 × 10<sup>−13</sup>。</li>
+<li>8 个条件从第 7 步恢复，至第 16 步时，权重、优化器、梯度和后续指标均一致。</li>
+<li>16 个单读出模型各选两域首个拟合分子第一帧。32 个 LAMMPS 单点的能量与力分量最大差分别为 1.99 × 10<sup>−13</sup> kcal/mol 和 4.55 × 10<sup>−13</sup> kcal/(mol·Å)。</li></ul>
+<p class="small">单点只检查静态表与引擎的一致性。没有据此判断长时间稳定性。</p></div>
+</div>
+<details><summary>对单个分子及未拟合 LJ 类型的敏感性</summary>
+<p>32 个开发分子含未拟合的 Lennard-Jones 原子型。排除这些分子，或排除含受标记帧的分子，7 个候选仍都过不了均值门槛。即使允许每个面板、每个指标各剔除对该候选最不利的一个分子，最小的最差回退仍为 3.22%。这些检查在主评分后进行，不改变评分样本。</p></details>
+</section>
+<section id="decision">
+<h2><span class="num">04</span>训练前还缺什么</h2>
+<p>当前经典势使用 113 万参数的冻结编码器。以下 B8-M 检查针对另一条静电训练路线，不计入上面的建表参数量。</p>
+<div class="columns"><div><h3 class="good">B8-M 小批量 CPU 检查通过</h3>
+<p>10 个登记训练骨架，318 个原子，覆盖 12 种元素。按 6 图和 4 图执行两步，独立进程做完第 1 步再恢复的结果与连续两步完全相同。</p>
+<p>同一批图的目标从 3.9583 降到 3.9476。两步梯度范数 16.19 和 26.00 均触发阈值 10，无法推断大批训练的稳定性。</p></div>
+<div class="warn"><h3>大规模训练仍不具备启动条件</h3>
+<p id="launch"></p><p id="inventory"></p><p>正式训练前需重新登记代码、数据和几何筛选后的样本顺序，并完成实机校准。</p></div></div>
+<p class="note">本轮止于小样本预检。保留热构象默认 <b>spice</b> 和扭转扫描可选 <b>joint</b>。下一次精度研究应先锁定未参与选型的新骨架，再比较两域能量、力、尾部和扫描能量极差。</p>
+</section>
+</main>
+<footer><div class="row"><span>2026-12-18　·　单线程 CPU　·　内部势　·　离线报告</span>
+<div class="group"><a href="README.md">方法与复现</a><a href="PROTOCOL.md">预先固定的方案</a><a href="results/study.json">分子评分</a><a href="results/cost.json">计时记录</a><a href="results/symmetry.json">对称性对照</a><a href="results/mbis.json">训练条件</a></div></div></footer>
+<script id="data" type="application/json">__EVIDENCE__</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const db=JSON.parse(el("data").textContent), s=db.study, data=s.summary;
+const fmt=(x,n=2)=>x.toFixed(n), pct=x=>(x>0?"+":"")+fmt(x)+"%", sci=x=>x===0?"0":x.toExponential(2).replace("e-"," × 10<sup>−").replace("e+"," × 10<sup>")+"</sup>";
+function tr(a){return "<tr>"+a.map(v=>"<td>"+v+"</td>").join("")+"</tr>"}
+function table(id,heads,body){el(id).innerHTML="<thead><tr>"+heads.map(h=>"<th scope='col'>"+h+"</th>").join("")+"</tr></thead><tbody>"+body.join("")+"</tbody>"}
+const colored=x=>"<strong class='"+(x<0?"good":x>0?"warn":"")+"'>"+pct(x)+"</strong>";
+let mode="default";
+function timing(){
+ const id=el("panel").value,m=(id==="real"?db.cost.equivalent:db.symmetry.panels[id])[mode],c=m.counts;
+ el("scope").textContent=c.graphs+" 张图 · "+c.atoms.toLocaleString("en-US")+" 个原子 → "+c.encoded_atoms.toLocaleString("en-US")+" 个参与编码的原子。"+(c.reduced_blocks?"每层有向消息从 "+c.directed_edges.toLocaleString("en-US")+" 条降到 "+c.message_edges.toLocaleString("en-US")+" 条。":"重复量不足，自动使用原有计算方式。");
+ el("bars").innerHTML=[["encoder","图编码"],["readout","成键读出"],["build","完整建表"]].map(([key,name])=>{
+  const t=m.timing[key],x=t.baseline_ms,y=t.reduced_ms,delta=100*(1-y/x);
+  return "<div class='bargrid'><h3>"+name+"</h3><div class='bars'>"+[x,y].map(v=>"<div><i style='width:"+100*v/Math.max(x,y)+"%'></i></div>").join("")+"</div><div class='times'>"+fmt(x)+"<span>"+fmt(y)+"</span></div><div class='save "+(delta<0?"warn":"")+"'>"+fmt(Math.abs(delta),1)+"%<small>"+(delta>=0?"节省":"增加")+"</small></div></div>"
+ }).join("");
+ const d=m.diagnostic,t=m.timing.build;
+ el("variation").textContent="完整建表有 "+d.faster+"/12 次更快，耗时降幅的配对重采样 95% 区间为 "+fmt(d.ci95_pct[0],1)+"% 至 "+fmt(d.ci95_pct[1],1)+"%。区间仅描述本机计时波动。";
+ el("consistency").className="note"+(m.candidate?"":" warn");
+ el("consistency").innerHTML=(m.candidate?"通过数值检查，建表中位耗时降幅达到 5% 门槛。":m.passed?"不满足 5% 中位耗时门槛。":"未通过数值检查。")+"两套读出系数最大差 "+sci(m.max_abs.coefficient)+"。能量和力分量最大差分别为 <span class='unit'>"+sci(m.max_abs.energy_kcal_mol)+" kcal/mol</span>、<span class='unit'>"+sci(m.max_abs.force_kcal_mol_A)+" kcal/(mol·Å)</span>。";
+ table("samples",["配对序号","基线 ms","复用 ms","耗时变化"],t.baseline_samples_ms.map((x,i)=>tr([i+1,fmt(x),fmt(t.reduced_samples_ms[i]),colored(100*(t.reduced_samples_ms[i]/x-1))])));
+}
+for(const b of el("modes").querySelectorAll("button"))b.onclick=()=>{mode=b.dataset.mode;for(const k of el("modes").children)k.setAttribute("aria-pressed",String(b===k));timing()};
+el("panel").onchange=timing;timing();
+const label={spice:"140 · 默认",joint:"144 · 联合",late:"仅留后期读出",interpolated:"参数插值",calibrated:"校准单读出",spice48:"140 缩至 48",spice32:"140 缩至 32",joint48:"144 合并并缩至 48",joint32:"144 合并并缩至 32"};
+const schedules=[["default","默认"],["batched","批量"]];
+const ready=db.mbis.production_readiness;
+el("launch").textContent=(ready.new_seal_accepted_by_both?"":"两个训练入口要求的签名不兼容。")+"原签发的 "+ready.signed_files+" 个程序中有 "+ready.changed_source_files.length+" 个已变化。"+(ready.registered_extension_matches_runtime?"":"MolPy 扩展摘要与数据登记时不同。");
+el("inventory").textContent="现存缓存块 "+ready.molpy.cached_blocks_present+" / "+ready.molpy.cached_blocks_expected+"，常驻数组 "+ready.molpy.resident_fields_present+" / "+ready.molpy.resident_fields_expected+"。"+(ready.hardware.matches?"":"本机无匹配的 A100。");
+el("buildkpi").textContent=schedules.map(([k])=>fmt(-db.cost.equivalent[k].diagnostic.reduction_pct,1).replace("-","−")+"%").join(" / ");
+const fasterCount=(times,key)=>times[key].samples_ms.filter((v,i)=>v<times.spice.samples_ms[i]).length;
+el("widthwins").textContent="宽度 48 的完整建表在"+schedules.map(([k,name])=>name+"调度下有 "+fasterCount(db.cost.width.timings[k].build,"spice48")+"/12 次更快").join("，在")+"。";
+table("widths",["调度与模型","读出 ms","读出变化","建表 ms","建表变化","建表更快次数"],schedules.flatMap(([k,name])=>{
+ const timings=db.cost.width.timings[k];
+ return ["spice","spice48","spice32"].map(model=>{
+  const r=timings.readout[model],b=timings.build[model],same=model==="spice";
+  const faster=fasterCount(timings.build,model);
+  const delta=v=>same?"对照":colored(100*(v.median_ratio_to_spice-1));
+  return tr([name+" · "+label[model],fmt(r.median_ms),delta(r),fmt(b.median_ms),delta(b),same?"—":faster+" / 12"])
+ })
+}));
+const variants=["spice48","spice32","late","interpolated","calibrated","joint48","joint32"];
+let active="late";
+const domains=["spice","scan"], dnames=["热构象","扭转扫描"];
+function quality(){
+ const split=el("fold").value,stat=el("stat").value;
+ const panels=domains.map(d=>data[d+"/"+split]);
+ const counts=panels.map((v,i)=>dnames[i]+" "+v.graphs+" 图、"+v.frames.toLocaleString("en-US")+" 帧");
+ el("coverage").textContent=counts.join("。")+"。"+(split==="dev"?"无历史 MBIS 角色，仅用于压力测试。":"有历史 MBIS 训练角色，单列统计。");
+ const rows=variants.map(k=>{
+  const base=s.models[k].reference;
+  const vals=panels.flatMap(p=>p.metrics[k][stat].slice(0,2).map((v,i)=>colored(100*(v/p.metrics[base][stat][i]-1))));
+  return '<tr class="'+(k===active?"focus":"")+'"><td><button data-key="'+k+'" aria-pressed="'+(k===active)+'">'+label[k]+'</button></td><td>'+label[base]+'</td><td>'+fmt(s.models[k].readout_parameters_saved_pct,1)+'%<small>整网 '+fmt(s.models[k].total_parameters_saved_pct,2)+'%</small></td>'+vals.map(v=>"<td>"+v+"</td>").join("")+"</tr>"
+ });
+ table("heat",["精简方案","对照","减少的参数","热构象能量","热构象力","扫描能量","扫描力"],rows);
+ for(const b of el("heat").querySelectorAll("button"))b.onclick=()=>{active=b.dataset.key;quality();el("heat").querySelector("[data-key='"+active+"']").focus({preventScroll:true})};
+ const name=active,control=s.models[name].reference;
+ el("detail").innerHTML="<h3>"+label[name]+"　对比　"+label[control]+"</h3><p class='small'>下表始终显示均值。能量与极差用 kcal/mol，力用 kcal/(mol·Å)。胜负按单分子误差统计，误差较小为胜。</p><div class='scroll'><table id='compare'></table></div>";
+ table("compare",["指标","对照均值","候选均值","变化","变化的 95% 区间","胜 / 负"],panels.flatMap((p,i)=>{
+   const v=p.metrics[name],ref=p.metrics[control],q=v.paired;
+   return (i===0?[0,1]:[0,1,2]).map(j=>tr([dnames[i]+["能量","力","极差"][j],fmt(ref.mean[j],4),fmt(v.mean[j],4),colored(q.relative_pct[j]),q.relative_interval95_pct.map(arr=>pct(arr[j])).join(" 至 "),q.wins[j]+" / "+q.losses[j]]))
+ }));
+ table("base",["参考模型","热构象能量","热构象力","扫描能量","扫描力","扫描极差"],["spice","joint"].map(k=>tr([label[k],...panels[0].metrics[k].mean.slice(0,2).map(x=>fmt(x,4)),...panels[1].metrics[k].mean.map(x=>fmt(x,4))])));
+}
+el("fold").onchange=quality;el("stat").onchange=quality;quality();
+function fits(){
+ const fold=el("tfold").value, changes=db.sensitivity.own_initial_mean_change_pct;
+ table("training",["宽度","学习率","种子","拟合损失","裁剪步数","热构象能量","热构象力","扫描能量","扫描力","扫描极差"],
+ Object.entries(s.training.trials).map(([k,t])=>{
+   const delta=[...changes["spice/"+fold][k].slice(0,2),...changes["scan/"+fold][k]];
+   return tr([t.width,t.lr,t.seed,fmt(t.before.loss,3)+" → "+fmt(t.after.loss,3),t.clipped+"/16",...delta.map(colored)]);
+ }));
+ el("change").textContent=fold==="dev"?"严格组中，8 个条件的扫描力误差都下降了，但扫描能量极差误差均上升 11.44%–88.98%。热构象能量和力误差也都上升。":"补充组中，8 个条件的扫描力误差和扫描极差误差均下降，热构象力误差仍上升 2.49%–14.47%。两组的扫描极差趋势相反。";
+}
+el("tfold").onchange=fits;fits();
+const g=s.training.batch_diagnostic.layouts;
+let art='<svg role="img" aria-label="四批梯度范数，按图宽分批为 11.71 到 39.07，均衡分批为 21.41 到 24.43" viewBox="0 0 420 157" style="width:100%;display:block;margin-top:8px" font-family="inherit" font-size="12" fill="#38545b">';
+[0,8,16,24,32,40].forEach(v=>{
+ const x=65+7.7*v;
+ art+='<path d="M'+x+' 10v101" stroke="'+(v===8?"#b65727":"#c9dcd8")+'" stroke-dasharray="'+(v===8?"4 3":"none")+'"/><text text-anchor="middle" x="'+x+'" y="126">'+v+'</text>'
+});
+for(let i=0;i<4;i++){
+ const y=12+i*25;
+ art+='<text y="'+(y+13)+'" x="4">第 '+(i+1)+' 批</text>';
+ [g.width.norms[i],g.balanced.norms[i]].forEach((v,j)=>{
+ const yy=y+j*9;
+ art+='<rect x="65" y="'+yy+'" height="7" rx="2" width="'+(7.7*v)+'" fill="'+(j?"#00755c":"#89a5b2")+'"><title>'+fmt(v)+'</title></rect>'
+ })
+}
+el("grad").innerHTML=art+'<text x="65" y="151" fill="#426571">■ 按图宽分批</text><text x="221" y="151" fill="#006952">■ 每域各 8 个</text></svg>';
+</script></body></html>

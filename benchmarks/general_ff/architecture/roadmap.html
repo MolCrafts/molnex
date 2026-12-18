@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>MolNex · B8-M 架构验收与后续工作</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+html{background:#fff;color:#173437;font:14px/1.59 "DejaVu Sans","WenQuanYi Zen Hei",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{width:210mm;margin:0;padding:13.5mm 15mm 12.5mm}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between}
+header{border-bottom:1px solid #c4d2cf;padding-bottom:12px;letter-spacing:0.04em}
+header span{font-size:12px;color:#53716f}
+.logo{font-size:19px;display:flex;align-items:center;gap:8px}
+.logo svg{width:29px;height:29px}
+h1,h2,h3,p{margin:0}
+h1{font-size:32px;line-height:1.3;font-weight:700;margin:22px 0 8px}
+h2{font-size:19px;line-height:1.35}
+h3{font-size:16px;line-height:1.45}
+.intro{font-size:15px;color:#365353}
+.status{display:flex;gap:15px;align-items:center;background:#e8f3ef;margin:18px 0;padding:16px 18px;border-left:4px solid #147969}
+.status div{min-width:160px}
+.status b{display:block;font-size:22px;color:#006c60}
+.status span{font-size:12px;color:#33615c}
+.status p{font-size:13px;line-height:1.7}
+section{margin-top:18px}
+.line{display:flex;gap:16px;border-top:1px solid #dce5e1;padding:13px 0}
+.num{flex:none;font-size:17px;font-weight:700;color:#ae4f28}
+.line p{font-size:13.5px;color:#324e50;margin:5px 0 0;line-height:1.57}
+.line b{color:#006c60}
+.row{padding-bottom:10px}
+.row span{font:600 11px "DejaVu Sans",sans-serif;letter-spacing:.06em;color:#60807a}
+.now{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.now div{min-width:0;border:1px solid #ccdad6;background:#f8faf8;padding:12px 14px}
+.now h3{color:#00695d;font-size:15px}
+.now p{font-size:13px;margin-top:6px;line-height:1.65}
+.time{padding:13px 14px;background:#f3f5f6;border-top:1px solid #d6dedf;font-size:13px}
+.time strong{font-size:15px;color:#243862}
+.time p{margin-top:4px}
+footer{border-top:1px solid #c4d2cf;margin-top:18px;padding-top:9px;color:#5b7471;font-size:11px}
+</style>
+<body>
+<header><strong class="logo"><svg viewBox="0 0 36 36" fill="none"><path stroke="#006d63" stroke-width="2.5" d="M6 20 16 7 30 13 26 28 6 20m10-13 10 21M6 20l24-7"/><circle cx="6" cy="20" r="4.5" fill="#163c43"/><circle cx="16" cy="7" r="5" fill="#0a8173"/><circle cx="30" cy="13" r="4" fill="#163c43"/><circle cx="26" cy="28" r="5" fill="#cd5c35"/></svg>MolNex</strong><span>B8-M　/　MEDIUM　 ·　2026.12.16　北京</span></header>
+<h1>正式训练完成，完整势暂缓冻结</h1>
+<p class="intro">建议固定主干和导表接口。每种拓扑只推理一次，原生引擎读表运行，MD 每步零网络调用。</p>
+<div class="status">
+ <div><span>下一轮原型与评估 · 预计</span><b>1–3 个工作日</b></div>
+ <p>前提是能复用已有多构象训练数据，且 A100 和验证 CPU 可用。若需要新量化标注或新原生势实现，按先导实测重排。完整势的发布日期仍未确定。</p>
+</div>
+<section>
+ <div class="row"><h2>本轮可保留的结果</h2><span>VERIFIED</span></div>
+ <div class="now">
+  <div><h3>单卡 Medium 和离线导表</h3><p>一张 A100 80 GB，24 轮、110,760 步。可按元素和物理项裁剪。重复分子共享静态表，时间步内不加载模型。</p></div>
+  <div><h3>可选的 NH₂ 面外偶极</h3><p>@sites@ 个新骨架的总偶极误差为 @base@ → @new@ D。@pairs@ 对反转中 @good@ 对改善，法向响应误差为 @oldN@ → @newN@ D。</p></div>
+ </div>
+</section>
+<section>
+ <div class="row"><h2>接下来按这三个优先级推进</h2><span>PRIORITIES</span></div>
+ <div class="line"><strong class="num">01</strong><div><h3>同一张表跨构象复用，优先负离子</h3>
+  <p>@frames@ 对构象中，形变项占完整物理表两帧偶极平方误差的 @share@。负离子的平均响应误差最大，为 @anion@ D。只有 @nh@ 对适用 NH₂ 修正。</p>
+  <p><b>下一步　</b>保持主干冻结，在训练骨架内联合监督绝对偶极和构象差分。用新骨架检查两帧的误差和响应，复核净电荷、原子力与维里。</p></div></div>
+ <div class="line"><strong class="num">02</strong><div><h3>修复水盒压力的系统性偏差</h3>
+  <p>在固定密度下，60A 静态和互极化水盒的平均压力分别为 @static@ 和 @mutual@ atm。</p>
+  <p><b>下一步　</b>先在相同快照上拆分永久静电、穿透、诱导和短程维里，检查重复计入与力方向。通过后再跑多初态轨迹，联合检查压力、结构和团簇能量。</p></div></div>
+ <div class="line"><strong class="num">03</strong><div><h3>补齐三等价邻居的训练覆盖</h3>
+  <p>连续轴已通过 @native@ 帧原生导数复核。训练集中仅 @hits@ 张图含这类轴，NF₃、PF₃ 对应位点均为零。两种探针的偶极仍会反向。</p>
+  <p><b>下一步　</b>增加键长和高度样本，联合核验电荷、配体偶极和中心幅度。默认势不变。</p></div></div>
+</section>
+<div class="time"><strong>时间和资源依据</strong><p>R1 训练实测 5.13 小时。按历史计时，8 个 MPI 进程串行复算 6 条水盒轨迹，每条 65,536 步，共约 7–10 小时。以上不含方案开发与排队。未启动新一轮 GPU 训练。</p></div>
+<footer><span>MolNex　·　通用力场架构验收</span><span>记录 22 / 86 / 118 / 119 / 122 / 123　　　 1 / 1</span></footer>
+</body></html>

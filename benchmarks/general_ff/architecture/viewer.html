@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>力场架构验证 · MolNex B8-M</title>
+<style>
+:root{--ink:#132f35;--sub:#52666b;--line:#d9dfdd;--mint:#e4f1ec;--sea:#006d63;--clay:#be4c24;--navy:#303f6e;--sand:#f5f5f0;--paper:#fff;--teal:#138775;--muted:#e1e8e5}
+*{box-sizing:border-box}
+html{background:var(--sand);color:var(--ink);font:15px/1.65 "Inter","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:auto;max-width:1320px;padding:24px clamp(14px,3.7vw,56px) 40px}
+a{color:var(--sea);text-underline-offset:3px}
+header,.row,nav,.inputs,.legend,.control,.axes,.group,.mast,.actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,.row,.mast{justify-content:space-between}
+header{padding-bottom:13px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;font-size:17px;font-weight:750;gap:10px;letter-spacing:-.15px}
+.brand svg{width:35px;height:35px}
+.id,.kicker,.badge,.axislabel{font:bold 12px/1.4 ui-monospace,"SF Mono",Consolas,monospace;letter-spacing:.06em}
+.id{color:var(--sub);font-size:12px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(27px,3.4vw,44px);font-weight:750;line-height:1.3;letter-spacing:-1px}
+h2{font-size:clamp(20px,2.3vw,27px);line-height:1.36}
+h3{font-size:17px;line-height:1.5}
+.mast{padding:24px 0 18px;align-items:end}
+.kicker{color:var(--sea);margin-bottom:6px}
+.sub,.help,.unit,figcaption{color:var(--sub);font-size:13px}
+.sub{font-size:15px;margin-top:8px}
+.badge{border:1px solid #b9c9c3;padding:7px 10px;border-radius:4px;color:#23564d;letter-spacing:.01em}
+nav{border-bottom:1px solid #bac8c4;gap:clamp(4px,2vw,24px);margin-bottom:20px}
+button,select,input{accent-color:var(--sea);font:inherit}
+button,select{cursor:pointer;color:var(--ink);font-size:14px;background:white;border:1px solid #b9c7c4;border-radius:6px;font-weight:550;max-width:100%;padding:7px 12px}
+button:hover{border-color:var(--sea);color:var(--sea)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #f2a145;outline-offset:2px}
+nav button{border:0;border-bottom:3px solid transparent;background:none;border-radius:0;font-size:15px;padding:10px 5px 11px;color:#57716e;margin-bottom:-1px}
+nav button[aria-pressed=true]{border-bottom-color:var(--sea);color:var(--sea);font-weight:750}
+.sheet,.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(15px,2vw,25px);min-width:0}
+.panel{display:flex;flex-direction:column;gap:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(270px,1fr);gap:16px;align-items:stretch}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+section{display:grid;gap:16px;min-width:0}
+[hidden]{display:none!important}
+.inputs{justify-content:space-between;gap:10px}
+.control{gap:8px;font-size:13px;color:var(--sub);max-width:100%}
+.inputs select{padding:7px 10px}
+.segment{display:inline-flex;border-radius:7px;background:#edf1ee;padding:3px;gap:3px;max-width:100%}
+.segment button{border:0;border-radius:5px;background:none;font-size:13px;padding:6px 12px;white-space:nowrap;color:#546865}
+.segment button[aria-pressed=true]{background:#174c4b;color:white}
+.legend{gap:7px 17px;font-size:13px}
+.legend span:before{content:"";width:19px;height:0;border-top:3px solid var(--color);display:inline-block;margin-right:6px;vertical-align:middle}
+.legend .dash:before{border-top-style:dashed}
+.chartbox{min-width:0;position:relative}
+.chartbox svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.chartbox text{font:12px ui-monospace,monospace;fill:var(--sub)}
+.chartbox .circle{stroke:white;stroke-width:2}
+.graphlabel{display:flex;gap:10px;justify-content:space-between;font-size:13px;color:var(--sub)}
+input[type=range]{width:100%;margin:6px 0}
+.inspect{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:13px 0 0;border-top:1px solid var(--line)}
+.inspect b,.focus b{font-size:clamp(19px,2.4vw,29px);font-weight:650;letter-spacing:-.5px;display:block;line-height:1.4}
+.inspect b{font-size:clamp(16px,2vw,23px)}
+.inspect span,.focus span{font-size:13px;display:block;color:var(--sub)}
+.focus{display:grid;gap:10px;padding:14px 16px;background:var(--mint);border-radius:8px}
+.focus b{color:var(--sea)}
+.note,.warning{border-left:3px solid var(--teal);background:#f1f7f4;color:#234b45;padding:12px 15px;line-height:1.75;font-size:14px}
+.warning{border-color:#cf734d;background:#fff4ea;color:#754128}
+.t{overflow:auto;min-width:0}
+table{border-collapse:collapse;font-size:14px;white-space:nowrap;min-width:100%;text-align:right}
+td,th{padding:9px 11px;border-bottom:1px solid #e7eae8;font-weight:470}
+th{font-size:12px;font-weight:600;background:#f4f6f3;color:var(--sub)}
+tr:last-child td{border-bottom:0}
+td:first-child,th:first-child{text-align:left}
+td.short{font-weight:630}
+tr.mark td{font-weight:650;background:var(--mint);color:#075c54}
+.bars{display:grid;gap:13px}
+.barrow{display:grid;grid-template-columns:minmax(92px,auto) minmax(50px,1fr) 61px;gap:10px;font-size:13px;align-items:center}
+.barrow strong{font-size:15px;text-align:right}
+.track{border-radius:2px;height:10px;background:#e9efeb;overflow:hidden}
+.track div{height:100%;background:var(--navy)}
+.sep{border-top:1px solid var(--line);margin-top:auto;padding-top:13px}
+.heat{display:grid;grid-template-columns:39px repeat(12,minmax(0,1fr));gap:3px;align-items:stretch}
+.heat button{border:1px solid transparent;border-radius:3px;font-size:12px;text-align:center;min-width:0;font-weight:530;min-height:32px;padding:0;height:clamp(28px,2.8vw,39px);line-height:1.1}
+.heat button[aria-pressed=true]{outline:2px solid #242b35;outline-offset:1px;box-shadow:inset 0 0 0 2px white}
+.heat span{min-width:0;overflow:hidden;display:grid;place-items:center;font:11px/1.6 system-ui,sans-serif;color:var(--sub);letter-spacing:-.25px}
+.heat .corner{font-size:10px}
+.heat .qm{border:2px solid #f6db79}
+.scale{display:grid;grid-template-columns:auto 100px auto;gap:7px;align-items:center;font-size:11px}
+.scale i{height:8px;border-radius:2px}
+.numeral{font:600 13px/1.4 ui-monospace,monospace;color:var(--sea)}
+.explain{max-width:86ch;line-height:1.78}
+.quick{display:flex;flex-wrap:wrap;gap:9px}
+.quick span{border:1px solid var(--line);padding:4px 9px;border-radius:5px;font-size:13px}
+footer{padding-top:20px;color:var(--sub);font-size:12px;display:grid;gap:8px}
+details{padding:6px 0}
+summary{cursor:pointer;color:var(--sea);font-weight:600}
+pre{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.small{font-size:13px}
+.audits{color:var(--sub);font-size:13px}
+#nearResults,#tripEnergy,#gateReport,#outcomeBars{min-width:0;max-width:100%}
+#gateReport{display:flex;flex-direction:column;gap:12px}
+#outcomeBars{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
+.contact{display:grid;grid-template-columns:22px repeat(8,minmax(0,1fr));gap:3px;align-items:center;max-width:570px;width:100%;align-self:center}
+.contact span{text-align:center;color:var(--sub);font-size:12px}
+.contact button{position:relative;height:clamp(34px,3.6vw,51px);padding:0;letter-spacing:-.6px;font-size:12px;border:1px solid transparent;border-radius:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.contact .conflict{background-image:repeating-linear-gradient(135deg,transparent 0,transparent 4px,#181c3b32 4px,#181c3b32 6px)}
+.contact .solo{border-color:#2228464a}
+.contact button[aria-pressed=true]{outline:3px solid #e7a329;outline-offset:1px;z-index:1}
+.contact button:hover{outline:2px solid #203b52;z-index:2}
+@media(min-width:901px) and (max-width:1110px){.contact button{font-size:10px}}
+@media(max-width:540px){.contact{gap:2px;grid-template-columns:16px repeat(8,minmax(0,1fr))}.contact button{font-size:0}.contact .solo:before{content:"•";font-size:13px}}
+@media(max-width:900px){.layout,.duo{grid-template-columns:minmax(0,1fr)}.mast{gap:12px}.chartbox{max-width:780px}.barrow{grid-template-columns:110px minmax(60px,1fr) 57px}.sheet,.panel{padding:17px}table{font-size:13px}td,th{padding:8px}.id{font-size:11px}.mast{padding-top:18px}}
+@media(max-width:600px){body{padding-top:14px}nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-bottom:14px}nav button{padding:8px 0;font-size:clamp(10px,3.3vw,13px);white-space:nowrap}.id{letter-spacing:0}.badge{display:none}.sub{font-size:14px}.mast{padding-bottom:10px}.panel{padding:14px;gap:12px}section,.layout,.duo{gap:12px}.control{gap:6px}.inputs .control{width:100%;justify-content:space-between}.inputs select{flex:1 1 auto;max-width:76%;padding:7px}.heat{grid-template-columns:31px repeat(12,minmax(0,1fr));gap:2px}.heat button{min-height:25px;height:29px;font-size:0}.heat span{font-size:10px}.heat .hide{display:none}.heat .top{grid-column:span 2;justify-items:start;overflow:visible}.legend{font-size:12px}.actions{gap:6px}.note,.warning{padding:10px 12px}.inspect span{font-size:12px}.segment button{padding:6px 10px}.brand{font-size:15px}.barrow{gap:7px;grid-template-columns:98px minmax(30px,1fr) 53px}.axislabel{font-size:11px}.row{gap:9px}.quick span{font-size:12px}.t{margin:0 -4px}.note{font-size:13px}}
+@media print{body{padding:0}header,nav,footer,button:not(.heat button){display:none}.panel{break-inside:avoid}section[hidden]{display:grid!important}section{margin:18px 0;break-before:page}.layout{grid-template-columns:1.9fr 1fr}.chartbox svg{max-height:240px}.t{overflow:visible}*{print-color-adjust:exact}}
+.sourceSketch{display:block;width:100%;max-height:178px}
+.checkbars{display:grid;gap:11px}
+.checkbars .barrow{grid-template-columns:112px minmax(38px,1fr) 70px;gap:9px}
+.checkbars .barrow strong{font-size:14px;font-variant-numeric:tabular-nums}
+.data-stack{display:grid;gap:12px}
+#water,#sourceBars,#sourceBench,#independentScore,#independentDifference,#pressureTerms,#fieldCheck,#projectionCheck{min-width:0}
+@media(max-width:480px){.checkbars .barrow{grid-template-columns:97px minmax(32px,1fr) 60px;gap:6px;font-size:12px}.checkbars .barrow strong{font-size:13px}.sourceSketch{margin:0 auto}}
+#planar .duo{margin-bottom:16px}
+#planar .duo .panel{margin-bottom:0}
+#planar .row{flex-wrap:wrap}
+#planar .inspect{margin:12px 0}
+#planar .help{margin:10px 0 0}
+#planar td,#planar th{padding:8px 6px;font-size:14px}
+#roleExample svg{width:100%;height:auto;max-height:167px;margin:8px auto 0;display:block}
+@media(max-width:600px){#planar td,#planar th{padding:7px 4px;font-size:12px}}
+#isoSketch svg{display:block;width:100%;height:auto;max-height:168px;margin:12px auto 15px}
+#isolate .duo{margin-bottom:16px}
+#isolate .duo .panel{margin-bottom:0}
+#isolate .row{flex-wrap:wrap}
+#isolate .unit{overflow-wrap:anywhere}
+#isoFrame{padding:17px 23px;margin-bottom:16px}
+#isoFrame .duo{margin:0;align-items:center;gap:24px}
+#isoFrame .help{margin:8px 0 0}
+#isoFrame .t{margin:0}
+#isoFrame th,#isoFrame td{padding:7px 5px;font-size:13px}
+@media(max-width:600px){#isoFrame{padding:15px}#isoFrame .duo{gap:14px}#isoFrame th,#isoFrame td{padding:7px 3px;font-size:12px}}
+#isoBars{margin:20px 0}
+#isolate .inspect b{font-variant-numeric:tabular-nums}
+@media(max-width:600px){nav{grid-template-columns:repeat(3,minmax(0,1fr))}#isolate .inputs{align-items:flex-start}#isolate .group{width:100%}}
+
+.decision{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:center;background:#edf5f1;border-color:#cedfd6}
+.decision .sub{font-size:14px;max-width:590px}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.tally>div+div{border-left:1px solid #c6d7d1}
+.tally b{font-size:clamp(19px,2.2vw,27px);font-weight:670;color:var(--sea);display:block}
+.tally span{font-size:13px;color:var(--sub)}
+.tasks{display:grid;gap:13px}
+.tasks>div{display:flex;gap:13px}
+.tasks>div+div{padding-top:14px;border-top:1px solid var(--line)}
+.tasks strong{font:600 14px/1.7 ui-monospace,monospace;color:var(--clay)}
+.tasks p{font-size:14px;color:var(--sub);margin:4px 0}
+#verdict [data-jump],#invZero{font-weight:600;color:var(--sea);padding:0;background:transparent;border:0;text-align:left}
+#verdict [data-jump]:hover,#invZero:hover{text-decoration:underline}
+#invZero{font-size:13px}
+#nitStats,#invEngine,#invErrors,#invLimit{display:grid;gap:12px;min-width:0}
+#nitStats .bars{gap:9px;padding:3px 0}
+#nitStats .barrow{grid-template-columns:80px 1fr 75px}
+#nitStats .barrow strong{text-align:right}
+#nitStats td,#nitStats th,#invErrors td,#invErrors th{padding:9px 6px}
+#verdict summary,#inversion summary{font-size:14px}
+#verdict details p,#inversion details p{margin-top:8px}
+#invGraph{cursor:crosshair}
+.invControl{padding:8px 12px;background:#f5f7f5;border-radius:7px}
+#invIndex{color:#154f48}
+#invValues b{font-family:ui-monospace,monospace}
+#invAudit{overflow-wrap:anywhere}
+#invErrors label{align-self:start}
+.nitResult{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px}
+.nitResult strong{font-size:18px}
+.nitResult b{color:var(--sea);font-size:22px}
+@media(min-width:1151px){nav{justify-content:space-between;gap:4px}}
+@media(min-width:601px) and (max-width:1150px){nav{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}nav button{font-size:14px;white-space:nowrap}}
+@media(max-width:970px){.decision{grid-template-columns:1fr;gap:12px}.decision .sub{max-width:none}}
+@media(max-width:620px){#nitStats td,#nitStats th,#invErrors td,#invErrors th{font-size:12px;padding:7px 4px}#nitStats .barrow{grid-template-columns:66px 1fr 55px}.tally span{font-size:12px}#invValues b{font-size:clamp(13px,4vw,18px)}.invControl{padding:7px 9px}.invControl .graphlabel{font-size:12px}.nitResult strong{font-size:16px}.nitResult b{font-size:19px}}
+
+@media(max-width:495px){
+ #nitStats .t{margin:0 -4px}
+ #nitStats table{white-space:normal;table-layout:fixed;width:100%}
+ #nitStats td,#nitStats th{line-height:1.45;font-size:clamp(10px,3.05vw,12.5px);padding:6px 2px;vertical-align:middle;text-align:right}
+ #nitStats td:first-child,#nitStats th:first-child{width:21%;text-align:left}
+ #nitStats td:nth-child(4),#nitStats th:nth-child(4){width:26%}
+ #nitStats :is(td,th):nth-child(5){width:17%}
+ #nitStats :is(td,th):nth-child(4) span{display:block}
+ #nitStats th:nth-child(5){white-space:normal}
+}
+
+#pairOpen{color:var(--sea);border:0;text-align:left;padding:0;font-weight:600}
+#pairOpen:hover{text-decoration:underline}
+#pairReport{scroll-margin-top:12px}
+#pairReport:focus{outline:0}
+.pairCards{display:grid;gap:12px;align-content:start;min-width:0}
+.pairStack{display:flex;align-items:center;width:100%;overflow:hidden;border-radius:6px}
+.pairStack div{padding:10px 0;text-align:center;color:white;font-weight:550;font-size:16px}
+.pairStack div:first-child{background:#37476f}
+.pairStack div+div{background:#007668}
+.pairCards :is(th,td),#invCoverage :is(th,td){padding:7px 5px}
+#invCoverage{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:center}
+#invCoverage>div{min-width:0}
+#invCoverage h3{margin-bottom:10px}
+#invSupport{padding:12px;background:#f6f7f4;border-radius:6px}
+@media(max-width:900px){#invCoverage{grid-template-columns:1fr}}
+@media(max-width:600px){
+ #pairReport .pairControls{width:100%}
+ .pairCards :is(th,td),#invCoverage :is(th,td){font-size:12px;padding:7px 3px}
+ #invCoverage{gap:14px}
+ .pairStack div{font-size:13px}
+}
+@media(max-width:495px){#nitStats th:nth-child(4){font-size:10px}#nitStats th:nth-child(5){font-size:10px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36" fill="none"><path stroke="#006d63" stroke-width="2.5" d="M6 20 16 7 30 13 26 28 6 20m10-13 10 21M6 20l24-7"/><circle cx="6" cy="20" r="4.5" fill="#163c43"/><circle cx="16" cy="7" r="5" fill="#0a8173"/><circle cx="30" cy="13" r="4" fill="#163c43"/><circle cx="26" cy="28" r="5" fill="#cd5c35"/></svg>MolNex <span class="id">B8-M · R1</span></div>
+<div class="id">力场研究 &nbsp; / &nbsp; 2026.12</div>
+</header>
+<div class="mast">
+ <div><div class="kicker">GENERAL FORCE FIELD</div><h1>力场架构验证</h1>
+ <p class="sub">每种拓扑推理一次，LAMMPS 读表计算能量与力。</p></div>
+ <div class="badge">实验读出与默认参数分开</div>
+</div>
+<nav aria-label="验证主题">
+ <button data-section="verdict" aria-pressed="false">验收进度</button>
+ <button data-section="inversion" aria-pressed="false">穿面响应</button>
+ <button data-section="isolate" aria-pressed="false">开关隔离</button>
+ <button data-section="planar" aria-pressed="false">位点等价</button>
+ <button data-section="sources" aria-pressed="false">局部源场</button>
+ <button data-section="pressure" aria-pressed="false">水盒压力</button>
+ <button data-section="components" aria-pressed="false">分项误差</button>
+ <button data-section="torsion" aria-pressed="true">扭转排序</button>
+ <button data-section="total" aria-pressed="false">静电与总势</button>
+ <button data-section="response" aria-pressed="false">极化响应</button>
+ <button data-section="near" aria-pressed="false">近场监督</button>
+ <button data-section="native" aria-pressed="false">原生复算</button>
+</nav>
+<main>
+<section id="verdict" hidden>
+ <div class="sheet decision">
+  <div><div class="kicker">MEDIUM · 架构验收</div><h2>主干保留，完整势暂缓冻结</h2>
+  <p class="sub">B8-M 已完成 24 轮训练。导表接口可以固定，新读出逐项验收。</p></div>
+  <div class="tally"><div><b>110,760</b><span>优化步</span></div><div><b>1 次</b><span>每种拓扑推理</span></div><div><b>0 次</b><span>每步网络调用</span></div></div>
+ </div>
+ <div class="layout">
+  <article class="panel">
+   <div class="inputs">
+    <div><div class="kicker">01　独立量化对照</div><h2>NH₂ 面外偶极</h2></div>
+    <label class="control">分组<select id="nitFamily" aria-label="NH₂ 分子分组"></select></label>
+   </div>
+   <div class="row">
+    <div id="nitKind" class="segment" role="group" aria-label="构型">
+     <button data-v="reversal" aria-pressed="true">同图反转</button>
+     <button data-v="original" aria-pressed="false">原构型</button>
+    </div>
+    <span id="nitCount" class="help"></span>
+   </div>
+   <div id="nitStats" aria-live="polite"></div>
+   <div id="nitSummary"></div>
+   <p class="help" id="nitDesign"></p>
+   <details><summary>抽样与计算口径</summary><p class="help" id="nitSource"></p></details>
+  </article>
+  <aside class="panel" id="goals">
+   <div><div class="kicker">02　下一步</div><h2>优先修复三类错误</h2></div>
+   <div class="tasks">
+    <div><strong>01</strong><div><h3>跨构象复用同一张表</h3><p>同一个分子换构象时，负离子的偶极响应误差最大。联合验证原构象和形变响应，避免两者相互抵消。</p><button id="pairOpen">查看 288 对构象分解 ↓</button></div></div>
+    <div><strong>02</strong><div><h3>液体压力偏低</h3><p id="nitPressure"></p><button data-jump="pressure">查看压力分解 →</button></div></div>
+    <div><strong>03</strong><div><h3>三等价邻居的覆盖缺口</h3><p>连续轴消除了数值跳变。NF₃、PF₃ 仍有偶极反向，训练中缺少这两类位点，需专项补充几何和监督。</p><button data-jump="inversion">查看 4 条反转扫描 →</button></div></div>
+   </div>
+  </aside>
+ </div>
+ <article id="pairReport" class="panel" tabindex="-1" hidden>
+  <div class="inputs">
+   <div><div class="kicker">03　同一静态表 · 两个构象</div><h2>误差如何随构象变化</h2></div>
+   <div class="inputs pairControls">
+    <label class="control">分组<select id="pairSet"></select></label>
+    <label class="control">叠合<select id="pairAlign"></select></label>
+   </div>
+  </div>
+  <div class="duo">
+   <div class="pairCards" id="pairTable"></div>
+   <div class="pairCards" id="pairRatio" aria-live="polite"></div>
+  </div>
+  <details><summary>如何分解和复核</summary><p id="pairNote" class="help"></p></details>
+ </article>
+ <div class="duo">
+  <article class="panel"><div class="kicker">04　可保留的接口</div><h3>按元素和相互作用建表</h3><p>主干与离线导表协议保持不变。点电荷、多极阶数和互极化按引擎支持范围选取。只开指定分支，重复分子复用模板。</p><div class="note" id="nitFits"></div><button data-jump="isolate">核对开关及原子力 →</button></article>
+  <article class="panel"><div class="kicker">05　验收范围</div><h3>单分子精度与引擎一致性分开判定</h3><p id="nitGap"></p><div class="warning">第二版永久静电包限单进程 CPU、非周期分子间零步复算。精确逐原子力需要图轴扩展。现有默认短程、极化和生产参数保持不变。</div></article>
+ </div>
+</section>
+<section id="inversion" hidden>
+ <div class="layout">
+  <article class="panel">
+   <div class="inputs">
+    <div><div class="kicker">对称反转　·　固定键长</div><h2>穿过平面时，偶极如何翻转</h2></div>
+    <label class="control">探针<select id="invProbe" aria-label="对称探针"></select></label>
+   </div>
+   <div class="row"><div id="invLegend" class="legend"></div><span class="unit">分子偶极 μ<sub>z</sub> · D</span></div>
+   <div id="invGraph" class="chartbox"></div>
+   <div class="invControl">
+    <label class="graphlabel" for="invH"><span>单位键向量的有符号高度 h</span><b id="invIndex"></b></label>
+    <input type="range" min="0" max="12" value="11" step="1" id="invH" aria-label="选择 13 个高度之一">
+    <div class="graphlabel"><span>−0.40</span><button id="invZero">跳到共面点</button><span>+0.40</span></div>
+   </div>
+   <div class="inspect" id="invValues" aria-live="polite"></div>
+   <div id="invPrecision" class="help"></div>
+  </article>
+  <aside class="panel">
+   <div><div class="kicker">几何连续性</div><h2 id="invTitle"></h2></div>
+   <div id="invDelta"></div>
+   <div id="invDirection"></div>
+   <div id="invSupport" class="help"></div>
+   <div class="sep" id="invLimit"></div>
+  </aside>
+ </div>
+ <div class="sheet" id="invCoverage"></div>
+ <div class="duo">
+  <article class="panel"><div class="inputs"><h3>四种分子的误差</h3><label class="control">指标<select id="invMetric"></select></label></div><div id="invErrors"></div>
+   <p class="help">每种探针 13 个高度等权。总偶极向量误差用 D，近、远两层外势 RMSE 用 kcal/(mol·e)。几何是合成的数值探针，仅作验证。</p>
+   <details><summary>轴定义和误差下界</summary><p class="help">取三根单位键端点的平面法向 n，s 为三个单位键在 n 上的投影和。将 s 限制在 [−1, 1] 得 x，令 f(s) = (15x − 10x³ + 3x⁵)/8。新中心偶极为 m f(s)n，四极沿 n 保留。畸变几何的轴可改变。对称扫描时总偶极沿 z 为 K h + B f(3h)。以严格量化的五个正高度，固定 K 时用两点消去 B，同时放开时用三点消去 K、B。下界只约束这个函数族。</p></details>
+  </article>
+  <article class="panel"><h3>一张图轴表复算多个构型</h3><div id="invEngine"></div>
+   <details><summary>原生复算范围和校验</summary><div id="invAudit" class="help"></div></details>
+  </article>
+ </div>
+</section>
+<section id="isolate" hidden>
+ <div class="inputs">
+  <div class="group"><span class="kicker">B8-M / 物理项</span><h2>静电修正该进入哪些势函数？</h2></div>
+  <label class="control">样本<select id="isoSplit"></select></label>
+  <label class="control">接触<select id="isoLevel"></select></label>
+ </div>
+ <div class="panel" id="isoFrame"></div>
+ <div class="duo">
+  <div class="panel">
+   <div class="row"><h3>独立静电和完整势</h3><label class="control">读出<select id="isoMode"></select></label></div>
+   <div id="isoSketch"></div><div id="isoPath"></div>
+  </div>
+  <div class="panel">
+   <div class="row"><h3 id="isoTitle"></h3><label class="control">指标<select id="isoMetric"></select></label></div>
+   <div id="isoBars"></div><div class="inspect" id="isoKey"></div><p class="help" id="isoInterval"></p>
+  </div>
+ </div>
+ <div class="duo">
+  <div class="panel" id="isoSigns"></div>
+  <div class="panel" id="isoProof"></div>
+ </div>
+ <div class="panel" id="isoField"></div>
+</section>
+<section id="planar" hidden>
+ <div class="inputs">
+  <div class="group"><span class="kicker">B8-M / 图读出</span><h2>同一张图上，哪些氢不该共用电荷？</h2></div>
+  <label class="control">位点<select id="roleKind"></select></label>
+  <label class="control">映射<select id="roleOrder"></select></label>
+ </div>
+ <div class="duo">
+  <div class="panel" id="roleExample"></div>
+  <div class="panel" id="roleAtom"></div>
+ </div>
+ <div class="duo">
+  <div class="panel" id="roleEffective"></div>
+  <div class="panel" id="roleChecks"></div>
+ </div>
+</section>
+<section id="sources" hidden>
+ <div class="inputs">
+  <div class="group"><span class="kicker">01 / 读出</span><h2>分子总矩一样，局部电场能差多少？</h2></div>
+  <label class="control">距离<select id="sourceDistance"></select></label>
+ </div>
+ <div class="duo">
+  <div class="panel">
+   <div class="row"><h3>水单体的 8 个局部系数</h3><span class="unit">按对称性共享</span></div>
+   <svg viewBox="0 0 430 144" class="sourceSketch" role="img" aria-label="原子电荷固定。氧上三个系数，两颗氢共用五个系数。">
+    <defs><marker id="pointArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#13776f"/></marker></defs>
+    <g fill="none" stroke-linecap="round">
+    <path d="M27 52H403 M215 8V136" stroke="#c6dbd7" stroke-dasharray="4 5"/>
+    <path d="M125 117L215 47L305 117" stroke="#c4d9d6" stroke-width="11"/>
+    <ellipse cx="215" cy="47" rx="46" ry="32" stroke="#a2b7bf" stroke-width="1.2"/>
+    <path d="M125 117L161 89M305 117L269 89M215 47V12" stroke="#13776f" stroke-width="3" marker-end="url(#pointArrow)"/>
+    <path d="M169 47H139M138 47L126 35M106 117H86M324 117H344" stroke="#698582"/>
+    </g>
+    <g text-anchor="middle" font-weight="600" font-size="16"><circle cx="215" cy="47" r="22" fill="#c35e3d"/><text x="215" y="53" fill="white">O</text>
+    <circle cx="125" cy="117" r="16" fill="#326978"/><circle cx="305" cy="117" r="16" fill="#326978"/><text fill="white" x="125" y="123">H</text><text fill="white" x="305" y="123">H</text></g>
+    <g font-size="13.4" fill="#315958"><text x="18" y="33">1 偶极 · 2 四极</text><text x="18" y="121">5 个系数</text><text x="354" y="121">同一组</text></g>
+   </svg>
+   <div class="note">固定原子电荷。对称性让分子偶极和无迹四极只提供 3 个独立约束。余下 5 个方向用 24 个外部水产生的量化电场拟合。</div>
+   <p class="help">示意图仅标局部轴，箭头不表示拟合值。比较使用同一刚体、同一套极化率与阻尼。C 是满足总矩的最小改动，U 再学习局部源场。</p>
+  </div>
+  <div class="panel">
+   <div class="row"><h3 id="sourceTitle"></h3><label class="control">指标<select id="sourceMetric">
+    <option value="0">未阻尼电场</option><option value="1">原生阻尼电场</option><option value="2">响应矩阵</option><option value="3">无穿透库仑能</option></select></label></div>
+   <div id="sourceBars"></div><div id="sourceKey" class="inspect"></div>
+   <p class="help">四个种子共 128 个额外方向。场和响应按每组的相对范数等权，库仑能按平均绝对误差。横条仅在所选指标内归一化。</p>
+  </div>
+ </div>
+ <div class="panel" id="sourceBench"></div>
+ <div class="panel" id="blindPanel" hidden>
+   <div class="row"><div class="group"><span class="kicker">02 / 新三聚体</span><h2>局部场改进能否传到三体能？</h2></div>
+    <label class="control">取样<select id="independentSet"><option value="P">P2 互极化</option><option value="S">S2 静态</option></select></label></div>
+    <div id="independentScore"></div>
+    <div class="row"><h3>同构型配对差</h3><label class="control">两张表<select id="independentCompare"></select></label></div>
+    <div id="independentDifference"></div>
+    <p class="help">两组各 48 个新三聚体。先用 7 张表生成 2,688 个 LAMMPS 零步预测，锁定后才计算单体响应和七子集反平衡参考。每个取样时刻的两组三聚体一起抽样，区间只表示种子内的不确定性。</p>
+ </div>
+ <div class="panel" id="offsiteResults"></div>
+</section>
+<section id="pressure" hidden>
+ <div id="water"></div>
+ <div class="inputs"><h2>局部源分配的影响</h2><label class="control">快照来源<select id="placementMode"><option value="P">P2 互极化</option><option value="S">S2 静态</option></select></label>
+ <label class="control">速度种子<select id="placementSeed"><option value="">三组平均</option><option>137</option><option>1137</option><option>2137</option></select></label></div>
+ <div class="duo"><div class="panel" id="placementEffect"></div><div class="panel" id="pressureTerms"></div></div>
+ <div class="panel" id="stressCheck"></div>
+</section>
+<section id="components" hidden>
+ <div class="inputs">
+  <h2>分项修正会不会伤到总势？</h2>
+  <label class="control">样本<select id="componentSplit"><option value="confirm">回顾集</option><option value="dev">开发集</option></select></label>
+  <label class="control">范围<select id="componentScope"><option value="all">三层合并</option><option value="near">近接触</option><option value="mid">中距离</option><option value="far">远距离</option></select></label>
+  <label class="control">极化<select id="componentArm"><option value="p">互极化</option><option value="s">静态</option></select></label>
+ </div>
+ <div class="duo"><div class="panel" id="fieldCheck"></div><div class="panel" id="forceCheck"></div></div>
+ <div class="panel" id="radialCheck"></div>
+ <div class="panel" id="projectionCheck"></div>
+</section>
+<section id="torsion">
+ <div class="inputs">
+  <label class="control">转轴<select id="scan"></select></label>
+  <label class="control">对照模型<select id="model"></select></label>
+  <div class="segment" id="measure"><button data-v="0" aria-pressed="true">能量</button><button data-v="1" aria-pressed="false">扭矩</button></div>
+ </div>
+ <div class="layout">
+  <div class="panel">
+    <div class="row"><h2 id="chartTitle"></h2><span class="unit" id="unit"></span></div>
+    <div class="legend" id="legend"></div>
+    <div class="chartbox" id="curve"></div>
+    <div><div class="graphlabel"><span>二面角 φ</span><strong id="angle"></strong></div><input type="range" aria-label="选取二面角" min="0" max="23" step="1" value="3" id="angleIndex"></div>
+    <div class="inspect" aria-live="polite" id="readings"></div>
+  </div>
+  <aside class="panel" id="insight"></aside>
+ </div>
+ <div class="panel">
+   <div class="row"><h2>乙醇的两个转轴</h2><div class="segment" id="mapMode"><button aria-pressed="true" data-v="energy">相对能量</button><button aria-pressed="false" data-v="error">有符号误差</button></div></div>
+   <div class="layout">
+    <div class="panel" style="border:0;padding:0">
+     <div class="row"><label class="control">显示<select id="surface"></select></label><div id="scale" class="scale"></div></div>
+     <div class="heat" id="heat" role="group" aria-label="12 乘 8 个乙醇扭转角组合"></div>
+     <div class="help">横轴为 C–C，纵轴为 C–O，单位为度。金色描边标出参考最低点。选中任意格查看相对能量和两个转轴的扭矩。</div>
+    </div>
+    <div id="surfaceInfo" class="panel" style="background:#f8f9f6;border:0" aria-live="polite"></div>
+   </div>
+ </div>
+ <div class="panel"><div class="row"><h2>同一批构型的误差</h2><label class="control">范围<select id="aggregate"><option value="new">3 个新分子</option><option value="same_graph">4 个拟合图的新构象</option><option value="surface">乙醇二维面</option></select></label></div><div id="profileTable" class="t"></div>
+ <p class="help">参考为 ωB97M-V/def2-TZVPD，其他内坐标固定。能量按每条扫描去均值。独立验证的三种分子为丙烷、异丙醇和叔丁醇，各分子等权。二维面 96 个构型等权。能量与势垒单位为 kcal/mol，扭矩为 kcal/(mol·rad)。</p>
+ <div class="note">每条键用一个三重谐波时，旋转 120° 后势能和斜率都会重复。调节振幅无法分辨这些构象。新读出在适用的中心键上加入一、二重项，保留原有非键表与 1–4 缩放。仅用 4 种分子、120 个构型拟合，36 个系数中有 11 个独立方向受数据约束。</div>
+ </div>
+</section>
+<section id="total" hidden>
+ <div class="inputs">
+  <label class="control">构型范围<select id="stratum"></select></label>
+  <label class="control" id="polarLabel">完整势<select id="polar"><option value="mutual">互极化</option><option value="static">静态</option></select></label>
+  <strong class="numeral" id="population"></strong>
+ </div>
+ <div id="staticInfo" class="panel"></div>
+ <div id="energyInfo" class="duo"></div>
+ <div class="panel" id="cancellation"></div>
+ <div class="panel" id="controlInfo"></div>
+</section>
+<section id="response" hidden>
+ <div id="uniform" class="panel"></div>
+ <div class="inputs">
+ <label class="control">三体构型<select id="subset"><option value="all">全部 69 组</option><option value="water">仅 3 组纯水</option><option value="other">其余 66 组</option></select></label>
+ <label class="control">逐例核对<select id="trimer"></select></label>
+ </div>
+ <div class="duo"><div class="panel" id="trimerBars"></div><div class="panel" id="trimerValues"></div></div>
+ <div class="panel" id="field"></div>
+ <div class="panel" id="limits"></div>
+</section>
+<section id="near" hidden>
+ <div id="nearResults" hidden>
+  <div class="panel">
+   <div class="row"><h2>预留的 48 个水三聚体</h2><div class="segment" id="outcome"><button aria-pressed="true" data-v="0">最低阶诱导</button><button aria-pressed="false" data-v="1">完整三体能</button></div></div>
+   <div class="duo"><div id="outcomeBars"></div><div id="gateReport"></div></div>
+   <div class="row"><h3>逐构型核对</h3><label class="control">种子 · 步数 · 编号<select id="tripID"></select></label></div>
+   <div id="tripEnergy"></div>
+   <p class="help">每个种子 8 帧，每帧 2 个三聚体，均来自已有的独立水盒轨迹。对相同的 48 个构型比较两种 PBE0/def2-TZVPD 参考。最低阶采用冻结单体的线性响应，完整三体项为全基组 7 个子集的反平衡校正差分。构型相关，区间仅用于检查稳定性。</p>
+  </div>
+ </div>
+ <div class="inputs">
+   <label class="control">训练方案<select id="waterModel"></select></label>
+   <label class="control">受体与外部水的氧间距<select id="shell"></select></label>
+   <div class="segment" id="responseView"><button aria-pressed="true" data-v="diff">残差</button><button aria-pressed="false" data-v="ref">量化</button><button aria-pressed="false" data-v="model">预测</button></div>
+ </div>
+ <div class="duo">
+  <div class="panel">
+   <div class="row"><h2>哪些外势可以同时出现</h2><span class="unit">K · kcal/mol</span></div>
+   <p class="help">行、列分别代表受体附近的 8 个外部水。对角线是单源响应，斜纹标出两个伙伴相互重叠的交叉项。选择一个格子核对距离和误差。</p>
+   <div class="contact" id="contact" role="group" aria-label="水分子外势响应矩阵"></div>
+   <div class="legend" id="contactScale"></div>
+  </div>
+  <aside class="panel" id="contactDetails" aria-live="polite"></aside>
+ </div>
+ <div class="panel" id="readoutInfo"></div>
+ <div class="panel" id="transferInfo"></div>
+</section>
+<section id="native" hidden>
+ <div class="inputs">
+ <label class="control">永久矩<select id="rank"><option value="0">点电荷</option><option value="1">至偶极</option><option value="2">至四极</option></select></label>
+ <label><input type="checkbox" id="pen"> 穿透</label>
+ <label><input type="checkbox" id="induce"> 环境极化</label><span class="badge">3 个分子 · 2 张映射图</span>
+ </div>
+ <div class="duo"><div class="panel" id="switch"></div><div class="panel" id="periodic"></div></div>
+ <div class="panel" id="deliveryCheck" hidden></div>
+</section>
+</main>
+<footer>
+<div>误差均按相同样本成对比较。MAE 为平均绝对误差，RMSE 为均方根误差。限于当前分子域，不构成整套力场的生产验收。</div>
+<details><summary>数据来源与校验值</summary><p>离线报告随附汇总数值与 SHA-256。中型分子确认集只提供聚合量，不含原始分子、构型与标签。</p><pre id="seals"></pre></details>
+</footer>
+<script>const D=@DATA@;</script><script>@SCRIPT@</script>
+</body></html>

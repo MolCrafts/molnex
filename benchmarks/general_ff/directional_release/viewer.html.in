@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:">
+<title>55A · 刚体接触的角度与能量</title>
+<style>
+:root{color-scheme:light;--ink:#153038;--muted:#53696f;--paper:#f5f6f1;--teal:#00665e;--gold:#aa4e27;--edge:#cedbd5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "PingFang SC","Noto Sans CJK SC",sans-serif}
+header,section,footer{max-width:1120px;margin:auto;padding:20px clamp(16px,4vw,54px)}
+header{padding-top:34px;padding-bottom:12px}
+h1,h2,p{margin:0}
+h1{letter-spacing:-.03em;font-size:clamp(26px,4vw,42px);line-height:1.26;margin:.28em 0}
+h2{font-size:21px;font-weight:650}
+p{color:var(--muted);font-size:15px}
+.kicker{font:600 13px/1.5 ui-monospace,monospace;color:var(--teal);letter-spacing:.075em}
+.numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.numbers div{border-top:2px solid var(--teal);padding-top:12px}
+.numbers div:last-child{border-color:var(--gold)}
+.numbers span,small{font-size:13px;color:var(--muted)}
+.numbers strong{display:block;font-weight:600;font-size:clamp(23px,3vw,34px);font-variant-numeric:tabular-nums}
+.numbers div:last-child strong,.bad{color:var(--gold)}
+.panel{background:white;border:1px solid var(--edge);border-radius:15px;padding:clamp(12px,3vw,28px)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:17px 0 8px}
+label{display:flex;flex-direction:column;gap:2px;color:var(--muted);font-size:13px;flex:1;min-width:128px}
+select,button{font:inherit;color:var(--ink);background:white;border:1px solid #a7bcb8;border-radius:7px;min-height:39px;padding:7px 10px;cursor:pointer}
+select{font-size:15px;width:100%}
+button{background:var(--teal);color:white;border:0;font-size:14px}
+select:focus-visible,button:focus-visible{outline:3px solid #8f5524;outline-offset:2px}
+#plot{width:100%;min-height:245px;display:block}
+#legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px}
+#legend span:before{content:"";display:inline-block;vertical-align:middle;margin-right:6px;background:currentColor;width:16px;height:3px}
+.table{overflow-x:auto;margin:9px 0 14px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+tr{border-bottom:1px solid #e2eae6}td,th{text-align:right;padding:8px;white-space:nowrap}th{font-weight:550;color:var(--muted)}
+td:first-child,th:first-child{text-align:left}td.bad{font-weight:650;background:#fff2e9}
+#notice{margin-top:14px;padding:12px 15px;background:#f1f6f4;border-left:3px solid var(--teal);font-size:14px}
+.note p{margin:8px 0}
+footer{font-size:12px;overflow-wrap:anywhere;color:var(--muted);padding-bottom:36px}
+@media(max-width:650px){.numbers{grid-template-columns:1fr;gap:10px}.numbers div{padding:8px 0 0}.numbers strong{font-size:26px}label{min-width:110px}section{padding-top:10px;padding-bottom:12px}.bar{gap:7px}}
+</style></head>
+<body>
+<header><div class="kicker">MolNex / B8-M　55A　·　独立确认</div>
+<h1>转动分子后，作用能如何变化？</h1>
+<p>固定两分子的内部几何，改变 X–P 距离和 C–X–P 夹角。X 为 Br 或 I。16 对确认样本来自两个留出取代基家族，主干和短程表均已冻结。</p>
+</header>
+<section class="numbers" aria-label="全组能量与方向误差"><div><span>新网格 · 相互作用能 MAE</span><strong>5.005 → 0.742</strong><small>27A P2 → 55A　·　kcal/mol</small></div>
+<div><span>新网格 · 方向差 MAE</span><strong>6.439 → 0.642</strong><small>256 个同距离比较　·　kcal/mol</small></div>
+<div><span>新网格 · 符号错误</span><strong>28 → 31</strong><small>共 320 帧，55A 中 29 次在 4.4 Å</small></div></section>
+<section><div class="panel">
+<div class="bar"><h2>按分子对查看曲线</h2><button id="weak" type="button">定位一个弱作用误判</button></div>
+<div class="tools">
+<label>分子对<select id="pair"></select></label>
+<label>比较方式<select id="mode"><option value="angle">转动角度</option><option value="distance">拉开距离</option><option value="radial">中心径向差分</option><option value="angular">中心角向差分</option></select></label>
+<label id="fixed"><span id="kind">固定距离</span><select id="at"></select></label>
+<label>纵轴<select id="scale"><option value="energy">能量</option><option value="error">模型 − 量化</option></select></label>
+<label>显示对照<select id="compare"><option value="full">全部</option><option value="local">只看修正前后</option><option value="focused">只看 55A</option></select></label>
+</div>
+<div class="bar"><div id="legend"></div><small>单位　kcal/mol</small></div>
+<svg id="plot" role="img" aria-label="能量随接触几何变化，具体数字见下表"></svg>
+<div id="notice" aria-live="polite"></div>
+<div class="table"><table id="raw"></table></div>
+<p>线段只连接实际计算点。表格始终显示能量原值，淡橙格表示与量化参考异号。负值表示相对孤立刚体更稳定。</p>
+</div></section>
+<section class="note">
+<h2>如何理解这组结果</h2>
+<p>4 号家族为氟甲基卤化物，8 号为甲氧甲基卤化物。p1 到 p4 依次是甲基膦、乙烯基膦、乙基膦和二甲基膦。此页不提供 ByteFF-Pol-25 在该组的读数。</p>
+<p>角度扫描使用新网格，在固定距离比较 100°、115°、145°、160° 与 170°。方向差取后者减去其余四角。距离扫描可切换到 130° 和 180° 查看原网格。两个中心差分分别使用五个位置，九个独立点只用于导数检验。</p>
+<p>两个家族的预定主分分别下降 87.81% 和 83.45%。新网格中 55A 的 31 次误判都在参考绝对值低于 0.313 kcal/mol 的区域。短程方向改善和弱作用符号可靠性需要分开判断。</p></section>
+<footer>数据来自配套包 energies.csv 的 624 个构型。量化方法为 wB97M-V/def2-TZVPD。SHA-256　@@SHA@@</footer>
+<script type="application/json" id="dataset">@@DATA@@</script>
+<script>@@SCRIPT@@</script>
+</body></html>

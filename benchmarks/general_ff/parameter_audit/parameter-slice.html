@@ -1,0 +1,94 @@
+<div id="ff-capacity-inline" class="tabular-nums">
+  <style>
+    #ff-capacity-inline {display:grid;gap:13px}
+    #ff-capacity-inline .ff-lines {display:grid;gap:14px}
+    #ff-capacity-inline .ff-summary {display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+    #ff-capacity-inline .ff-track {display:flex;height:12px;background:color-mix(in srgb,var(--foreground) 6%,transparent);border-radius:3px;overflow:hidden;margin-top:5px}
+    #ff-capacity-inline .ff-mark {display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+    #ff-capacity-inline .ff-base {background:var(--viz-series-1)}
+    #ff-capacity-inline .ff-element {background:var(--viz-series-2)}
+    #ff-capacity-inline .ff-head {background:var(--viz-series-3)}
+    #ff-capacity-inline .ff-ref {font-weight:500}
+  </style>
+  <h3>离线导表需要多少参数</h3>
+  <div class="viz-controls">
+    <label class="form-label">体系元素
+      <select class="form-select" id="ff-elems">
+        <option value="12">全部 12 种</option>
+        <option value="4" selected>H / C / N / O</option>
+        <option value="2">H / O</option>
+      </select>
+    </label>
+    <label class="form-label">物理项
+      <select class="form-select" id="ff-order">
+        <option value="0">点电荷</option>
+        <option value="1">电荷与偶极</option>
+        <option value="2">电荷、偶极与四极</option>
+        <option value="3" selected>至四极，含形变</option>
+      </select>
+    </label>
+  </div>
+  <div class="viz-row text-small">
+    <span><i class="ff-mark ff-base"></i>共享层</span>
+    <span><i class="ff-mark ff-element"></i>按元素分片</span>
+    <span><i class="ff-mark ff-head"></i>读出及拟合系数</span>
+  </div>
+  <div class="ff-lines" id="ff-rows" aria-live="polite"></div>
+  <div class="ff-summary text-small">
+    <span id="ff-shards"></span><span class="ff-ref">MD 每步网络调用 0 次</span>
+  </div>
+  <script>
+    (()=>{
+      const root=document.getElementById("ff-capacity-inline");
+      const elem=root.querySelector("#ff-elems"),rank=root.querySelector("#ff-order");
+      const rows=root.querySelector("#ff-rows"),fmt=new Intl.NumberFormat("zh-CN");
+      function paint(){
+        const n=Number(elem.value),k=Number(rank.value),shape=k===3;
+        const small=[0,66306,67077,67077][k];
+        const medium=[264704,462852,464394,482624][k];
+        const list=[
+          ["R1 完整联合网络",11592960,12*2097408,927500],
+          ["R1 所选物理项",11592960,n*2097408,medium],
+          ["紧凑版 B5",933632,n*256,small+(shape?9782:0)]
+        ];
+        if(shape) list.push(["紧凑版 B5 + B7",1131520,n*256,small+18230]);
+        rows.replaceChildren();
+        for(const [label,base,parts,head] of list){
+          const count=base+parts+head;
+          const row=document.createElement("div"),summary=document.createElement("div");
+          const name=document.createElement("span"),value=document.createElement("span");
+          name.textContent=label;
+          value.textContent=fmt.format(count);
+          value.className="ff-ref";
+          summary.className="ff-summary";
+          summary.append(name,value);
+          const track=document.createElement("div");
+          track.className="ff-track";
+          track.setAttribute("role","img");
+          track.setAttribute("aria-label","共享层 "+fmt.format(base)+"，元素分片 "+fmt.format(parts)+"，读出 "+fmt.format(head));
+          for(const [kind,v] of [["base",base],["element",parts],["head",head]]){
+            const segment=document.createElement("span");
+            segment.className="ff-"+kind;
+            segment.style.width=(100*v/37689356)+"%";
+            track.append(segment);
+          }
+          row.append(summary,track);
+          rows.append(row);
+        }
+        root.querySelector("#ff-shards").textContent="R1 载入元素分片 "+fmt.format(2097408*n)+" 个参数";
+      }
+      function restore(state){
+        const s=state?.modelContent;
+        if(["12","4","2"].includes(s?.elements))elem.value=s.elements;
+        if(["0","1","2","3"].includes(s?.rank))rank.value=s.rank;
+        paint();
+      }
+      root.addEventListener("change",()=>{
+        paint();
+        window.openai?.setWidgetState?.({modelContent:{elements:elem.value,rank:rank.value},privateContent:null})?.catch(()=>{});
+      });
+      window.addEventListener("openai:set_globals",e=>restore(e.detail?.globals?.widgetState));
+      restore(window.openai?.widgetState);
+    })();
+  </script>
+</div>

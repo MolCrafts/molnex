@@ -1,0 +1,148 @@
+--- a/fit.py
++++ b/fit.py
+@@ -118,7 +118,7 @@
+     if len(payload["state"]) != 3 or not 0 <= payload["step"] <= TOTAL:
+         raise ValueError("Wrong iteration")
+     if any(
+-        t.shape != (64, 2, 4) or t.dtype != torch.float64 or not torch.isfinite(t).all()
++        t.shape != (512, 2, 4) or t.dtype != torch.float64 or not torch.isfinite(t).all()
+         for t in payload["state"]
+     ):
+         raise ValueError("Invalid parameter or Adam moments")
+--- a/kernel.py
++++ b/kernel.py
+@@ -1,4 +1,4 @@
+-"""Pure, full-graph FP64 functions for two independent 256-coefficient site tables."""
++"""Pure, full-graph FP64 functions for two independent 2048-coefficient site tables."""
+
+ from __future__ import annotations
+
+@@ -6,13 +6,13 @@
+
+ import torch
+
+-TOTAL = 4096
++TOTAL = 8192
+ REPORT = 128
+ SEED = 137
+ CAPS = (65536, 262144, 1048576)
+-L2 = 0.002
++L2 = 0.016
+ AUX = 0.025
+-CLIP = 16.0
++CLIP = 32.0
+ TOL = 2.0e-8
+ DT = torch.float64
+ ARMS = ("static", "mutual")
+@@ -25,14 +25,14 @@
+     for k in range(1, steps + 1):
+         phase = max(0.0, (k - REPORT) / (TOTAL - REPORT))
+         lr = min(k / REPORT, 1.0) * (
+-            (1 + math.cos(math.pi * phase)) * 0.5 * (1.0 / 256 - 1.0 / 16384) + 1.0 / 16384
++            (1 + math.cos(math.pi * phase)) * 0.5 * (1.0 / 1024 - 1.0 / 65536) + 1.0 / 65536
+         )
+         a.append((lr, 1 - 0.9**k, 1 - 0.999**k))
+     return torch.tensor(a, dtype=DT, device=device)
+
+
+ def start(device):
+-    return tuple(torch.zeros((64, 2, 4), device=device, dtype=DT) for _ in range(3))
++    return tuple(torch.zeros((512, 2, 4), device=device, dtype=DT) for _ in range(3))
+
+
+ def coefficients(w, immutable):
+--- a/oracle.py
++++ b/oracle.py
+@@ -49,12 +49,20 @@
+     valid = torch.as_tensor(raw["sapt"][ids], device=device)
+     dref = torch.as_tensor(raw["dispersion"][ids], device=device)
+     # pseudo-Huber has the hypot form, not torch's piecewise Huber.
+-    fit = (torch.hypot(torch.ones_like(err), err) - 1).mean(0)
++    mass = torch.as_tensor(raw["scale"][ids], device=device)[:, None]
++    fit = ((torch.hypot(torch.ones_like(err), err) - 1) * mass).mean(0)
+     disp_err = value[:, :, 1] - dref[:, None]
+-    aux = ((torch.hypot(torch.ones_like(disp_err), disp_err) - 1) * valid[:, None]).mean(0)
++    aux = ((torch.hypot(torch.ones_like(disp_err), disp_err) - 1) * valid[:, None] * mass).mean(0)
+     pen = w.square().sum(dim=(0, 2))
+     summary = torch.stack(
+-        (fit + AUX * aux + L2 * pen, fit, aux, pen, err.abs().mean(0), err.square().mean(0))
++        (
++            fit + AUX * aux + L2 * pen,
++            fit,
++            aux,
++            pen,
++            (mass * err.abs()).mean(0),
++            (mass * err.square()).mean(0),
++        )
+     )
+     return value, summary
+
+@@ -69,7 +77,7 @@
+     fixed = data.fixed
+     batch = data.pack(ids, capacity)
+     lr = schedule(1, device)[0]
+-    w = (torch.arange(512, dtype=DT, device=device) * 0.83).sin().reshape(64, 2, 4) * 0.017
++    w = (torch.arange(4096, dtype=DT, device=device) * 0.83).sin().reshape(512, 2, 4) * 0.017
+     state = (w, *start(device)[1:])
+     ref = w.clone().requires_grad_(True)
+     opt = torch.optim.Adam([ref], lr=float(lr[0]), betas=(0.9, 0.999), eps=1.0e-8, foreach=False)
+@@ -102,12 +110,14 @@
+     details["compiled_grad"] = error(z[1] * 10.0, ref.grad)
+     if min(details["per_head"]) <= 0:
+         raise ValueError("No gradients")
+-    v = torch.sin(torch.arange(512, dtype=DT, device=device) * 0.749).reshape_as(w)
++    v = torch.sin(torch.arange(4096, dtype=DT, device=device) * 0.749).reshape_as(w)
+     v = v / v.norm()
+-    eps = 1.0e-6
+-    fd = (objective(w + eps * v, fixed, batch)[0] - objective(w - eps * v, fixed, batch)[0]) / (
+-        2 * eps
+-    )
++    eps = 1.0e-3
++
++    def sample(sign):
++        return objective(w + eps * sign * v, fixed, batch)[0]
++
++    fd = (8 * (sample(1) - sample(-1)) + sample(-2) - sample(2)) / (12 * eps)
+     details["directional"] = error(fd, (v * gr).sum())
+     return details
+
+--- a/packing.py
++++ b/packing.py
+@@ -12,8 +12,8 @@
+ from nonbonded.identity import digest, read
+ from nonbonded.kernel import SEED
+
+-MANIFEST = "560fb1cc679cd9e669a140a30570149be61462476972750d06562897b9720933"
+-PROTOCOL = "82164c01feb835bcbcae8200996717122d15223aba0aa7a78bb5d47b74178e7d"
++MANIFEST = "ea29164ca9573f618495c79ea1c144c70dd40b01af069f7062c369ea03ec05a5"
++PROTOCOL = "d706ea849b3844eeb42b93cd96b4d826dd6a0f97925f9870195f8eb155ef108a"
+
+
+ def power(n):
+@@ -53,7 +53,7 @@
+         self.starts = np.cumsum(s["n"], dtype=np.int64) - s["n"]
+         self.ns = len(s["features"])
+         self.sitecap = power(self.ns + 1)
+-        f = np.zeros((self.sitecap, 64), float)
++        f = np.zeros((self.sitecap, 512), float)
+         a = np.ones((self.sitecap, 4), float)
+         f[: self.ns] = s["features"]
+         a[: self.ns] = s["prior"]
+@@ -129,7 +129,7 @@
+                 s["pol"][ids],
+                 s["dispersion"][ids],
+                 s["sapt"][ids],
+-                weights,
++                weights * s["scale"][ids],
+                 np.ones(len(ids)),
+             ),
+             1,
+@@ -149,6 +149,8 @@
+             raise ValueError("Nonzero weight outside the split")
+         if abs(float(mass[ids].sum()) - len(seq)) > 1e-8:
+             raise ValueError("Pair mass")
++        if abs(float(mass[ids] @ self.arr["scale"][ids]) - len(seq)) > 1e-8:
++            raise ValueError("Different training mass")
+         return [self.pack(batch, capacity, masses=mass) for batch in seq]
+
+     def describe(self, plans, cap):

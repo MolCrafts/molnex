@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;base-uri 'none';form-action 'none'">
+<title>B8-M-R1 · 静电参数模型训练与验收</title>
+<style>
+:root{--ink:#122e39;--muted:#526775;--rule:#dbe3e6;--fog:#f1f5f6;--green:#066558;--mint:#c9f5df;--orange:#9b4a21;--sand:#fff0dc;--blue:#2d579d;--paper:#fff;--light:#e3ebee}
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--fog);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft Yahei","WenQuanYi Zen Hei",sans-serif;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}button,select{font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+button,select,.chip{background:var(--paper);border:1px solid #bccdd2;border-radius:7px;padding:8px 12px}
+button:hover,select:hover{border-color:var(--green);color:var(--green)}
+:focus-visible{outline:3px solid #e39944;outline-offset:3px}
+button:disabled{cursor:default}
+.wrap{max-width:1200px;padding:0 30px;margin:auto}
+header{background:#0f313d;color:#e3f3f1}
+nav,.row,.section-head,.labels,.amount,.split{display:flex;align-items:center;justify-content:space-between;gap:15px}
+nav{min-height:62px;border-bottom:1px solid #33515a}
+nav a:hover{color:#85e1be}
+.brand,.navlinks,.titleline,.pills,.tag,.legend{display:flex;align-items:center;gap:12px}
+.brand{font-size:18px;letter-spacing:.045em;font-weight:700}
+.brand small{border-left:1px solid #50727c;padding-left:14px;font-weight:500;letter-spacing:.1em;font-size:12px;color:#b7d2d5}
+.navlinks{gap:28px;font-size:14px;color:#d6e7e9}
+.head-main{display:flex;align-items:center;justify-content:space-between;gap:40px;padding:35px 0 32px}
+.titleline{flex-wrap:wrap;gap:16px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(36px,4vw,51px);letter-spacing:-.045em;font-weight:700;line-height:1.12;color:white}
+h2{font-size:23px;line-height:1.35;letter-spacing:-.02em}
+h3{font-size:17px;line-height:1.5}
+.head-main p{color:#d0e2e5;letter-spacing:.01em;margin-top:13px}
+.tag{border:1px solid #6ca099;font-size:13px;border-radius:18px;padding:4px 11px;color:var(--mint);gap:7px}
+.tag:before{content:"";width:7px;height:7px;background:#78d7ac;border-radius:50%}
+.stats{display:grid;grid-template-columns:repeat(3,auto);gap:26px}
+.stats>div{border-left:1px solid #47636c;padding-left:26px}
+.stats b{display:block;font-size:26px;color:#fff;letter-spacing:-.02em;font-weight:600;line-height:1.3}
+.stats b small{font-size:15px;font-weight:500;color:#bdd6d7}
+.stats span{display:block;font-size:13px;color:#bdd6d7;white-space:nowrap;margin-top:4px}
+main.wrap{padding-top:24px}
+section{background:var(--paper);border-radius:14px;padding:27px 30px;margin-bottom:20px;border:1px solid var(--rule)}
+.section-head{align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.section-head h2{display:flex;align-items:center;gap:11px}
+.section-head h2:before{content:attr(data-n);font:600 14px/1.4 ui-monospace,monospace;color:var(--green);border-right:1px solid var(--rule);padding:2px 12px 2px 0}
+.muted,.caption,.detailtext{color:var(--muted);font-size:14px}
+.caption{font-size:13px;line-height:1.7}
+.small{font-size:13px}
+label{font-size:14px;color:var(--muted)}
+select{padding:7px 25px 7px 10px;max-width:100%;line-height:1.4}
+.filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pills{display:inline-flex;gap:2px;background:var(--fog);padding:3px;border:1px solid var(--rule);border-radius:9px}
+.pills button{background:transparent;border:0;line-height:1.4;border-radius:6px;padding:6px 12px}
+.pills button[aria-pressed=true]{background:var(--ink);color:white}
+.banner{display:flex;align-items:center;gap:18px;justify-content:space-between;flex-wrap:wrap;padding:16px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.banner b{margin-right:8px;font-size:17px}
+.signal{font-weight:600;display:inline-flex;gap:7px;align-items:center;font-size:13px;padding:3px 10px;border-radius:6px;color:var(--orange);background:var(--sand)}
+.signal.on{background:#d9f1e8;color:var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.grid2>*{min-width:0}
+.metric{padding:21px 0 9px}
+.metric h3 small{font-weight:400;color:var(--muted);font-size:13px}
+.compare{margin-top:17px}
+.compare .row,.axis{gap:8px;font-size:13px}
+.delta{font-weight:600;font-size:15px;letter-spacing:-.015em}
+.ok{color:var(--green)}
+.unproven{color:var(--orange)}
+.worse{color:#9f3844}
+.signal.worse{background:#ffeaeb;color:#913442}
+.axis{display:flex;align-items:center;justify-content:space-between;color:var(--muted)}
+.rail{height:24px;position:relative;background:linear-gradient(to right,#eff9f5 50%,#fbf5f1 50%);margin:7px 0;border-radius:4px}
+.rail:before{content:"";position:absolute;top:-3px;bottom:-3px;left:50%;border-left:1px dashed #77898f}
+.range{position:absolute;top:11px;height:3px;background:currentColor}
+.range:before,.range:after{position:absolute;top:-4px;left:0;height:11px;content:"";border-left:2px solid currentColor}
+.range:after{right:0;left:auto}
+.dot{height:12px;width:12px;border-radius:50%;top:6px;background:currentColor;position:absolute;margin-left:-6px;box-shadow:0 0 0 1px white}
+.foot{border-top:1px solid var(--rule);padding-top:13px;margin-top:13px}
+details{margin-top:13px;font-size:14px}
+summary{color:var(--green);font-weight:600;cursor:pointer;padding:5px 0}
+.tablewrap{overflow-x:auto;max-width:100%;margin:10px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+td,th{text-align:right;padding:9px 10px;border-bottom:1px solid var(--rule);font-weight:400}
+th{font-size:13px;color:var(--muted);background:var(--fog);font-weight:600}
+tr>:first-child{text-align:left}
+tr:last-child td{border-bottom:none}
+.download{font-size:13px;padding:5px 12px;color:var(--green)}
+.train{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(220px,1fr);gap:32px}
+#curve{width:100%;display:block;touch-action:pan-y;overflow:visible}
+#curve text{font-family:inherit}
+.legend{gap:22px;flex-wrap:wrap}
+.legend span{display:flex;gap:6px;align-items:center}
+.line{width:18px;border-bottom:3px solid var(--green);display:inline-block}
+.line.before{border-bottom:2px dashed #93532a}
+#cursor{width:100%;accent-color:var(--green);cursor:ew-resize;margin:4px 0 9px}
+#epochLabel{font-weight:600;font-size:16px}
+.epochinfo{padding:13px 16px;background:#eff7f5;border:1px solid #d0e7e1;border-radius:9px;margin-top:3px;line-height:1.6}
+.epochinfo .row{gap:4px;flex-wrap:wrap}
+#value{color:var(--green);font-size:19px;font-weight:650}
+.runtime{border-left:1px solid var(--rule);padding-left:24px}
+.runtime dl{margin:8px 0 14px}
+.runtime dl div{display:flex;justify-content:space-between;border-bottom:1px solid var(--rule);padding:10px 0;gap:8px}
+dt{color:var(--muted);font-size:14px}
+dd{margin:0;font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:15px 0 10px}
+.chips button{font-weight:650;font-size:19px;min-width:0;padding:5px 6px 8px;line-height:1.3;color:#4c646a}
+.chips button span{display:block;text-align:left;font-size:11px;font-weight:500;color:inherit}
+.chips button[aria-pressed=true]{background:#d4eee6;border-color:#488878;color:#075e53}
+.elements .row{flex-wrap:wrap;margin-top:4px}
+.plain{padding:2px 3px;color:var(--green);font-size:13px;border:none}
+.plain + .plain{margin-left:14px}
+.subnet{padding:19px 22px;border-radius:10px;background:#f0f6f6}
+.amount b{font-size:29px;letter-spacing:-.04em}
+#prune{color:var(--green);font-size:15px;font-weight:600;text-align:right;white-space:nowrap}
+#bar{display:flex;height:13px;background:#d7e1e4;overflow:hidden;border-radius:4px;margin:12px 0 8px}
+#bar span{display:block;height:100%}
+.keys{display:flex;flex-wrap:wrap;gap:5px 16px;margin-bottom:12px;font-size:12px}
+.keys b{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px}
+code,pre{font:13px/1.65 ui-monospace,"SF Mono",Consolas,monospace}
+pre{background:var(--ink);padding:16px 18px;border-radius:8px;overflow:auto;color:#def9f2;margin:10px 0}
+code{overflow-wrap:anywhere;color:#1c4b56}
+#usage{margin-top:12px}
+.mdgrid{display:grid;grid-template-columns:1.15fr 1fr;gap:25px}
+.mdgrid>div{min-width:0}
+.mdbox{background:#f1f6fb;padding:18px;border-radius:10px}
+.mdmarks{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:11px}
+.mdmarks b{display:block;font-size:23px;line-height:1.2}
+.mdmarks span{font-size:12px;color:var(--muted)}
+footer{padding:8px 0 28px;overflow-wrap:anywhere;color:var(--muted);font-size:13px}
+footer details{border:0}
+@media(max-width:920px){
+ .head-main{align-items:flex-start;flex-direction:column;gap:25px;padding:27px 0}
+ .stats>div:first-child{border:none;padding:0}
+ .navlinks{gap:15px}.train{grid-template-columns:1fr}.runtime{padding:0;border:none}
+ .grid2,.mdgrid{grid-template-columns:1fr;gap:10px}
+ .section-head{align-items:flex-start}.metric{padding:12px 0}
+ .metric+.metric{border-top:1px solid var(--rule)}
+ .runtime dl{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+}
+@media(max-width:620px){
+ .wrap{padding:0 13px}
+ nav{align-items:flex-start;flex-direction:column;gap:9px;padding:11px 0}
+ .navlinks{font-size:13px;gap:0;justify-content:space-between;width:100%}
+ .head-main{padding:21px 0 23px;gap:20px}
+ .stats{gap:0;width:100%;justify-content:space-between}
+ .stats>div{padding-left:11px}.stats b{font-size:21px}.stats b small{font-size:13px}.stats span{font-size:12px}
+ .head-main p{font-size:14px}
+ h1{font-size:35px}.titleline{gap:12px}.tag{font-size:12px}
+ main.wrap{padding-top:13px}
+ section{padding:18px 15px;margin-bottom:13px;border-radius:11px}
+ h2{font-size:20px}.section-head{margin-bottom:13px;gap:13px}
+ .filters{width:100%;gap:8px}
+ .pills{width:100%;justify-content:space-around}.pills button{font-size:13px;flex:1;padding:7px 4px}
+ .filters select{width:100%}.filters .download{padding:7px;width:100%}
+ .banner{display:grid;grid-template-columns:1fr;gap:9px;padding:12px 0}
+ .banner div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+ .banner b{font-size:15px}.signal{padding:3px 6px;font-size:12px}.compare .row,.axis{font-size:12px;gap:3px;flex-wrap:wrap}
+ .delta{font-size:14px}.metric h3 small{font-size:12px}
+ .runtime dl{grid-template-columns:1fr}
+ .chips{gap:6px;grid-template-columns:repeat(6,minmax(0,1fr))}
+ .chips button{padding:4px 4px 6px;font-size:17px}
+ .subnet{padding:13px 12px}
+ .amount{gap:5px;flex-wrap:wrap}
+ .amount b{font-size:25px}
+ .mdmarks{gap:14px}.mdmarks b{font-size:21px}
+ .detailtext{font-size:13px}
+ .train{gap:18px}
+}
+@media print{
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body{background:white}.wrap{padding:0}
+ nav,.download,#cursor,.plain{display:none}.head-main{padding:14px}
+ .grid2{grid-template-columns:1fr 1fr;gap:18px}section{padding:15px;break-inside:avoid}h2{font-size:19px}
+ .caption,.detailtext{font-size:12px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <nav>
+   <div class="brand">
+    <svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true" fill="none"><path d="M5 12L15 5L26 12L23 25L9 26Z M5 12L23 25M26 12L9 26" stroke="#8ad9bf" stroke-width="1.6"/><g fill="#d3f5ef"><circle cx="5" cy="12" r="3.6"/><circle cx="15" cy="5" r="3.6"/><circle cx="26" cy="12" r="3.6"/><circle cx="23" cy="25" r="3.6"/><circle cx="9" cy="26" r="3.6"/></g></svg>
+    MolNex <small>GENERAL FF &nbsp; 22</small>
+   </div>
+   <div class="navlinks"><a href="#qm">独立验证</a><a href="#training">训练记录</a><a href="#weights">参数裁剪</a><a href="#native">原生验证</a><a href="#error">误差分析</a></div>
+  </nav>
+  <div class="head-main">
+   <div>
+    <div class="titleline"><h1>B8-M-R1</h1><span class="tag">架构冻结 · 训练完成</span></div>
+    <p>每种分子图离线推断一次，MD 只读原生参数。R1 作为候选保留，默认版本不变。</p>
+   </div>
+   <div class="stats">
+    <div><b>37.69 <small>M</small></b><span>模型参数</span></div>
+    <div><b>24 <small>/ 24</small></b><span>单卡训练轮数</span></div>
+    <div><b>1,152</b><span>独立验证骨架</span></div>
+   </div>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+<noscript>此页需要 JavaScript。所有结果也可在同一份报告中的 RESULTS.md 查看。</noscript>
+<section id="qm">
+ <div class="section-head">
+  <h2 data-n="01">独立量化验证</h2>
+  <div class="filters">
+   <select id="cohort" aria-label="验证样本"></select>
+   <div class="pills" aria-label="对照模型" role="group">
+    <button id="pilot" type="button" aria-pressed="true">8 轮 B8-M</button>
+    <button id="prior" type="button" aria-pressed="false">B7-S / B5-all</button>
+   </div>
+  </div>
+ </div>
+ <div class="banner" id="verdict" aria-live="polite"></div>
+ <div class="grid2" id="forest"></div>
+ <p class="caption" id="cohortDescription"></p>
+ <p class="caption foot">相对所选对照，圆点为 R1 减对照的平均误差差值，横线为按骨架配对重采样 4,096 次的 95% 区间。负值代表误差下降。区间全在零以下表示误差下降，全在零以上表示上升，跨零或碰零为未定。两项均下降才判定改善。各项区间未经多重比较校正。</p>
+ <details><summary>查看分子误差分布和逐例改善比例</summary><div id="metrics"></div></details>
+ <details><summary>为什么暂不替换默认权重</summary>
+ <p class="detailtext">主组中，有效点的电势误差下降，偶极变化未定。单负离子的偶极误差上升。288 个第二构象共用原表时，有效点偶极误差上升，完整物理表两项误差均上升。下表固定以 8 轮 B8-M 为对照，不随上方选择切换。</p>
+ <div id="shift"></div>
+ <p class="caption">事后分析。对每个骨架分别算两帧的 R1 减 B8-M 误差，再取第二帧减原构象。正值代表 R1 的相对表现变差。按 288 个骨架配对重采样，不计入验收。电势单位为 kcal/(mol·e)，偶极为 D。</p>
+ </details>
+</section>
+<section id="training">
+ <div class="section-head">
+  <h2 data-n="02">A100 训练记录</h2>
+  <div class="filters">
+   <select id="variable" aria-label="训练曲线指标"></select>
+   <button type="button" id="save" class="download">下载逐轮 CSV ↓</button>
+  </div>
+ </div>
+ <div class="train">
+  <div>
+   <div class="legend caption"><span><i class="line"></i>R1 每轮记录</span><span id="oldLine"><i class="line before"></i>B8-M 原 8 轮</span></div>
+   <svg id="curve" role="img" aria-label="训练记录曲线"></svg>
+   <input type="range" id="cursor" aria-label="选择轮次" min="0" step="1" max="24" value="24">
+   <div class="epochinfo" aria-live="polite">
+    <div class="row"><span id="epochLabel"></span><span id="value"></span></div>
+    <p id="epochNote" class="caption"></p>
+   </div>
+  </div>
+  <div class="runtime"><h3>单卡 A100 PCIe · 80 GB</h3><dl id="machine"></dl><p id="trainNote" class="caption"></p></div>
+ </div>
+ <p class="caption foot">监控集有 14,450 条同源记录。R1 从相同先验重新训练，分项和初始状态可用下拉框查看。相对 8 轮版本，学习率轨迹、轮数和 400 条键长异常样本的处理均有变化。按训练前约定取最后一步 110,760，不使用量化结果选轮次。</p>
+ <p class="detailtext" id="fitgap"></p>
+ <details><summary>查看作业、TTL 和资源回收</summary><div id="ledger"></div></details>
+</section>
+<section id="weights">
+ <div class="section-head">
+  <h2 data-n="03">按元素与物理项裁剪</h2>
+  <div class="filters"><select id="profile" aria-label="选择读出"></select></div>
+ </div>
+ <div class="grid2">
+  <div class="elements">
+   <div class="row"><h3>体系包含的元素</h3><div><button id="hcno" class="plain">仅 HCNO</button><button id="all" class="plain">全选</button></div></div>
+   <div id="elements" class="chips" role="group" aria-label="体系元素"></div>
+   <p class="caption" id="example"></p>
+  </div>
+  <div class="subnet" aria-live="polite">
+   <div class="amount"><b id="count"></b><span id="prune"></span></div>
+   <div class="caption" id="size"></div>
+   <div id="bar"></div>
+   <div id="keys" class="keys"></div>
+   <p id="usage" class="detailtext"></p>
+   <details><summary>所需权重文件</summary><code id="files"></code></details>
+  </div>
+ </div>
+ <p class="caption foot" id="equivalence"></p>
+ <details><summary>如何只导出逐原子固定电荷</summary>
+  <p class="detailtext">从 Medium 完整包解压目录运行。下面固定使用 7,800 原子的 HCNO 例子。命令行读取请求中的分子，自动选择元素，网页上的试选不改变请求文件。</p>
+  <pre>python src/slice_medium.py examples/box-table.json work/hcno --model b8m
+python src/export_system.py examples/box-table.json work/table --weights work/hcno --model b8m
+python src/bind_charges.py work/table examples/box/system.data examples/box-types.json work/charged.data</pre>
+  <p class="detailtext">可核查 <code>records/charges.tsv</code>。原生引擎可使用写回的数据文件，或在原体系读入后加载 <code>native/charges.in</code>，二者选其一。新体系需提供明确原子映射并核对拓扑、键级、质子化状态、单位和 1–4 缩放。</p>
+ </details>
+</section>
+<section id="native">
+ <div class="section-head"><h2 data-n="04">LAMMPS 原生验证</h2><span class="caption">22 Jul 2025 Update 4 · real 单位</span></div>
+ <div class="mdgrid">
+  <div><h3>7,800 原子 · 周期短轨迹</h3><div id="runs"></div>
+   <p class="caption">每条轨迹 4,000 步 NVT 和 4,000 步 NVE，步长 0.25 fs。报告最大 NVE 漂移，限值 0.002 kcal/(mol·atom)。</p>
+  </div>
+  <div class="mdbox"><div class="mdmarks" id="mass"></div>
+   <p class="detailtext" id="scale"></p><p class="caption foot" id="parity"></p>
+  </div>
+ </div>
+ <p class="caption foot">大盒子由 4 种分子重复复制，单点只检验编号、表映射和原生能量与力。2 ps 轨迹不能证明长时间稳定性或物性精度。通用周期多极和极化组合尚未验证。旧版默认路径保持不变。</p>
+ <details><summary>查看 5 轮交替顺序的单线程 MD 计时</summary><div id="timing"></div><p class="caption">使用相同的 7,800 原子坐标和初始速度，PPPM 10⁻⁵。每次预热 32 步，记录之后 128 步的每步耗时。取 5 次中位数，未计入启动和建表。移除电荷值后，三个点电荷算例的输入一致。共享 CPU 存在负载波动。</p></details>
+ <details><summary>查看非周期多极、极化与穿透的原生数值复核</summary><div id="switches"></div>
+ <p class="caption">每条路径均与独立实现对照，仅覆盖指定的拓扑、开关和构型。能量和力差分别以 kcal/mol 和 kcal/(mol·Å) 计。</p></details>
+</section>
+<section id="error">
+ <div class="section-head"><h2 data-n="05">固定电荷的误差下限</h2>
+ <div class="filters"><select id="bounds" aria-label="选择下限样本"><option value="shared">288 对 · 两帧共表</option><option value="matched_source">288 个 · 配对原构象</option><option value="independent">1,152 个 · 独立主组</option></select></div></div>
+ <div id="limits"></div><p class="caption">只用于诊断。直接用每个量化目标求解最小二乘下限，依次固定净电荷、等价原子，再对两帧共用一张表。数值为每个分子的帧间均方根再取分子均值。比值按总平方误差计算。两项理想电荷是分别求出的，可能幅度极大，不能直接用于 MD。剩余误差还受到输入信息、标签、训练与容量的共同影响。</p>
+ </section>
+<section id="pairs">
+ <div class="section-head"><h2 data-n="06">分子间的近距离静电</h2></div>
+ <p class="detailtext" id="separation"></p>
+ <div id="distance"></div>
+ <p class="caption">按不同分子最近原子间距分组，各组内按分子对等权计算 R1 的静电 MAE，单位 kcal/mol。分子对可跨组。末列是球形穿透误差小于物理单极的分子对比例。此处比较静电分项，仍需检验与其他势能项的配合。</p>
+ <details><summary>查看 8 轮版、R1、固定 LJ 总能与同源留出对照</summary><div id="contact"></div></details>
+</section>
+<footer>
+ <div>MolNex　/　B8-M-R1　·　静态分子图　·　仅在本地读取内嵌数据</div>
+ <details><summary>训练和权重 SHA-256</summary><div id="stamps"></div></details>
+</footer>
+</main>
+<script id="data" type="application/json">__RUN_DATA__</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const d=JSON.parse(el("data").textContent);
+const write=(id,text)=>{el(id).textContent=text};
+const put=(id,html)=>{el(id).innerHTML=html};
+const f=(x,n=5)=>Number(x).toFixed(n).replace("-","−");
+const delta=(x,n=5)=>(x>0?"+":"")+f(x,n);
+const number=x=>Math.round(x).toLocaleString("en-US");
+const pc=x=>f(100*x,1)+"%";
+const exp=x=>x===0?"0":x.toExponential(2).replace("e-","e−");
+const add=(id,key,label)=>el(id).add(new Option(label,key));
+function table(columns,rows) {
+ const line=(values,t)=>"<tr>"+values.map(v=>`<${t}>${v}</${t}>`).join("")+"</tr>";
+ return '<div class="tablewrap"><table><thead>'+line(columns,"th")+"</thead><tbody>"+rows.map(v=>line(v,"td")).join("")+"</tbody></table></div>";
+}
+const metric=["电势 RMSE","偶极误差"];
+const path=["有效点电荷","完整物理表"];
+const names={r1:"R1 有效点",r1_full:"R1 完整物理",b8m:"B8-M 有效点",b8m_full:"B8-M 完整物理",b7s:"B7-S",b5all_full:"B5-all"};
+const primary=["independent","matched_source","second","two_frame_mean"];
+const grouped=name=>[name,...[-1,0,1].map(q=>name+"/q="+q),name+"/homo=positive",name+"/homo=nonpositive"];
+const items=[...primary,...grouped("independent").slice(1),...grouped("second").slice(1),...Object.keys(d.group_names).filter(k=>!primary.includes(k)).sort()];
+for(const name of items) {
+ if (!Object.hasOwn(d.panels,name)) continue;
+ const [group,tag]=name.split("/");
+ let label=d.group_names[group];
+ if (tag) {
+   if(tag.startsWith("q=")) label+= " · 净电荷 "+tag.slice(2).replace("-","−").replace(/^1$/,"+1");
+   else label+=tag.endsWith("=positive")?" · HOMO > 0":" · HOMO ≤ 0";
+ }
+ add("cohort",name,label+"　"+number(d.panels[name].count));
+}
+const verdict=c=>{
+ const effect=i=>c.upper[i]<0?"下降":c.lower[i]>0?"上升":"未定";
+ const a=effect(0),b=effect(1);
+ return a===b?"两项均"+a:"电势"+a+"，偶极"+b;
+};
+let older=false;
+function comparison() {
+ const group=el("cohort").value;
+ const sub=d.panels[group];
+ const tiny=group.endsWith("/homo=positive");
+ const keys=older?[["r1","b7s"],["r1_full","b5all_full"]]:[["r1","b8m"],["r1_full","b8m_full"]];
+ const diff=keys.map(([a,b])=>sub.paired[a+"-minus-"+b]);
+ el("pilot").setAttribute("aria-pressed",!older);
+ el("prior").setAttribute("aria-pressed",older);
+ put("verdict",diff.map((c,j)=>`<div><b>${path[j]}</b><span class="signal ${tiny?'':c.both?'on':c.lower.some(v=>v>0)?'worse':''}">${tiny?"仅列个案":verdict(c)}</span></div>`).join("")+`<span class="caption">每个骨架一票 · n = ${number(sub.count)}</span>`);
+ let blocks="";
+ for(let j=0;j<2;j++) {
+  const maxVal=Math.max(1e-7,...diff.flatMap(c=>[Math.abs(c.lower[j]),Math.abs(c.upper[j]),Math.abs(c.mean[j])]));
+  const range=Number((maxVal*1.12).toPrecision(2));
+  const pct=x=>50+x*50/range;
+  const digits=Math.max(3,2-Math.floor(Math.log10(range)));
+  blocks+=`<div class="metric"><h3>${metric[j]} <small>${j?"D":"kcal/(mol·e)"}　·　越小越好</small></h3>`;
+  for (let i=0;i<2;i++) {
+   const c=diff[i], [a,b]=keys[i], cls=tiny?"unproven":c.upper[j]<0?"ok":c.lower[j]>0?"worse":"unproven";
+   const lo=pct(c.lower[j]),hi=pct(c.upper[j]);
+   const change=`${f(sub.values[b].mean[j])} → ${f(sub.values[a].mean[j])}`;
+   blocks+=`<div class="compare">
+    <div class="row"><strong>${path[i]}</strong><span class="delta ${cls}">${delta(c.mean[j])}</span></div>
+    <div class="rail ${cls}" aria-hidden="true"><span class="range" style="left:${lo}%;width:${tiny?0:hi-lo}%"></span><span class="dot" style="left:${pct(c.mean[j])}%"></span></div>
+    <div class="row muted"><span>${change}</span><span>${tiny?"样本过少，省略区间":"["+delta(c.lower[j])+", "+delta(c.upper[j])+"]"}</span></div>
+   </div>`;
+  }
+  blocks+=`<div class="axis foot"><span>−${f(range,digits)}</span><span>0</span><span>+${f(range,digits)}</span></div></div>`;
+ }
+ put("forest",blocks);
+ const desc={
+  independent:"新主组为 19–34 个原子的分子，净电荷 −1、0、+1 各 384 个。PBE0 电势取 1.6 倍范德华半径面，偶极取误差向量的模。",
+  matched_source:"这 288 个骨架取自主组，此处只评估配对的原构象。",
+  second:"使用同一张静态表。第二构象的重原子 RMSD 至少为 0.2 Å，量化参考单独计算。",
+  two_frame_mean:"将每个图的原构象和第二构象等权平均后，再按骨架比较。两帧使用同一张表。"
+ };
+ write("cohortDescription",(tiny?"这组仅有一至两个骨架。只列均值差，不做总体推断。":desc[group]|| (group.includes("/")?"按净电荷或最高占据轨道能量分组的补充诊断，不能替代全样本判定。":"历史面板，仅用于复核，不并入本次独立主组。"))+" 数字从对照指向 R1。");
+ let rows=[];
+ keys.forEach(([a,b],j)=>{
+   for(const m of [b,a]){
+    const v=sub.values[m];
+    rows.push([names[m],...[...v.mean,...v.p90].map(x=>f(x)),m===a?pc(diff[j].both_better):"—"]);
+   }
+ });
+ put("metrics",table(["模型","电势均值","偶极均值","电势 P90","偶极 P90","两项逐例下降"],rows));
+}
+el("pilot").onclick=()=>{older=false;comparison()};
+el("prior").onclick=()=>{older=true;comparison()};
+el("cohort").onchange=comparison;
+comparison();
+
+const spanCI=(v,j)=>delta(v.mean[j])+" ["+delta(v.lower[j])+", "+delta(v.upper[j])+"]";
+put("shift",table(["两帧差值的变化","电势均值 [95% 区间]","偶极均值 [95% 区间]"],
+ ["r1-minus-b8m","r1_full-minus-b8m_full"].map((key,i)=>[path[i],spanCI(d.transfer[key],0),spanCI(d.transfer[key],1)])));
+const tr=d.training, h=d.history, last=h.length-1;
+const variables=[
+ ["score","联合监控值","",5],
+ ["point_esp","有效点 · 电势","",5],["point_dipole","有效点 · 偶极","",5],["point_charge","有效点 · 电荷","",5],
+ ["esp","物理表 · 电势","",5],["dipole","物理表 · 偶极","",5],["charge","物理表 · 电荷","",6],
+ ["dipole_atom","物理表 · 原子偶极","",6],["quadrupole_atom","物理表 · 原子四极","",6],["log_width","物理表 · 价层指数对数","",6],
+ ["throughput","吞吐量","个分子/s",1],["utilization","GPU 利用率","%",2],["power","板卡功率","W",1],["peak","张量分配峰值","GiB",2],["lr","轮末学习率","",8]
+];
+variables.forEach(([k,name])=>add("variable",k,name));
+el("cursor").max=last;el("cursor").value=last;
+let chart;
+function curve(){
+ const svg=el("curve"), W=Math.max(260,svg.getBoundingClientRect().width), H=W<450?210:246;
+ const key=el("variable").value, [,title,unit,precision]=variables.find(([k])=>k===key);
+ const index=tr.metric_names.indexOf(key);
+ const metricValue=r=>(index>=0?r.val[index]:r[key]);
+ const xs=h.map(metricValue), prev=metricValue(d.pilot);
+ const hasPrev=Number.isFinite(prev), first=hasPrev?0:1;
+ const prior=(hasPrev||key==="lr")?d.previous.slice(0,last+1).map(metricValue):[];
+ const active=Math.min(last,Math.max(first,Number(el("cursor").value)));
+ el("cursor").min=first;el("cursor").value=active;
+ el("oldLine").style.display=prior.length?"flex":"none";
+ const values=xs.slice(first);
+ if(prior.length)values.push(...prior.slice(first));
+ if (hasPrev)values.push(prev);
+ const min=Math.min(...values),max=Math.max(...values);
+ const span=max-min||Math.max(1,Math.abs(min)*0.06);
+ const pad=Math.min(min,span*0.13);
+ const lo=min-pad,hi=max+span*0.13;
+ const left=key==="lr"?72:61,right=W-15,top=22,bottom=H-29;
+ const x=i=>left+(i-first)*(right-left)/(last-first);
+ const y=v=>bottom-(v-lo)*(bottom-top)/(hi-lo);
+ const format=v=>key==="lr"?v.toExponential(1):f(v,Math.max(0,Math.min(precision,2-Math.floor(Math.log10(span)))));
+ let inner="";
+ const line=(a,b,c,e,col,dash="")=>`<line x1="${a}" x2="${c}" y1="${b}" y2="${e}" stroke="${col}" stroke-dasharray="${dash}"/>`;
+ const label=(a,b,txt,alignment)=>`<text x="${a}" y="${b}" font-size="12" fill="#536774" text-anchor="${alignment}">${txt}</text>`;
+ for(let i=0;i<=4;i++) {
+  const v=lo+(hi-lo)*i/4;
+  inner+=line(left,y(v),right,y(v),"#dbe6e8")+label(left-8,y(v)+4,format(v),"end");
+ }
+ const ticks=new Set([first,last]);
+ for(let i=W<450?6:4;i<last;i+=W<450?6:4)ticks.add(i);
+ for(const i of ticks) inner+=label(x(i),H-8,i,"middle");
+ if(hasPrev && last>8)inner+=line(x(8),y(prev),right,y(prev),"#ba9278","2 4");
+ if(prior.length) {
+  const pts=prior.slice(first).map((v,i)=>x(first+i)+","+y(v)).join(" ");
+  inner+='<polyline fill="none" stroke="#9b4a21" stroke-width="1.8" stroke-dasharray="5 3" points="'+pts+'"/>';
+  inner+='<circle cx="'+x(prior.length-1)+'" cy="'+y(prior.at(-1))+'" r="4" fill="#9b4a21"/>';
+ }
+ const points=xs.slice(first).map((v,i)=>x(i+first)+","+y(v)).join(" ");
+ inner+=`<polyline points="${points}" fill="none" stroke="#077161" stroke-width="2.4" stroke-linejoin="round"/>`;
+ for(let i=first;i<=last;i++)inner+=`<circle cx="${x(i)}" cy="${y(xs[i])}" r="2.8" fill="#077161"/>`;
+ inner+=line(x(active),top,x(active),bottom,"#789ca0","2 2");
+ inner+=`<circle cx="${x(active)}" cy="${y(xs[active])}" r="5.7" stroke="white" stroke-width="2" fill="#073f4e"/>`;
+ svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+ svg.innerHTML=inner;
+ svg.setAttribute("aria-label",`${title}，第 ${first} 轮到第 ${last} 轮，轮次从左到右`);
+ chart={left,right,first};
+ const e=h[active];
+ write("epochLabel",active?"第 "+active+" 轮 · "+number(e.step)+" 步":"初始化 · 0 步");
+ write("value",f(xs[active],precision)+(unit?" "+unit:""));
+ const ref=active<prior.length?prior[active]:prev;
+ const when=active<prior.length?"旧版同轮":"旧版终值";
+ if (Number.isFinite(ref)) {
+    write("epochNote",title+"　/　"+when+" "+f(ref,precision)+"　/　差值 "+delta(xs[active]-ref,precision));
+ }else write("epochNote",`本轮训练窗口 ${f(e.duration,1)} 秒　/　GPU ${f(e.utilization,2)}%　/　${f(e.power,1)} W`);
+}
+el("variable").onchange=curve;
+el("cursor").oninput=curve;
+function pointAt(e){
+ const x=e.clientX-el("curve").getBoundingClientRect().left;
+ const pos=Math.max(0,Math.min(1,(x-chart.left)/(chart.right-chart.left)));
+ const step=chart.first+Math.round(pos*(last-chart.first));
+ if(step!==Number(el("cursor").value)){el("cursor").value=step;curve()}
+}
+el("curve").onpointerdown=pointAt;
+el("curve").onpointermove=e=>{if(e.buttons)pointAt(e)};
+window.addEventListener("resize",curve);
+curve();
+const machine=[
+ ["训练窗口 · GPU",f(tr.utilization,2)+"%"],
+ ["训练吞吐",number(tr.throughput)+" 个分子/s"],
+ ["张量分配峰值",f(tr.peak_gib,2)+" GiB"],
+ ["设备采样峰值",f(d.gpu.process_peak_mib/1024,2)+" GiB"],
+ ["累计训练样本",number(tr.examples)+" 条次"],
+ ["本轮作业 GPU 分配",f(d.hardware.gpu_hours,3)+" 卡时"]
+];
+put("machine",machine.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""));
+write("trainNote",`每轮 2,438,320 条，FP64 融合 AdamW。训练窗口统计来自 ${number(tr.samples)} 次设备采样。GPU 分配含校准与 TTL。`);
+const lowest=h.slice(1).reduce((a,b)=>a.score<b.score?a:b);
+write("fitgap","R1 和 8 轮版各自的末轮训练集回算值相差 "+delta(d.replay.train.score-d.pilot.train_score)+"，同一监控集的差值为 "+delta(h[last].score-d.pilot.score)+"。R1 监控值在第 "+lowest.epoch+" 轮最低，末轮比最低值高 "+f((h[last].score/lowest.score-1)*100,2)+"%。");
+const jobs=Object.values(d.hardware.records).map(j=>[j.id,j.state,j.requested_gpu,j.requested_cpu,f(j.reservation_s/60,2),j.retained_seconds===null?"—":f(j.retained_seconds,2)]);
+put("ledger",table(["作业","状态","GPU","CPU","占用 / 分钟","保留 / 秒"],jobs)+`<p class="caption">成功和失败 TTL 都是 1 分钟。${d.hardware.released} 个作业已确认 Pod 删除。第一个纯 CPU 作业无产出，取消后重启，验证样本与方法保持不变。独立验证分配 ${f(d.hardware.verification_cpu_hours,2)} 核时，不含本地工作区。</p>`);
+el("save").onclick=()=>{
+ const keys=["epoch","step","score",...tr.metric_names,"lr","throughput","peak","utilization","power","duration"];
+ const rows=h.map(r=>[r.epoch,r.step,r.score,...r.val,r.lr,r.throughput,r.peak,r.utilization,r.power,r.duration].join(","));
+ const link=document.createElement("a");
+ link.download="B8-M-R1-epochs.csv";
+ link.href=URL.createObjectURL(new Blob([[keys.join(","),...rows,""].join("\r\n")],{type:"text/csv"}));
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+};
+
+const model=d.model;
+const options={
+ effective:["有效点电荷","通用固定电荷表。多极、穿透、极化全关，适用于已有固定拓扑和非静电参数的体系。"],
+ point:["物理单极","单独使用物理电荷。可在相同的物理单极基准上另选球形穿透。"],
+ cloud:["物理单极 + 球形穿透","周期体系可导出标准或紧凑穿透表。关闭永久多极和极化。"],
+ dipole:["永久多极 · 至偶极","只切出一阶所需系数与物理单极。原生实现限已支持的弯曲 XH₂ 非周期示例。"],
+ quadrupole:["永久多极 · 至四极","含物理单极、局部偶极和四极系数。原生实现限已支持的非周期示例。"],
+ response:["物理单极 + 极化响应","仅限支持的中性小分子。另需 response.pt，16,519 个参数，独立计数。原生引擎计算诱导。"],
+ physical:["完整物理表 · 量化评估","包含物理单极、局部矩和电子密度，用于完整物理评估。通用周期引擎尚无该组合的直接接口。"],
+ joint:["全部读出 · 研究对照","同时保留有效点电荷和完整物理表。这里显示模型读出规模，MD 仍按实际请求导出一组受支持的参数。"]
+};
+Object.entries(options).forEach(([k,v])=>add("profile",k,v[0]));
+const chips=Object.keys(model.elements);
+const defaults=["1","6","7","8"];
+let selected=new Set(defaults);
+for(const z of chips){
+ const button=document.createElement("button");
+ button.id="z"+z;button.type="button";button.innerHTML=`<span>${z}</span>${model.elements[z]}`;
+ button.setAttribute("aria-label",model.elements[z]);
+ button.onclick=()=>{if(selected.has(z)){if(selected.size>1)selected.delete(z)}else selected.add(z);showSize()};
+ el("elements").appendChild(button);
+}
+function showSize(){
+ for(const z of chips) {
+  const button=el("z"+z);
+  button.setAttribute("aria-pressed",selected.has(z));
+  button.disabled=selected.size===1 && selected.has(z);
+ }
+ const active=chips.filter(z=>selected.has(z)), key=el("profile").value;
+ const parts=[["shared.pt"],active.map(z=>"z"+z+".pt"),model.profiles[key]];
+ const names=parts.flat();
+ const sum=(files,by)=>files.reduce((a,k)=>a+model.files[k][by],0);
+ const count=sum(names,"parameters");
+ const n=model.tested[active.join(",")];
+ const data=parts.map(p=>sum(p,"parameters"));
+ const colors=["#0c4157","#0c8c79","#cd813a","#d7e1e4"];
+ const labels=["共享","按元素","读出","未载入"];
+ data.push(d.parameters-count);
+ write("count",number(count)+" 参数");
+ write("prune","减少 "+pc(1-count/d.parameters));
+ write("size",`${names.length} / ${Object.keys(model.files).length} 个主模型分片　·　${f(sum(names,"bytes")/1048576,2)} MiB`);
+ write("files",names.concat(key==="response"?["response.pt"]:[]).join("  ·  "));
+ put("bar",data.map((v,j)=>`<span style="background:${colors[j]};width:${100*v/d.parameters}%"></span>`).join(""));
+ put("keys",labels.map((label,j)=>`<span><b style="background:${colors[j]}"></b>${label} ${pc(data[j]/d.parameters)}</span>`).join(""));
+ write("example",n?`验证集包含 ${number(n)} 张恰好使用这组元素的图，8 种读出均已核对。`:"验证集中没有恰好使用这组元素的图。显示值按权重清单计算。");
+ write("usage",options[key][1]);
+}
+el("hcno").onclick=()=>{selected=new Set(defaults);showSize()};
+el("all").onclick=()=>{selected=new Set(chips);showSize()};
+el("profile").onchange=showSize;
+showSize();
+write("equivalence",`${model.combinations} 种元素组合，${number(model.count)} 张图。实际移除未选权重的 ${number(model.checks)} 次比较中，最大差为 ${exp(model.max_error)}。将 1,152 个不同分子的 30,949 个原子打乱编号后，导出电荷与量化评分用表的差异最多为 ${exp(Math.max(...Object.values(d.mapped).map(v=>v.maximum)))} e。按 FP64 文件大小计，未包含 Python 运行开销。可以切出权重不代表任意拓扑都有对应的原生实现。`);
+
+const md=d.native;
+put("timing",table(["毫秒 / 步","B7-S","R1 有效点","物理点","标准穿透","紧凑穿透"],[["中位数",...["b7s","effective","point","cloud","compact"].map(k=>f(d.timing.median_ms[k],3))],["范围",...["b7s","effective","point","cloud","compact"].map(k=>d.timing.ranges[k].map(v=>f(v,3)).join(" – "))]]));
+const checks=[["bent","弯曲分子多极与水响应"],["response","中性分子极化"],["penetration","球形穿透与反序排列"]];
+put("switches",table(["路径","输入数","帧或单点","最大能量差","最大力差"],checks.map(([k,name])=>{
+ const r=d.switches[k];
+ return [name,number(r.groups),number(r.frames),exp(r.energy),exp(r.force)];
+})));
+const labels={effective:"有效点",point:"物理点",cloud:"球形穿透",compact:"紧凑穿透"};
+put("runs",table(["形式","NVE 温度 / K","最大漂移"],Object.entries(labels).map(([name,text])=>{
+ const run=md.dynamics[name];
+ return [text,run.nve_temperature_range_K.map(v=>f(v,1)).join(" – "),exp(run.max_abs_drift_kcal_per_atom)];
+})));
+const big=md.scale.at(-1);
+put("mass",[[number(big.atoms),"单点原子数"],[big.inferences,"不同分子图"],[0,"MD 步内调用"]].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join(""));
+write("scale",`${number(big.molecules)} 个分子共用 4 张表。单批推断并导出耗时 ${f(big.timing.export.seconds,2)} 秒，拓扑绑定 ${f(big.timing.bind.seconds,2)} 秒，含启动和读写。`);
+write("parity",`先写入再复制与先复制再绑定相比，最大电荷差 ${exp(big.errors.charge)} e，最大力差 ${exp(big.errors.force)} kcal/(mol·Å)，最大能量差 ${exp(big.errors.energy)} kcal/mol。`);
+
+function limits(){
+ const values=d.bounds[el("bounds").value];
+ const rows=["esp","dipole"].map((k,i)=>{
+   const row=values[k];
+   return [metric[i],...["free","tied","static","r1"].map(x=>f(row.mean_root[x])),pc(row.mean_squared.static/row.mean_squared.r1)];
+ });
+ put("limits",table(["指标","固定净荷","+ 等价约束","+ 共表约束","R1 有效点","下限占比"],rows));
+}
+el("bounds").onchange=limits;limits();
+const cc=d.contacts;
+const contacts=[];
+for(const [version,info] of [["B8-M",cc.pilot],["R1",cc]]) {
+ for(const [label,k,m] of [["有效点","effective","b8m"],["物理单极","direct","b8m_direct"],["球形穿透","cloud","b8m_cloud"]]){
+   const totals=info.matched[m];
+   contacts.push([version+" "+label,f(info.scan.mae[k]),f(info.external.mae[k]),f(totals.electrostatic),f(totals.mae),f(totals.median),pc(totals.maximum/(440*totals.mae))]);
+ }
+}
+const gaps=[["lt2","&lt; 2"],["2to3","[2, 3)"],["3to4","[3, 4)"],["ge4","≥ 4"]].map(([code,label])=>{
+ const bin=cc.distances[code];
+ return [label,number(bin.n),number(bin.pairs),...["effective","direct","cloud"].map(m=>f(bin.mae[m])),pc(bin.better_cloud_pairs/bin.pairs)];
+});
+const ext=cc.external.mae;
+const earlier=cc.pilot.external.mae;
+write("separation","SPLINTER 上，R1 有效点相对 8 轮版的静电 MAE 变化 "+delta(ext.effective-earlier.effective)+" kcal/mol。固定 R1 权重，从物理单极切换到球形穿透，变化 "+delta(ext.cloud-ext.direct)+" kcal/mol。"+number(cc.external.better_cloud_pairs)+" / "+number(cc.external.pairs)+" 个分子对误差下降。");
+put("distance",table(["最短距离 / Å","构型数","分子对","有效点","物理单极","球形穿透","穿透优于单极"],gaps));
+const coverage=[];
+for(const [name,desc] of [["held","全部留出"],["clean","排除已用骨架"]]){
+ for(const [model,label] of [["b8m","有效点"],["b8m_full","完整物理"]]) {
+  const data=d.coverage[name], values=data.comparison[model].scaffold;
+  coverage.push([desc+" · "+label,number(data.scaffolds),...values.candidate.map(v=>f(v)),...values.mean_delta.map(v=>delta(v))]);
+ }
+}
+put("contact",table(["形式","扫描静电","SPLINTER 静电","匹配静电","匹配总能","绝对误差中位数","最大一例占比"],contacts)+'<p class="caption">前两列为 91 对和 8,793 对分子按对等权的静电 MAE。匹配集为三对分子的 440 个构型，固定 LJ，按构型等权。末两列为匹配总能的绝对误差中位数和最大一例占绝对误差之和的比例。能量单位 kcal/mol。</p>'+table(["同源留出","骨架","电势","偶极","Δ电势","Δ偶极"],coverage)+'<p class="caption">全量 643,430 条，排除已使用的骨架后有 212,496 条。按骨架等权，Δ 为 R1 减 8 轮 B8-M。此表使用训练同源参考，单独报告。</p>');
+put("stamps",[["架构","architecture"],["训练配置","key"],["末轮权重","source"],["分片清单","manifest"]].map(([k,v])=>`<p>${k}　<code>${d[v]}</code></p>`).join(""));
+</script>
+</body>
+</html>
