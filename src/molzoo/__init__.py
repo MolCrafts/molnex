@@ -16,4 +16,5 @@ this level; import a network from its subpackage, eagerly::
 * :mod:`molzoo.pinet` — PiNet2 (energy, dipole, polarizability products)
 * :mod:`molzoo.rondo` — Rondo, the learnable Class-I force field
 * :mod:`molzoo.byteff` — ByteFF (ByteFF-26 official weights)
+* :mod:`molzoo.general_ff` — frozen graph models for offline classical force fields
 """
