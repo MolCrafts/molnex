@@ -53,14 +53,15 @@
 | `dataset:themol/torsion-scan@1` | `shard-042` | THEMol 训练与开发 |
 | `dataset:themol/torsion-scan@1` | `shard-046` | 只用于独立留出，隔离检查需要时才获取 |
 
-起点 MolHub 里没有 SPICE。参照 `src/molhub/dataset/liqwat.py` 新增 `src/molhub/dataset/spice.py`，把它的 MANIFEST 纳入 `src/molhub/catalog.py` 的 `builtin_manifests()`，并加离线解析和来源锁定测试（不联网）。来源信息如下：
+SPICE 已在 MolHub `feat/fugue` 登记（`757fe45`）。若从更早的起点出发：参照 `src/molhub/dataset/liqwat.py` 新增 `src/molhub/dataset/spice.py`，把它的 MANIFEST 纳入 `src/molhub/catalog.py` 的 `builtin_manifests()`，并加离线解析和来源锁定测试（不联网）。来源信息如下：
 
 | SPICE 字段 | 值 |
 |---|---|
 | 文件与格式 | `SPICE-2.0.1.hdf5`，hdf5，37,479,271,148 字节 |
 | 来源 | `zenodo://10975225/SPICE-2.0.1.hdf5` |
 | DOI 与许可 | `10.5281/zenodo.10975225`，CC0-1.0 |
-| SHA-256 | `33a2cb88ca286f2a492bc0111db9b34bdff4baf044f6ea62893b6abe525f54c7` |
+| 平台摘要（manifest 钉住的） | `md5:bfba2224b6540e1390a579569b475510`（Zenodo 发布的，MolHub 约定原样照抄平台摘要） |
+| SHA-256（下载后单独核对） | `33a2cb88ca286f2a492bc0111db9b34bdff4baf044f6ea62893b6abe525f54c7` |
 
 先 `resolve` 并核对角色、哈希、大小和缓存空间，再按角色 `fetch`：
 
