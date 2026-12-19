@@ -374,8 +374,9 @@ class Derivative(nn.Module):
         return frame
 
 
-def _leaf_keys(frame: TensorDictBase) -> tuple[tuple[str, str], ...]:
-    """``(namespace, column)`` of every tensor column, from the two dict levels."""
+def _leaf_keys(frame: TensorDictBase) -> tuple[tuple[str, ...], ...]:
+    """The nested key of every tensor column, at any depth (``("topology", "atoms", "charge")``)."""
     return tuple(
-        (namespace, column) for namespace in frame.keys() for column in frame[namespace].keys()
+        key if isinstance(key, tuple) else (key,)
+        for key in frame.keys(include_nested=True, leaves_only=True)
     )
