@@ -32,7 +32,9 @@ export MOLNEX_OP_LIBRARY_PATH="${_molnex_ops}/molix:${_molnex_ops}/equivariance$
 # libstdc++, CXXABI_1.3.15), newer than the system one, on the loader path
 # before python starts — python loads the system libstdc++ first otherwise. The
 # compiler is the one the build recorded, so the runtime always matches it.
-_molnex_cxx="$(sed -n 's/^CMAKE_CXX_COMPILER:[A-Z]*=//p' "${_molnex_ops}/CMakeCache.txt" 2>/dev/null)"
+# A checkout without a build (a worktree) has no cache: an empty result, never a
+# failing substitution, which would end a job that sourced this under set -e.
+_molnex_cxx="$(sed -n 's/^CMAKE_CXX_COMPILER:[A-Z]*=//p' "${_molnex_ops}/CMakeCache.txt" 2>/dev/null || true)"
 if [ -n "${_molnex_cxx}" ] && [ -d "$(dirname "$(dirname "${_molnex_cxx}")")/lib64" ]; then
   export LD_LIBRARY_PATH="$(dirname "$(dirname "${_molnex_cxx}")")/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 fi
