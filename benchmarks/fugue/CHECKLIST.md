@@ -14,7 +14,7 @@
 - [x] 03. MolPy 过滤、身份与骨架、划分登记，验证隔离
   - molhub `feat/fugue` `bbc063a`（molpy/molrec 改为 GitHub commit 钉住，修掉坏的 `.venv-x86_64`，全套 2501 passed）、`548727e`（`molhub.dataset.fugue_pretrial` + `build_fugue_pretrial`，派生 `dataset:molcrafts/fugue-pretrial@1`，规则 `fugue-pretrial-split/1`，种子 `20261218`）。
   - 配额全满足：train PubChem 380 / THEMol-042 373；dev 256 / 252；holdout PubChem 351、THEMol-046 236、二肽 206。隔离复核：train/dev/holdout-pubchem 两两骨架交集 0；train/dev 与外部留出身份交集 0；无重复身份。THEMol 力号检查 corr 0.788（8655 段），力 = −∇E。两次重建输出字节一致。
-  - **2026-12-19 发现并修复派生缺陷**：同一身份的多条记录（两条 THEMol 扫描 / 多个 SPICE 组）只保留第一条的拓扑，后续记录却按自己的原子编号存坐标；拓扑检查对每条记录用它自己的图，所以没拦住。dev 分子 200 的 37 个构象里 13–36 键长 6.6 Å，初始 dev THEMol 能量 MAE 被拖到 1878 kcal/mol。修复：`MappedGraph.correspondence`（保元素与键型的图同构）把后续记录重排到第一条的原子顺序，再对最终拓扑做构象检查；networkx 升为直接依赖。molhub `c7ed2ee`。重建后分子表、排除表字节不变（划分与隔离不受影响），五个 npz 全变；全划分扫描无超共价极限的键（最长 C–I / Si–Cl / Si–Si）。修复后再次重建，七个输出的 SHA-256 与修复后第一次逐字节相同。
+  - **2026-12-19 发现并修复派生缺陷**：同一身份的多条记录（两条 THEMol 扫描 / 多个 SPICE 组）只保留第一条的拓扑，后续记录却按自己的原子编号存坐标；拓扑检查对每条记录用它自己的图，所以没拦住。dev 分子 200 的 37 个构象里 13–36 键长 6.6 Å，初始 dev THEMol 能量 MAE 被拖到 1878 kcal/mol（81 eV）。修复：`MappedGraph.correspondence`（保元素与键型的图同构）把后续记录重排到第一条的原子顺序，再对最终拓扑做构象检查；networkx 升为直接依赖。molhub `c7ed2ee`。重建后分子表、排除表字节不变（划分与隔离不受影响），五个 npz 全变；全划分扫描无超共价极限的键（最长 C–I / Si–Cl / Si–Si）。修复后再次重建，七个输出的 SHA-256 与修复后第一次逐字节相同。
 - [x] 04. 写 `fugue.md` spec，实现 Fugue（nn.Module、编译零 break）
   - molnex `feat/fugue`：`d080cab`（`Derivative` 只摘两层列的 detach 缺陷：嵌套的 `topology.atoms.charge` 在推理编译里造成 graph break，已修 + 回归测试）、`8e5ff4e`（`ConformerStore`、`ConformerObjective`）、`b82dbe5`（`molzoo.fugue`：CovalentGraphEncoder + 有界头 + molpot 六项，参数每分子一次、广播到 K 构象；1,303,195 参数）、`c0de9ba`（spec §4.1/§4.2 与代码一致，镜像到 docs）。
   - 单测：有限差分力、ghost 无力、刚体运动与原子置换不变、电荷守恒、同构象同能量、padded = 单独、每个参数有梯度、推理编译 1 图 0 break；x86 全套 4156 passed。
@@ -23,7 +23,7 @@
 - [x] 06. CPU FP64 数值验证，GH200 FP32 复现
   - `benchmarks/fugue/check_numerics.py`（真实 dev 批 6 分子 × 4 构象，含分子 200，参数扰动 0.02）。GH200 作业 6947953 全部 16 项通过：FP64 有限差分力 6.4e-8、损失方向导数 4.1e-9、刚体运动能量 3.4e-13 / 损失 4.0e-16、padded vs 单独 0；GH200 FP32 对 FP64：相对能量 1.4e-5、力 1.8e-6、损失 1.5e-6、梯度 2.5e-6。报告 `runs/fugue/gate-6947953/numerics.json`。
 - [x] 07. 小批过拟合、梯度、断点恢复
-  - 过拟合（GH200 作业 6947889，每源 4 个共 8 分子，K=8，lr 1e-3，400 步）：loss 0.80 → 0.020，能量 RMSE 6.15 → 1.29 kcal/mol，力 RMSE 19.3 → 4.09 kcal/(mol·Å)，平台即 Class-I 函数形式的下限。
+  - 过拟合（GH200 作业 6947889，每源 4 个共 8 分子，K=8，lr 1e-3，400 步）：loss 0.80 → 0.020，能量 RMSE 267 → 56 meV，力 RMSE 837 → 177 meV/Å，平台即 Class-I 函数形式的下限。
   - 断点恢复（作业 6948263，B=32 K=8，40 步直跑 vs 20 + 恢复 20）：参数相对差 2.5e-8，与两次直跑之间的 GPU 原子加非确定性 2.0e-8 同级；采样器与构象 RNG 状态逐字节相同。顺带修了恢复时 `map_location=cuda` 把 CPU RNG 状态搬上 GPU 的缺陷（CPU 上测不出来）。
 - [x] 08. 训练前优化门：剖析、批量标定、compiled 一致性
   - 编译：训练体与推理各 1 图 0 break；compiled vs eager 损失 1.4e-6、梯度 2.3e-6、推理力 1.1e-6。发现 `train.py` 直接用 `torch.compile` 时 `autograd.grad` 断图（`trace_autograd_ops` 只有 molix `Compiler` 打开），已改用 `Compiler(fullgraph=True, dynamic=False)`。
@@ -31,7 +31,7 @@
 - [x] 09. 学习率筛选与前期 100K 步联合训练（2026-12-19 /goal 取代任务书的 8 epoch：753 个训练分子 × 96/步 ≈ 12.7K epoch，必须靠 dev 选模 best.pt）
   - 学习率筛选（作业 6948274，B=96 K=16，每个 2000 步、余弦到 0，dev 每 1000 步）：dev 分数 3e-4 → 0.0869/0.0796；1e-3 → 0.0779/0.0879；3e-3 → 0.0860/0.0964。1e-3、3e-3 在 1000→2000 步训练误差继续降而 dev PubChem（骨架不相交）变差（1e-3：E 3.43→4.16），= 已开始过拟合。选 lr 3e-4（终点最好、仍在改进）；100K 步必然深度过拟合 753 个训练分子，选模靠 dev 的 best.pt，评估改为每 1000 步。
   - 100K 步正式运行 `runs/fugue/pretrial-100k-lr3e-4`（B=96 K=16，lr 3e-4，warm-up 5% + 余弦，AdamW wd 0，clip 1.0，种子 20261219，dev 每 1000 步）：20 分钟分段续训链 6948436→6948440（段 1 `fcb86f1` 到 38361 步，段 2 `9585ff1` 起无缝续上，段 3 `9585ff1` 于 11:13:40 到 100000 步；段 4、5 空转退出），收尾作业 6949514（评估 + 登记）依赖链尾。~45 步/s。
-  - 中途观察：dev 分数在 5000 步（warm-up 结束、lr 峰值）最好 0.0755（dev 两源平均 E RMSE 2.49 kcal/mol / F RMSE 6.64 kcal/(mol·Å)），之后训练误差持续下降（38K 步：train E 1.21 / F 3.95）而 dev 升到 ~0.12 = 753 个分子上的过拟合；best.pt 取 5000 步。
+  - 中途观察：dev 分数在 5000 步（warm-up 结束、lr 峰值）最好 0.0755（dev 两源平均 E RMSE 108 meV / F RMSE 288 meV/Å），之后训练误差持续下降（38K 步：train E 52 / F 171 meV、meV/Å）而 dev 升到 ~0.12 = 753 个分子上的过拟合；best.pt 取 5000 步。
 - [x] 10. 开发集选模，独立留出评估
   - 候选 = dev 分数最低的第 5000 步（`best.pt`）。`evaluate.py`（作业 6949514，只跑一次）：holdout PubChem E/F RMSE 3.78 / 8.68，THEMol-046 1.35 / 4.77（未见骨架 235 个：1.35 / 4.78），二肽 5.71 / 7.95；dev 2.49 / 6.64；未训练参照模型对应 21.1/50.5、4.9/38.8、33.2/51.3。推理（GH200 compiled）：训练批 5.5 ms（27.5 万构象/s），单构象 5.0 ms。全部数字：`runs/fugue/pretrial-100k-lr3e-4/evaluation.json`、[REPORT.md](REPORT.md)。
 - [x] 11. MolHub 本地版本登记与重新加载验收
