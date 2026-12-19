@@ -183,12 +183,13 @@ cmake --build build/csrc-$(uname -m) -j     # -> build/csrc-<arch>/equivariance/
 ```
 
 The loader searches `MOLNEX_EQUIVARIANCE_LIBRARY` (an explicit file), the
-directories of `MOLNEX_OP_LIBRARY_PATH` (`scripts/env/activate.sh` sets it)
-and `molrep/lib/`, where a wheel installs it. Without a CUDA device nothing
-is loaded; with one and no library, construction warns once and CUDA tensors
-cannot be evaluated until it is built. A deployed package that calls these
-operators records `molnex_equivariance` in its metadata (`molix.deploy`), and
-the C++ runtime loads the library before the package.
+directories of `MOLNEX_OP_LIBRARY_PATH` (`scripts/env/activate.sh`, a gitignored
+script present on cluster checkouts only, sets it) and `molrep/lib/`, where a
+wheel installs it. Without a CUDA device nothing is loaded; with one and no
+library, construction warns once and CUDA tensors cannot be evaluated until it
+is built. A deployed package that calls these operators records
+`molnex_equivariance` in its metadata (`molix.deploy`), and the C++ runtime
+loads the library before the package.
 
 Measured standing against cuEquivariance's kernels is recorded in
 `.claude/notes/notes.md` (topics `native-channelwise-csr` and

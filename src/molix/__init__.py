@@ -28,13 +28,13 @@ def _op_library_dirs() -> list[Path]:
     """Where the native op library is looked for, in order.
 
     Each directory of ``MOLNEX_OP_LIBRARY_PATH`` (``os.pathsep``-separated —
-    the variable molnex's C++ runtime reads too), then this package's ``lib/``,
-    where a wheel installs it.
+    the variable molnex's C++ runtime reads too), then ``lib/`` under each
+    directory of this package's ``__path__``. A wheel installs the library
+    there; an editable install puts it in site-packages while the sources stay
+    in ``src/``, and ``__path__`` lists both.
     """
     listed = os.environ.get("MOLNEX_OP_LIBRARY_PATH", "")
-    return [Path(d) for d in listed.split(os.pathsep) if d] + [
-        Path(__file__).resolve().parent / "lib"
-    ]
+    return [Path(d) for d in listed.split(os.pathsep) if d] + [Path(d) / "lib" for d in __path__]
 
 
 def _op_lib_path(library: str = "molnex_opLib") -> Path | None:

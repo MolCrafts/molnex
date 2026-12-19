@@ -170,3 +170,6 @@ csrc/cueq/
 
 # macOS Finder metadata
 .DS_Store
+
+# A lock resolved against the sibling ../molpy checkout records that checkout's metadata, not the pin.
+uv.lock

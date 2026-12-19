@@ -1,8 +1,9 @@
 name: setup-molnex
 description: >
-  A .venv on PATH with CPU torch and molnex's dev dependencies. With build,
-  molnex itself is installed editable, compiling its C++ extension against
-  that torch. Runs after setup-python.
+  A .venv on PATH with CPU torch and molnex's dev dependencies, molpy built
+  from the ../molpy checkout. With build, molnex itself is installed editable,
+  compiling its C++ extension against that torch. Runs after setup-python,
+  setup-partners and setup-rust.
 inputs:
   build:
     description: Install molnex itself (compiles the extension); "false" installs only its dependencies

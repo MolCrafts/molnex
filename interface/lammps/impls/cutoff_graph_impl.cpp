@@ -1,4 +1,4 @@
-// Copyright (c) MolNex contributors. SPDX-License-Identifier: MIT
+// Copyright (c) MolNex contributors. SPDX-License-Identifier: BSD-3-Clause
 //
 // See `cutoff_graph_impl.h` for the design notes (composition point, contract
 // family rather than model, injected execution).
