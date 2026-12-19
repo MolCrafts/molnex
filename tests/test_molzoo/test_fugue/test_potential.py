@@ -122,3 +122,11 @@ class TestFugue:
         with torch.no_grad():
             explanation = Compiler.explain(model, batch.clone())
         assert (explanation.graph_count, explanation.graph_break_count) == (1, 0), explanation
+
+
+class TestFugueLoad:
+    def test_round_trip_reproduces_energies(self, model, small_spec, batch, tmp_path):
+        path = tmp_path / "fugue.pt"
+        torch.save({"spec": small_spec.model_dump(), "model": model.state_dict(), "step": 3}, path)
+        loaded = Fugue.load(path, dtype=torch.float64)
+        assert torch.equal(_energy(loaded, batch), _energy(model, batch))

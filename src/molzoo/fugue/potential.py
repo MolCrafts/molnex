@@ -18,6 +18,8 @@ References:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import torch
 from tensordict import TensorDictBase
 
@@ -105,6 +107,30 @@ class Fugue(Potential, CovalentGraphEncoder):
             dielectric=1.0,
         )
         self._derivative = Derivative(self.energy, wrt=("atoms.pos",))
+
+    @classmethod
+    def load(cls, path: str | Path, *, dtype: torch.dtype) -> Fugue:
+        """Build the model a Fugue checkpoint describes and load its weights.
+
+        The checkpoint is a ``torch.save`` mapping with ``"spec"`` (the
+        :class:`FugueSpec` as a dict) and ``"model"`` (the state dict); other
+        keys (training step, metrics) are ignored.
+
+        Args:
+            path: The checkpoint file.
+            dtype: Build precision; the weights are cast to it.
+
+        Returns:
+            The loaded model, on the CPU.
+
+        Raises:
+            pydantic.ValidationError: The stored spec does not validate.
+            RuntimeError: A key or shape of the state dict does not match.
+        """
+        checkpoint = torch.load(Path(path), map_location="cpu", weights_only=True)
+        model = cls(FugueSpec.model_validate(checkpoint["spec"]), dtype=dtype)
+        model.load_state_dict(checkpoint["model"])
+        return model
 
     def energy(self, frame: TensorDictBase) -> TensorDictBase:
         """Write ``graphs.energy`` ``(B·K,)`` and the predicted per-atom parameters.
