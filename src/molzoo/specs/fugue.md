@@ -107,27 +107,45 @@ beyond 1-4 and the 1-4 weight on relation 3: ½ for LJ, 1/1.2 for Coulomb. No
 cutoff (`r < ∞`): every listed pair of the molecule is priced. `kₑ` is
 `molpot.potentials.elec.prefactors.kcalmol_A` (332.0637 kcal·Å/(mol·e²)).
 
-### 4.1 Bonded heads (`molpot.classical`)
+### 4.1 Bonded heads (`molpot.classical` trunks, Fugue output maps)
 
-`BondHarmonic`, `AngleHarmonic`, `DihedralPeriodic`, `ImproperCvff`: the
-reference `PreMMBonded` heads. A term's input is the concatenated atom and
+`BondHarmonic`, `AngleHarmonic`, `DihedralPeriodic`, `ImproperCvff` supply
+the reference `PreMMBonded` trunk. A term's input is the concatenated atom and
 bond features of its own atoms and bonds in every ordering that names the
 same term (a bond and its reverse; an angle and its reverse; a proper and its
 reverse; the three legs of an improper). One MLP reads each ordering, the
 results are summed (permutation invariant by construction), a second MLP and
-one MLP per parameter follow, and the parameter is
-`clamp(t · tanh(raw) · std + mean, lo, hi)` with a straight-through clamp
-(`TanhWindow`). The window constants are the reference's (GAFF2 statistics);
-the bond and angle `K` are halved once (`½k` → LAMMPS `K`). The reference's
-patches are kept: a P or S with ≥ 5 bonds gets constant bonded parameters; a
-proper through a linear centre has `k = 0`; only C and N centres carry an
-improper.
+one MLP per parameter follow. The last layer of every parameter MLP starts at
+zero, so `raw = 0` and every parameter starts on its reference.
+
+Fugue replaces the reference's output window
+(`clamp(20 · tanh(raw) · std + mean)`, GAFF2 statistics): a gain of 20 lets one
+optimiser step move `r₀` by half an ångström, the failure Rondo met. Each
+parameter is instead a bounded map around a physical reference with a small
+gain (`FugueHeadsSpec`):
+
+| parameter | map | reference | window | gain |
+|---|---|---|---|---|
+| bond `r₀` | `ExpAround` | `r_cov,i + r_cov,j` (molpy `Element.covalent`, Cordero 2008) | `[0.78, 1.28] ×` | 0.05 |
+| bond `K` | `ExpAround` | 350 kcal/(mol·Å²) | `[1/8, 8] ×` | 0.5 |
+| angle `θ₀` | `LogisticInterval` | 109.47° | `[50°, 180°]` | 0.3 |
+| angle `K` | `ExpAround` | 60 kcal/(mol·rad²) | `[1/8, 8] ×` | 0.5 |
+| proper `kₙ` | `SymmetricBound` `6 tanh(raw/6)` | 0 | `[−6, 6]` kcal/mol | 1 |
+| improper `K` | `ExpAround` | 1.1 kcal/mol | `[1/32, 16] ×` | 0.5 |
+
+A proper through a linear centre has `k = 0`; only C and N centres carry an
+improper. The reference's hypervalent patch (constant bonded parameters on a
+P or S with ≥ 5 bonds) is dropped: the windows above are wide enough for
+those bonds and the patch would freeze terms the data can price.
 
 ### 4.2 Charges (`BondChargeCorrection`)
 
-Every bond moves `b = t · tanh(out(pre([xᵢ, e, xⱼ]) − pre([xⱼ, e, xᵢ])))`
-from `j` to `i`. `b` is antisymmetric in the bond's direction, so the total
-charge equals the total formal charge exactly, at every parameter value. The
+Every bond moves `b = c · tanh(out(pre([xᵢ, e, xⱼ]) − pre([xⱼ, e, xᵢ])))`
+from `j` to `i`, with `c = charge_transfer_max = 1 e` (the reference's
+`tanh_output`). `b` is antisymmetric in
+the bond's direction, so the total charge equals the total formal charge
+exactly, at every parameter value; the output bias of `pre` cancels in the
+difference and is not a parameter. `out`'s last layer starts at zero, so the
 starting charges are the formal charges averaged over symmetry classes (0 for
 the neutral molecules of the pre-trial). Charges carry no label; they are
 latent and trained by the energy and force loss only.
@@ -201,3 +219,6 @@ on a tensor value.
 - No cutoff: molecules are isolated and ≤ 80 atoms.
 - One joint training stage on energies and forces; no Hessian, MBIS or
   torsion-only stage.
+- Bonded output maps: bounded maps around physical references with small
+  gains (§4.1) instead of the reference's `TanhWindow` on GAFF2 statistics;
+  the hypervalent patch is dropped.
