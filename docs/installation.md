@@ -5,9 +5,10 @@
 Before installing MolNex, ensure you have:
 
 - Python >= 3.12
-- PyTorch >= 2.14
-- Git, a C++ compiler and rustup. Source installations build the MolPy
-  revision pinned in `pyproject.toml` with its own Rust toolchain.
+- PyTorch >= 2.14 (with CUDA support recommended for GPU training)
+- Git, a C++ compiler and rustup. molpy is built from a sibling `../molpy`
+  checkout at `MOLPY_REF` in `.github/partners.env`, with the Rust toolchain
+  its `rust-toolchain.toml` names.
 - `molcrafts-mollog` ≥ 1.3.1
 
 Check your versions:
@@ -19,20 +20,24 @@ python3 -c "import torch; print(torch.__version__)"
 
 ## Installing MolNex
 
-Clone the repository and install in editable mode:
+MolNex takes molpy from a checkout next to its own, at the commit
+`.github/partners.env` pins as `MOLPY_REF`; `pyproject.toml` points uv at
+`../molpy/molpy`. Clone both side by side and install in editable mode:
 
 ```bash
+git clone https://github.com/MolCrafts/molpy.git
+git -C molpy checkout <MOLPY_REF>
 git clone --branch dev https://github.com/MolCrafts/molnex.git
 cd molnex
 
 # Install with dev dependencies
-pip install -e ".[dev]"
+uv pip install -e ".[dev]"
 ```
 
 To install documentation dependencies as well:
 
 ```bash
-pip install -e ".[dev,docs]"
+uv pip install -e ".[dev,docs]"
 ```
 
 ## General FF

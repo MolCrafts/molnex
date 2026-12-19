@@ -247,7 +247,7 @@ a machine nobody has any more.
 | **tool** | `scripts/lammps_iface_parity.py` — **tool removed from the tree** (F5 / `lammps-iface-post-chain`): it drives LAMMPS from `scripts/`, which Decision 4 confines to `interface/`, and it has not yet been moved. Until it is, this row's evidence cannot be regenerated. |
 | **owner** | the implementer of the `lammps-iface` chain |
 | **re-run trigger** | **any change under `interface/`, `src/molix/deploy/` or `src/molix/export/`** |
-| **status** | **RECORDED 2026-08-30** — all six comparisons OK at ≤1.6e-15 (gate rel 1e-6); provenance below. The tool exits non-zero without a LAMMPS build; it never skips. |
+| **status** | **RECORDED 2026-08-30** — all six comparisons OK at ≤1.6e-15 (gate rel 1e-6); provenance below. The tool exited non-zero without a LAMMPS build; it never skipped. |
 
 The block below is the export API of 2026-08-30, kept as the provenance of
 that run. That API (`molix.engine.export_for_lammps`, a LAMMPS unit table in the
@@ -283,11 +283,11 @@ date            : 2026-08-30    tolerance: rel 1e-06 (energy |dE|/|E|; forces ma
 ```
 
 The aspirin goldens (`ac-013`) were captured and re-verified in the same job —
-energy rel 0.0, forces 8.707e-16 — and live as the `Goldens(...)` block inside
-`scripts/lammps_iface_parity.py`, pinned by deck and model hashes with their
-own embedded provenance.
+energy rel 0.0, forces 8.707e-16 — and lived as the `Goldens(...)` block inside
+the removed `scripts/lammps_iface_parity.py`, pinned by deck and model hashes
+with their own embedded provenance; no copy of them is in the tree now.
 
-The tool's Provenance block records the LAMMPS version, rank count,
+The tool's Provenance block recorded the LAMMPS version, rank count,
 `atom_style`, `comm_modify` settings, plugin commit, torch version,
 device/precision, the capture command and the date. A run whose provenance no
 longer matches the tree is expired evidence, not evidence.
@@ -444,7 +444,7 @@ per architecture — `build/interface-<arch>/` (this suite), `build/plugin-<arch
 and aarch64 builds coexist and the source tree holds no artefacts.
 
 ```bash
-source scripts/env/activate.sh
+source scripts/env/activate.sh   # gitignored, present on cluster checkouts only; elsewhere set PY to the Python that has torch
 TORCH_CMAKE=$("$PY" -c "import torch,os;print(os.path.join(os.path.dirname(torch.__file__),'share/cmake'))")
 LMP_SRC=/path/to/lammps-src/src                 # source tree headers (pair.h, lammpsplugin.h, version.h)
 LMP_LIB=/path/to/your/source-build/liblammps.so # YOUR build, not the wheel

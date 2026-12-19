@@ -29,3 +29,22 @@ def test_molix_imports_no_science_package() -> None:
                 if name.split(".")[0] in {"molpot", "molrep", "molzoo"}
             ]
     assert not offenders, offenders
+
+
+def test_op_lib_path_finds_the_library_under_any_package_directory(
+    tmp_path: Path, monkeypatch
+) -> None:
+    # An editable install: sources in one directory, the built library in the
+    # other one (site-packages) — both on molix.__path__.
+    import platform
+    import sys
+
+    prefix, ext = ("lib", "dylib") if sys.platform == "darwin" else ("lib", "so")
+    sources, installed = tmp_path / "src", tmp_path / "site-packages"
+    library = installed / "lib" / f"{prefix}molnex_opLib.{platform.machine()}.{ext}"
+    library.parent.mkdir(parents=True)
+    library.write_bytes(b"")
+    sources.mkdir()
+    monkeypatch.delenv("MOLNEX_OP_LIBRARY_PATH", raising=False)
+    monkeypatch.setattr(molix, "__path__", [str(sources), str(installed)])
+    assert molix._op_lib_path() == library
