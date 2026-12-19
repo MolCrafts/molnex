@@ -1,7 +1,11 @@
 # molzoo
 
-Molecular model zoo: MACE, Allegro and PiNet2 (plus the learnable Class-I
-force field Rondo). Every model package has the same shape:
+The model zoo includes MACE, Allegro, PiNet2 and the learnable Class-I force
+field Rondo. For offline small-molecule parameter fitting, static tables and
+LAMMPS inputs, see [General FF](specs/general_ff.md) and its
+[deployment guide](../../benchmarks/general_ff/engineering/USAGE.md).
+
+The neural potential families share the following organization.
 
 | Module | Role |
 |--------|------|

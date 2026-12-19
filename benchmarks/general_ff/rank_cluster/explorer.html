@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>27A 高阶静电与短程误差 · 原生 LAMMPS 核验</title><style>@@STYLE@@</style></head>
+<body>
+<header><div class="wrap">
+<div class="line"><span class="mark">MOLNEX &nbsp; / &nbsp; B8-M R1</span><span>气相二聚体 &nbsp;·&nbsp; SHEF1552 子集</span></div>
+<h1>加到四极，总能更准了。<br>永久静电呢？</h1>
+<p>同一批 514 对分子，每对用原生 LAMMPS 分开核对 12 套开关。固定短程表，在极化开启的条件下，从电荷升到四极，444 对的总能误差下降。其中 313 对的永久静电误差反而上升。</p>
+<div class="hero"><div><small>总能 MAE &nbsp;·&nbsp; 极化开启</small><strong>3.489 <i>→</i> 2.292</strong></div><div><small>永久静电 MAE &nbsp;·&nbsp; 含穿透</small><strong>1.384 <i>→</i> 1.860</strong></div><div><small>总能异号 &nbsp;·&nbsp; 极化开启</small><strong>133 <i>→</i> 24 <small>对</small></strong></div></div>
+</div></header>
+<main class="wrap">
+<div class="bar"><nav><a href="#method">方法</a><a href="#breakdown">误差变化</a><a href="#detail">逐对核对</a></nav><span>能量单位均为 kcal/mol</span></div>
+<section id="method">
+<div class="line"><h2>在相同分子对上比较</h2><select id="set" aria-label="分子组"></select></div>
+<div class="tabs" id="mode"><button data-mode="interaction">总相互作用能</button><button data-mode="permanent">永久静电</button><button data-mode="cloud">静电表 31B</button></div>
+<p id="note"></p>
+<div id="chart" aria-live="polite"></div>
+<div class="selectors"><label>比较方法<select id="candidate"></select></label><label>参照方法<select id="baseline"></select></label></div>
+<div class="estimate" id="compare" aria-live="polite"></div>
+<small>条形长度为各方法对参考的 MAE。偏差取预测减参考。按供体和受体身份分别重采样 4,096 次，列出配对平均绝对误差之差的 95% 区间，未经多重比较校正。可选项只含已计算配对区间的方法。Br、I 缺少 ByteFF‑Pol‑25 数值，切换到共同域查看。</small>
+</section>
+<section id="breakdown">
+<h2>升到四极后，两个误差一起下降了吗？</h2>
+<p>对当前分组，横轴为总能绝对误差的变化，纵轴为永久静电绝对误差的变化。两个轴均以电荷阶为起点，电荷穿透始终开启。总能始终含极化。越靠左下角，两项改善越多。</p>
+<div class="grid"><div id="scatter"></div><aside><div id="counts"></div><p class="small">点的距离按带符号的对数尺度绘制。点选象限可筛选下方表格。总能改善且静电变差，提示其他项可能抵消了静电误差。两种参考采用不同量化方法，不能把差值逐项解释为能量分解。</p></aside></div>
+</section>
+<section id="detail">
+<div class="line"><h2>从单个接触查回参数</h2><button id="reset">查看全组最差样本</button></div>
+<div class="query"><input id="query" type="search" placeholder="编号、供体或受体" aria-label="筛选编号、供体或受体"><select id="range" aria-label="接触距离覆盖"></select><select id="order" aria-label="排序"><option value="worst">四极总能误差最大</option><option value="gain">总能改善最多</option><option value="loss">总能退步最多</option><option value="index">按编号</option></select></div>
+<div class="line"><span id="matches"></span><button id="download">下载筛选结果 CSV</button></div>
+<div id="picked"></div><div id="rows"></div>
+<div class="line pager"><button id="prev">上一页</button><span id="position"></span><button id="next">下一页</button></div>
+</section>
+<section><h2>测到了什么</h2>
+<p>27A 在离线阶段由分子图导出电荷、多极矩、极化率与短程参数。以下结果来自 LAMMPS 22 Jul 2025 Update 4 的 6,168 次固定构型单点，另有 514 次 31B 静电核验。每步神经网络调用为零。高阶表限于固定构象。这里只评估气相接触，不能据此推断液体热力学、长轨迹稳定性或通用精度。</p>
+<p>总能参考采用公开的反平衡校正 LCCSD(T*)‑F12B 数据，静电参考采用 SAPT2 静电分量。切换极化时短程表也随匹配版本切换。只在同一个极化设置内比较阶数，才保持短程表不变。31B 使用单独的有效电荷和穿透参数，仅比较静电。开关评测使用已有数据，属于回顾性分析。</p>
+<p>来源为 Nash、Brammer 和 Hill 的 <a href="https://doi.org/10.1039/D6CP04299F">SHEF1552 论文</a>（<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>）和<a href="https://doi.org/10.15131/shef.data.33269589.v1">分子几何数据</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）。选取子集、重排原子，并添加计算值和训练覆盖统计。对照使用 <a href="https://github.com/ByteDance-Seed/byteff2">ByteFF 官方实现</a>。</p>
+</section><footer>46 / 47 / 49 &nbsp;·&nbsp; 本页在本地运行，全部数据内嵌。</footer></main>
+<script type="application/json" id="data">@@PAYLOAD@@</script><script>@@SCRIPT@@</script></body></html>

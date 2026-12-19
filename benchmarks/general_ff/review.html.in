@@ -1,0 +1,228 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<title>MolNex · 静电参数化技术验收</title>
+<style>
+:root{--paper:#f3f5f2;--card:#fff;--ink:#152d38;--dim:#556974;--line:#d7e1df;--teal:#006f64;--blue:#225c91;--wash:#e5f3ef;--rust:#a33d1c;--sand:#fff0e2;--grey:#84959c;--shadow:0 3px 7px #13313208}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 system-ui,"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}button,select,input{font:inherit;color:inherit;min-width:0}button,select{border:1px solid #b6cbc9;background:white;border-radius:8px;padding:.52em .78em;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:var(--teal);background:var(--wash)}button[aria-pressed="true"],nav button[aria-current="page"]{background:var(--teal);border-color:var(--teal);color:white}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #eba440;outline-offset:3px}a{color:var(--teal);text-underline-offset:4px}h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3.3vw,43px);letter-spacing:-.045em;font-weight:680;line-height:1.28}h2{font-size:21px;letter-spacing:-.025em;line-height:1.45}h3{font-size:16px}small,.note{font-size:13px;color:var(--dim)}strong{font-weight:670}.wrap{width:min(1190px,calc(100% - 48px));margin:auto}
+header{background:#102e39;color:#eef8f6}header .wrap{padding:24px 0 32px}.brand{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:#c9e1df;letter-spacing:.02em}.brand b{font:700 20px/1.2 system-ui;letter-spacing:-.05em;color:white}.brand svg{flex-shrink:0}.date{margin-left:auto;font:12px ui-monospace,monospace;color:#a1c4c5}.leadrow{display:flex;align-items:flex-end;gap:20px;justify-content:space-between;margin-top:28px}.lead{color:#c5dfdf;margin-top:10px;max-width:760px}.status{background:#194b4c;color:#abebd5;border:1px solid #37716b;border-radius:10px;padding:11px 16px;font-size:14px;flex-shrink:0}.status b{display:block;color:#ffdaab;font-weight:500}
+nav{margin:20px 0;display:flex;gap:7px;flex-wrap:wrap}nav button{font-size:15px;font-weight:600;flex:1}nav button span{opacity:.7;font-size:12px;margin-right:10px;font-family:monospace}
+.panel[hidden]{display:none}section,.stack{display:grid;gap:17px;min-width:0;align-content:start}.grid{display:grid;grid-template-columns:1.04fr 1fr;gap:17px;align-items:stretch}.wide{grid-template-columns:1.28fr 1fr}.card{border:1px solid var(--line);background:var(--card);border-radius:15px;box-shadow:var(--shadow);padding:22px;min-width:0}.card>*+*{margin-top:13px}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}.eyebrow{font-size:12px;font-weight:670;letter-spacing:.08em;color:var(--teal)}.pill{background:var(--wash);color:var(--teal);border-radius:30px;padding:3px 10px;font-weight:600;font-size:12px}.warn{color:#863518;background:var(--sand)}.callout{border-radius:10px;padding:13px 15px;background:var(--wash);color:#1a5a53;font-size:14px}.callout.alert{background:var(--sand);color:#7e351d}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-radius:14px;overflow:hidden;border:1px solid var(--line)}.kpis>div{background:#fff;padding:15px 18px;min-width:0}.kpis strong,.large{font-size:clamp(23px,2.2vw,31px);display:block;color:var(--ink);letter-spacing:-.045em;font-weight:680}.kpis small{display:block}.num{font-family:ui-monospace,Consolas,monospace}.accent{color:var(--teal)}.risk{color:var(--rust)}.muted{color:var(--dim)}.caption{color:#50646d;font-size:14px}
+.elements{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.elements button{font:600 17px/1.4 ui-monospace,monospace;padding:9px 6px}.elements button span{font-size:10px;opacity:.8;display:block;text-align:left}.smallbtn{font-size:13px;padding:5px 9px}.choice{display:flex;gap:5px;flex-wrap:wrap}.choice button{padding:6px 11px;font-size:13px;font-weight:600}.track{height:11px;border-radius:4px;background:#e5edec;display:flex;overflow:hidden;margin:6px 0 3px}.track i{background:var(--teal);display:block;border-radius:4px}.track i.shared{background:#749099;border-radius:4px 0 0 4px}.track i.element{background:#008371;border-radius:0 4px 4px 0}.leg{display:flex;gap:15px;flex-wrap:wrap;font-size:12px;color:var(--dim)}.leg span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:baseline}
+pre{border-radius:10px;background:#102e39;color:#d7f7eb;padding:14px 15px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.62 ui-monospace,Consolas,monospace;margin:12px 0 0}code{font-family:ui-monospace,Consolas,monospace;font-size:.93em;overflow-wrap:anywhere}.flow{display:grid;grid-template-columns:1fr 14px 1fr 14px 1fr;align-items:center;gap:5px;text-align:center}.flow div{background:#edf4f3;padding:10px 4px;border-radius:9px}.flow b{display:block;font-size:19px}.flags span{font-size:13px;background:#edf1f2;color:var(--dim);padding:4px 9px;border-radius:7px}.flags .on{background:var(--wash);color:var(--teal)}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fields label,.selectrow{display:flex;flex-direction:column;gap:4px;color:var(--dim);font-size:13px;min-width:0}.fields select,.selectrow select{width:100%;font-weight:520;color:var(--ink);font-size:15px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;text-align:right}th,td{border-bottom:1px solid #e2e9e8;padding:9px 6px;white-space:nowrap}th:first-child,td:first-child{text-align:left;padding-left:0}th{color:var(--dim);font-weight:500;font-size:12px}tr:last-child td{border:0}tr.selected{background:#eaf5f2;color:var(--teal)}.barrow{display:grid;align-items:center;grid-template-columns:116px minmax(50px,1fr) 72px;gap:7px;margin-top:14px;font-size:14px}.barrow .num{text-align:right;font-size:14px}.barrow i{background:var(--c)}.barrow .track{margin:0;height:16px}.metric{font-size:29px;letter-spacing:-.045em;font-weight:650}.dots{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rule{border-top:1px solid var(--line);padding-top:14px}.plot{display:block;width:100%;height:auto;overflow:visible}.mol{background:#f2f7f7;border-radius:12px;width:100%;touch-action:pan-y;display:block}.slider{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}.slider input{accent-color:var(--teal);flex:1}.set{display:grid;grid-template-columns:1fr 1fr;gap:10px}.set div{background:#f3f6f6;padding:10px 12px;border-radius:10px}.set b{display:block;font-size:20px}.caseControls{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.caseControls button{padding:5px 9px;font-size:13px}
+footer{margin:20px 0 32px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}.meta{font-size:12px;color:var(--dim);line-height:1.8}
+@media(max-width:920px){.grid,.wide{grid-template-columns:1fr}.leadrow{align-items:flex-start;flex-direction:column;gap:12px}.status{padding:4px 10px;display:flex;gap:15px}.wrap{width:min(720px,calc(100% - 32px))}.kpis>div{padding:12px}.kpis small{font-size:12px}.grid{gap:14px}.card{padding:18px}.date{font-size:11px}nav button{padding:10px 4px}}
+@media(max-width:580px){body{font-size:14px}.wrap{width:calc(100% - 24px)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.leadrow{margin-top:19px}header .wrap{padding:18px 4px 22px}.date{display:none}.brand{gap:7px;font-size:12px}.card{padding:15px;border-radius:12px}.elements{gap:5px}.elements button{padding:5px 4px}.barrow{grid-template-columns:97px minmax(24px,1fr) 60px;font-size:12px}.barrow .num{font-size:12px}table{font-size:12px}th,td{padding:8px 4px}h2{font-size:18px}nav{margin:14px 0;gap:6px;display:grid;grid-template-columns:1fr 1fr}nav button{font-size:14px}.flow b{font-size:16px}.flow small{font-size:11px}.flow{gap:2px}.fields select,.selectrow select{font-size:14px;padding:8px 5px}.choice button{font-size:12px}.set b{font-size:18px}section,.stack{gap:12px}.mol{height:auto}.status{font-size:12px}.meta{font-size:11px}.fields{gap:6px}}
+</style></head>
+<body><header><div class="wrap"><div class="brand"><svg width="29" height="29" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 8 23 5 26 21 11 27 6 8 26 21" fill="none" stroke="#86d6cd" stroke-width="1.8"/><g fill="#a5ecdd"><circle cx="6" cy="8" r="4"/><circle cx="23" cy="5" r="3"/><circle cx="26" cy="21" r="4.5"/><circle cx="11" cy="27" r="3"/></g></svg><b>MolNex</b>　静电参数化 · 技术验收<span class="date">2026.12.12　 / 　08 – 17</span></div>
+<div class="leadrow"><div><h1>一次导出静态参数，MD 原生运行</h1><p class="lead">已验证按元素选择权重、按模板预测参数和关闭高阶相互作用。短程排斥与静电还需配套校准，暂不用于定量物性预测。</p></div><div class="status">架构验证通过<b>生产验收未通过</b></div></div></div></header>
+<main class="wrap"><nav aria-label="验收视图"><button data-tab="prepare" aria-current="page"><span>01</span>模型与导出</button><button data-tab="transfer"><span>02</span>独立量化</button><button data-tab="interaction"><span>03</span>近场与总能</button><button data-tab="bulk"><span>04</span>周期动力学</button></nav>
+<section class="panel" id="prepare">
+<div class="kpis"><div><small>母模型训练分子</small><strong>2,438,720</strong></div><div><small>可选择的元素</small><strong>12 种</strong></div><div><small>周期示例模板 / 分子</small><strong>4 / 1,000</strong></div><div><small>每个 MD 步网络调用</small><strong class="accent">0 次</strong></div></div>
+<div class="grid"><div class="card"><div class="row between"><h2>按体系元素选择权重</h2><span class="pill">实验 10 · 13</span></div>
+<p class="caption">点选元素，按真实分片清单计算需要加载的参数量。灰色空段是省去的权重。</p>
+<div class="elements" id="elements" aria-label="所选元素"></div><div class="row"><button class="smallbtn" id="organic">恢复 H/C/N/O</button><button class="smallbtn" id="allEl">选择全部</button></div>
+<div id="retained" aria-live="polite"></div><div class="leg"><span style="--c:#749099">共享权重</span><span style="--c:#008371">入选元素的权重</span></div>
+<div class="callout">B7-E 可以整体省去未用元素的消息层。B7-S 共享消息层，只能省去少量嵌入。按元素分组可以加快离线推理，裁剪主要节省内存。</div>
+<p class="note">上方只估计权重规模。实际导出从输入体系自动确定元素。见过某种元素不保证所有价态、官能团都可靠。</p>
+</div>
+<div class="card"><div class="row between"><h2>查看已验证的配置</h2><span id="scope" class="pill"></span></div>
+<label class="selectrow">从导出包中选择一个示例<select id="exportCase"></select></label>
+<div class="flow" id="flow"></div><div class="row flags" id="switches"></div><p id="description" class="caption"></p>
+<pre id="command"></pre><p class="note">命令针对 general-ff-export.zip 解压目录。每次使用新的输出目录。示例盒的 system.in 做单点，第二个命令脚本用于短轨迹。左侧元素试算不会改动这些固定示例。</p>
+</div></div>
+<div class="grid"><div class="card"><h2>高级相互作用的边界</h2><p><strong>永久多极</strong>已在弯曲 H₂O 和 H₂S 小团簇验证到四极，水可另带给定的极化率。学习响应头仅与物理单极联用。</p><p><strong>诱导极化</strong>关闭时无原生诱导调用。开启时导出固定 α，原生求解器每步更新诱导偶极。2,460 个小分子测试的相对张量误差约从 7.63% 降到 4.23%，更大体系仍有外推风险。</p></div>
+<div class="card"><h2>如何选用</h2><p>只要单分子有效点电荷，首选 B7-S 做对照。需要按元素缩小模型时评估 B7-E。需要真实价电子云时使用 B5-all。B7 的有效单极不与 B5 的穿透或诱导项混用。</p><p class="callout alert">尚未验证任意分子的永久多极、学习极化和穿透同时开启。周期体系当前支持单极，以及可选的短程穿透。</p></div></div>
+</section>
+<section id="transfer" class="panel" hidden><div class="grid wide">
+<div class="card"><div class="row between"><h2>留出分子的静态电荷误差</h2><span id="qmCount" class="pill"></span></div>
+<div class="fields"><label>参考面板<select id="set"><option value="primary">主检验 · 288 个骨架</option><option value="challenge">压力测试 · 160 个骨架</option></select></label>
+<label>分组<select id="group"></select></label></div>
+<div class="row between"><div class="choice" id="measure"><button data-value="0" aria-pressed="true">表面 ESP</button><button data-value="1" aria-pressed="false">偶极矢量</button></div>
+<select id="stat" aria-label="统计量"><option value="mean">均值</option><option value="median">中位数</option><option value="p90">90 分位</option><option value="maximum">最大值</option></select></div>
+<p id="qmUnit" class="note"></p><div id="qmbars"></div>
+<div class="callout" id="gap"></div></div>
+<div class="card"><h2>证据支持到哪里</h2><div id="qmMsg"></div><p class="caption">ESP 取 1.6 倍范德华半径表面各探针的均方根误差，再按分子汇总。偶极为相对几何中心的矢量差模。源 MBIS 仅使用单极。投影模型每个模板取一个固定构象。</p><div class="rule"><h3>符号核对</h3><p class="caption">用源电荷加上已修正符号的原子偶极，在 160 个构型重建分子偶极，平均差从 1.058 降至 0.00169 D。这项检验用于排查标签，不能当成网络预测误差。</p></div><p class="callout alert">二价阴离子的 16 个有限基组计算都出现正的最高占据轨道能。这里没有三价参考。不要据此承诺高电荷体系的可迁移性。</p></div></div>
+<div class="card"><h2>单分子指标不足以决定 MD 力场</h2><p>主检验中 B7-E 的两个点估计略好于 B7-S，差异区间都包含零。新增压力测试的组别配额固定，每档只有 16 条。即使单分子指标更好，仍应对照下一页的二聚体近场和总能。</p></div>
+</section>
+<section id="interaction" class="panel" hidden>
+<div class="grid"><div class="card"><div class="row between"><h2>一级静电能</h2><span class="pill">实验 15</span></div>
+<label class="selectrow">参考与距离分组<select id="pairGroup"></select></label>
+<p class="note" id="pairsN"></p><div id="pairBars"></div><p class="callout" id="pairGap"></p>
+<p class="note">新增面板使用孤立单体的 RHF 密度，外部 Splinter 结果为事后分析。按分子对等权，不把共享单体的各构型当作独立样本。</p></div>
+<div class="card"><div class="row between"><h2>保留原有 LJ 后的总能</h2><span class="pill warn">仅 3 对 · 440 个构型</span></div><div id="totalBars"></div>
+<p class="callout alert">三对都含乙醇。加穿透相对物理单极让静电 MAE 降约 70%，总能只降约 12%。在两对中性分子的吸引区，总能误差反而增大。</p><p class="note">下方可逐构型查看原因。两面板的样本与物理量不同，不能横向比较绝对条长。</p></div></div>
+<div class="card"><div class="row between"><h2>检查某个构型</h2><span class="pill">实验 17 · SAPT0 / aug</span></div>
+<div class="grid wide"><div class="stack">
+<div class="fields"><label>分子对<select id="geomPair"><option value="508">乙醇 × 乙酸根</option><option value="476">乙醇 × 乙醇</option><option value="562">乙醇 × 二甲醚</option></select></label><label>静电参数<select id="geomModel"></select></label></div>
+<svg role="img" id="molecule" class="mol" viewBox="0 0 510 307" aria-label="两个分子的三维投影，虚线标记绝对 LJ 能量贡献最大的原子对"></svg>
+<div class="leg"><span style="--c:#526b7a">碳</span><span style="--c:#d55647">氧</span><span style="--c:#afbec7">氢</span><span style="--c:#b94922">绝对 LJ 贡献最大的一对</span></div>
+<label class="slider">旋转视角<input type="range" min="-180" max="180" value="0" id="yaw"><output id="degrees"></output></label>
+<label class="slider">构型号<input type="range" id="frame" min="0" value="0"><output id="frameId"></output></label>
+<div class="caseControls"><button id="prev">前一帧</button><button id="next">后一帧</button><button id="worst">总能误差最大</button><button id="attract">参考能最低</button></div>
+</div><div class="stack"><div id="geomNumbers" class="set"></div><div id="geomDetails" class="tablewrap"></div><div id="geomMsg" class="callout alert"></div><p class="note">能量单位均为 kcal/mol。模型仅包含跨片段的静电和原 LJ。量子参考另含交换、诱导、色散，LJ 与这些量没有逐项等同关系。样本中包含人为压缩的几何。</p></div></div>
+</div></section>
+<section class="panel" id="bulk" hidden>
+<div class="grid wide"><div class="card"><h2>7,800 个原子，两个静态配方</h2>
+<p class="caption">400 个乙醇、200 个二甲醚、200 个铵根和 200 个乙酸根，44 Å 周期立方盒。两组都使用 B5-all 的同一组物理电荷，原生 PPPM 求长程项。</p>
+<label class="selectrow">选择要看的数值<select id="curve"><option value="drift">每原子总能偏移 · kcal/mol</option><option value="temp">瞬时温度 · K</option><option value="pressure">瞬时压力 · atm</option><option value="contact">最短分子间距 · Å</option><option value="ion">铵氮到最近乙酸根氧的距离中位数 · Å</option></select></label>
+<div class="leg"><span style="--c:#225c91">点电荷</span><span style="--c:#008371">加穿透</span></div>
+<svg class="plot" viewBox="0 0 550 266" role="img" id="timeseries" aria-label="点电荷与穿透的轨迹对比"></svg>
+<p class="note" id="xInfo"></p><div class="callout" id="curveMsg"></div></div>
+<div class="card"><h2>静态与短时检查</h2>
+<div class="tablewrap"><table><thead><tr><th>项目</th><th>点电荷</th><th>加穿透</th></tr></thead>
+<tbody><tr><td>类型 / 额外表</td><td>10 / 0</td><td>15 / 120</td></tr><tr><td>电荷变化，e</td><td>0</td><td>0</td></tr><tr><td>最大能量偏移 / 原子</td><td>4.10×10⁻⁵</td><td>1.29×10⁻⁴</td></tr><tr><td>温度均值，K</td><td>302.14</td><td>317.18</td></tr><tr><td>平均压力，atm</td><td>+1,042</td><td>−1,518</td></tr><tr><td>运动步耗时，ms</td><td>46.14</td><td>131.69</td></tr></tbody></table></div>
+<p class="note">400 步预松弛，1 ps NVT，1 ps NVE。上表运动步使用原始 16,385 点网格，单 CPU 线程，0.25 fs。能量以 kcal/mol 计。</p><div class="callout alert">能量守恒已通过。开启穿透后的 NVE 末段温度更高，分子间距变短。该盒仍在松弛，短轨迹不构成平衡物性验证。</div>
+</div></div>
+<div class="card"><h2>原生计算的额外开销</h2><div id="speedBars"></div>
+<p class="caption">同核固定坐标、每步计算能量和力，交错计时 5 轮，每轮 24 步。单位为毫秒/步，统计量是中位数。缩表快 1.52 倍，仍要点电荷约 4.22 倍的时间。运动轨迹与静止计时的输出频率和系统负载不同。</p>
+<p class="note">2,049 点为通过三构型筛选的最短档，也通过留出末帧和双步长检查。1,025 点在预松弛构型力误差超标。缩短内部网格未改变表文件或物理系数。</p></div>
+</section>
+<footer><b>MolNex · 通用力场研究</b>　统计来自冻结权重与实测原生输入。此文件离线运行，交互只查询已存结果。<br>
+数据来源包括 <a href="https://huggingface.co/datasets/ByteDance-Seed/THEMol">THEMol</a>、
+<a href="https://archive.materialscloud.org/records/rmp9p-1k216">QM7b / AlphaML</a>、
+<a href="https://doi.org/10.6084/m9.figshare.22196992.v1">Spronk 等的 Splinter v1</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>，已筛选对应构型并增加模型分析）。原生引擎为 LAMMPS 22 Jul 2025 Update 4。</footer>
+</main>
+<script>
+"use strict";
+const D=__RESULTS__;
+
+const $=s=>document.getElementById(s), all=s=>[...document.querySelectorAll(s)], fmt=n=>n.toLocaleString('en-US'), f=(n,d=3)=>n.toFixed(d), signed=(n,d=3)=>(n>0?'+':'')+f(n,d);
+const teal='#008371',blue='#225c91',rust='#b54c2b',gray='#789198';
+function options(el,items){el.replaceChildren(...items.map(([id,label])=>new Option(label,id)))}
+function bars(id,items,digits=3){
+ const max=Math.max(...items.map(t=>t[1]),1e-12);
+ $(id).innerHTML=items.map(([name,v,c])=>`<div class="barrow"><span>${name}</span><div class="track"><i style="width:${100*v/max}%;--c:${c}"></i></div><b class="num">${f(v,digits)}</b></div>`).join('')
+}
+all('nav button').forEach(b=>b.addEventListener('click',()=>{
+ all('nav button').forEach(v=>v.removeAttribute('aria-current'));b.setAttribute('aria-current','page');
+ all('.panel').forEach(t=>t.hidden=t.id!==b.dataset.tab);
+}));
+const symbols={1:'H',5:'B',6:'C',7:'N',8:'O',9:'F',14:'Si',15:'P',16:'S',17:'Cl',35:'Br',53:'I'};
+let chosen=new Set(['1','6','7','8']);
+Object.entries(symbols).forEach(([z,n])=>{
+ const btn=document.createElement('button');btn.dataset.z=z;btn.setAttribute('aria-label','选择元素 '+n);
+ btn.innerHTML=`<span>${z}</span>${n}`;
+ btn.onclick=()=>{if(chosen.has(z)){if(chosen.size>1)chosen.delete(z)}else chosen.add(z);weights()};$('elements').append(btn)
+});
+function weights(){
+ all('#elements button').forEach(b=>{b.setAttribute('aria-pressed',String(chosen.has(b.dataset.z)));b.disabled=chosen.has(b.dataset.z)&&chosen.size===1});
+ $('retained').innerHTML=['b7e','b7s'].map(k=>{
+  const w=D.shards[k],total=Object.values(w).reduce((a,b)=>a+b),shared=w['shared.pt'],used=shared+[...chosen].reduce((s,i)=>s+w['z'+i+'.pt'],0);
+  return `<div class="rule"><div class="dots"><b>${k==='b7e'?'B7-E · 独立消息层':'B7-S · 共享消息层'}</b><span class="accent">省 ${f(100*(1-used/total),2)}%</span></div><div class="track"><i class="shared" style="width:${100*shared/total}%"></i><i class="element" style="width:${100*(used-shared)/total}%"></i></div><div class="note"><b class="num">${fmt(used)}</b> / ${fmt(total)} 个参数</div></div>`
+ }).join('')
+}
+$('organic').onclick=()=>{chosen=new Set(['1','6','7','8']);weights()};$('allEl').onclick=()=>{chosen=new Set(Object.keys(symbols));weights()};weights();
+const presets={
+ b7s:['周期 · B7-S 有效点电荷','只改逐原子电荷，保留原有的成键、LJ 和长程设置。适合单分子静电基线，需另测物性。'],
+ b7e:['周期 · B7-E 按元素裁剪','H/C/N/O 只加载共享参数和四个元素分片。原生 MD 与 B7-S 使用相同的点电荷势形式。'],
+ point:['周期 · B5-all 物理单极','不读取电子云参数。它与下面两种穿透配置使用相同的原子电荷，便于做成对对照。'],
+ cloud:['周期 · B5-all 价层穿透','120 张短程修正表，内部 16,385 点。以 5/6 处理穿透的 1–4 缩放，原 LJ 仍为 1/2。'],
+ compact:['周期 · B5-all 穿透紧凑网格','相同的交叉表，内部缩到 2,049 点。在四个混合盒构型和两档时间步上通过。'],
+ dipole:['小体系 · 永久偶极','在弯曲的水和硫化氢中用局部坐标表示偶极。只验证静电分项。'],
+ quadrupole:['小体系 · 永久四极','固定局部 q、μ、Θ，由引擎随分子姿态旋转。仅允许已验证的小体系。'],
+ 'water-fixed':['水团簇 · 四极与外部极化率','水的永久多极由 B5-all 导出，极化率来自指定水模型。没有使用学习响应头。'],
+ neutral:['小体系 · 物理单极','与开启学习极化的水和氨使用相同的电荷。导出时可以完全移除响应头。'],
+ response:['小体系 · 学习极化率','对水和氨导出每个原子的静态 α，永久项只取单极。原生引擎负责互诱导。'],
+ 'water-point':['水二聚体 · 点电荷','非周期永久静电单点，和下面的电子云示例共享水的物理电荷。'],
+ 'water-cloud':['水二聚体 · HIPPO 穿透','静态 q、有效核心电荷与价层指数。用 HIPPO 计算分子间永久静电单点。']
+};
+options($('exportCase'),Object.entries(presets).map(([k,v])=>[k,v[0]]));
+function example(){
+ const key=$('exportCase').value,v=D.examples[key],s=v.flags;
+ $('scope').textContent=v.full?'含已有成键与 LJ':'仅静电分量';$('scope').className=v.full?'pill':'pill warn';
+ $('description').textContent=presets[key][1];
+ $('flow').innerHTML=[[v.instances,'分子'],[v.calls,'模板推理'],[v.files,'原生文件']].map(([n,u])=>`<div><b>${fmt(n)}</b><small>${u}</small></div>`).join('→');
+ $('switches').innerHTML=[[true,['永久单极','至偶极','至四极'][s.permanent_rank]],[s.polarization,'极化 '+(s.polarization?'开':'关')],[s.penetration,'穿透 '+(s.penetration?'开':'关')]].map(([on,v])=>`<span class="${on?'on':''}">${v}</span>`).join('');
+ $('command').textContent=`python src/export_system.py examples/${v.example}.json work/${key}${v.full?' --input examples/box':''} --model ${v.model}${v.compact?' --compact':''}
+cd work/${key}/native
+lmp -in system.in${v.full?'\nlmp -in ../../../examples/in.dynamics-'+(s.penetration?'cloud':'point'):''}`
+}
+$('exportCase').onchange=example;example();
+const names={mbis:'源 MBIS 单极',b5x_direct:'B5x 直接',b5all_direct:'B5-all 直接',b5x_body:'B5x 投影',b5all_body:'B5-all 投影',b7s:'B7-S',b7e:'B7-E',point:'B5-all 单极',original:'原体系电荷',cloud:'B5-all 穿透'};
+const colors={mbis:gray,b5x_direct:'#a4afb4',b5all_direct:blue,b5x_body:'#9bb6c5',b5all_body:'#407eaa',b7s:teal,b7e:'#449981',point:blue,cloud:teal,original:gray};
+let metric=0;
+const groups={all:'全部',neutral:'中性',positive:'单价阳离子',negative:'单价阴离子',small:'小分子',medium:'中等分子',rare:'I、Br、B、P、Si',large:'较大分子',divalent:'二价离子',large_neutral:'较大中性分子',large_positive:'较大阳离子',large_negative:'较大阴离子',cation2:'二价阳离子',anion2:'二价阴离子'};
+function reset(){
+ const data=D[$('set').value];
+ options($('group'),Object.entries(data).map(([k,v])=>[k,(groups[k]||k.split('_').map(t=>groups[t]||t).join(' · '))+' · '+v.n]));score()
+}
+function score(){
+ const subset=$('set').value,v=D[subset][$('group').value],stat=$('stat').value;
+ $('qmCount').textContent=fmt(v.n)+' 个骨架';
+ $('qmUnit').textContent=(metric?'偶极矢量误差，D':'表面 ESP RMSE，kcal/(mol·e)')+'　·　越小越好';
+ const val=k=>v.models[k][stat][metric];bars('qmbars',Object.keys(v.models).map(k=>[names[k],val(k),colors[k]]),4);
+ const change=100*(val('b7s')/val('b5all_direct')-1);
+ $('gap').textContent='在当前组，B7-S 较 B5-all 直接电荷的'+$('stat').selectedOptions[0].textContent+(change<0?'降低 ':'上升 ')+f(Math.abs(change),1)+'%。同一组内使用相同参考量子计算。';
+ $('qmMsg').innerHTML=subset==='primary'?'<p>主检验中有 288 个训练以外的骨架，各有一个固定参考构象。另做了 96 个同骨架新构象的静态表复用检查。</p>':'<p>10 个定向子组各 16 个留出骨架。原子顺序和电荷守恒已验证。7 种电荷表、4 个表面和 1 个偶极指标，共 5,600 个数值经 NumPy 独立复算。</p>';
+}
+$('set').onchange=reset;$('group').onchange=score;$('stat').onchange=score;
+all('#measure button').forEach(b=>b.onclick=()=>{metric=+b.dataset.value;all('#measure button').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));score()});reset();
+const choices=[['scan_main','新增 RHF 刚性扫描'],['scan_compressed','新增 · 最短两档'],['scan_far','新增 · 最远档'],['external_main','Splinter · 全部多原子对'],['external_lt2','Splinter · 小于 2 Å'],['external_2to3','Splinter · 2 至 3 Å'],['external_3to4','Splinter · 3 至 4 Å'],['external_ge4','Splinter · 至少 4 Å'],['external_seen_0','Splinter · 两端未见'],['external_opposite','Splinter · 异号离子对']];
+options($('pairGroup'),choices);
+function electro(){
+ const [n,m,point,b7s,cloud]=D.scan[$('pairGroup').value];
+ $('pairsN').textContent=`${fmt(n)} 个构型 · ${fmt(m)} 个分子对 · MAE，kcal/mol`;
+ bars('pairBars',[['B5-all 单极',point,blue],['B7-S',b7s,gray],['B5-all 穿透',cloud,teal]],5);
+ const gain=100*(1-cloud/point);
+ $('pairGap').textContent='相对物理点电荷，穿透使本组静电 MAE '+(gain>0?'下降 ':'增加 ')+f(Math.abs(gain),2)+'%。'+(Math.abs(gain)<1?'远距离变化很小。':'电荷表和价层参数均由冻结模型生成。')
+}
+$('pairGroup').onchange=electro;electro();
+const arms=['original','point','cloud','b7s','b7e'];
+options($('geomModel'),arms.map(k=>[k,names[k]]));$('geomModel').value='cloud';
+bars('totalBars',arms.map(k=>[names[k],Object.values(D.pairs).reduce((a,b)=>a+b.metrics[k].mae,0)/3,colors[k]]));
+const getPair=()=>D.pairs[$('geomPair').value], frame=()=>getPair().frames[+$('frame').value];
+function rotate(){
+ const data=getPair(),v=frame(),angle=(+$('yaw').value)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+ $('degrees').textContent=$('yaw').value+'°';
+ const r=v.x.map(([x,y,z])=>[x*c+z*s,y*.902+(z*c-x*s)*.432,(z*c-x*s)*.902-y*.432]);
+ const a=r.map(p=>p[0]),b=r.map(p=>p[1]),mid=t=>(Math.min(...t)+Math.max(...t))/2,range=t=>Math.max(...t)-Math.min(...t),sc=Math.min(434/Math.max(range(a),.01),234/Math.max(range(b),.01),72);
+ const pt=r.map(([x,y,z])=>[255+sc*(x-mid(a)),154-sc*(y-mid(b)),z]);
+ const [i,j]=v.pair,ring=new Set([i,j]),hue={1:'#fdfefe',6:'#556d7a',8:'#dc5e4e'},radius={1:7,6:12,8:11};
+ const ln=(u,w,sty)=>`<line x1="${pt[u][0]}" y1="${pt[u][1]}" x2="${pt[w][0]}" y2="${pt[w][1]}" ${sty} stroke-linecap="round"/>`;
+ const cov=data.bonds.map(([u,w])=>ln(u,w,`stroke="${u<data.n?'#87a2b8':'#6b9c91'}" stroke-width="5"`)).join('');
+ let atoms=pt.map(([x,y,z],index)=>({x,y,z,index})).sort((u,v)=>u.z-v.z).map(({x,y,index:k})=>{
+   const t=data.z[k],highlight=ring.has(k),size=radius[t];
+   return `<g><title>原子 ${k+1} · ${symbols[t]} · ${data.types[k]}</title><circle cx="${x}" cy="${y}" r="${size}" fill="${hue[t]}" stroke="${highlight?rust:'#91a8b4'}" stroke-width="${highlight?2.5:1.2}"/><circle cx="${x-size*.25}" cy="${y-size*.3}" r="${size*.34}" fill="white" opacity=".23"/></g>`
+ }).join('');
+ const tag=[i,j].map((k,idx)=>`<text x="${pt[k][0]}" y="${pt[k][1]+(idx===0?-17:25)}" font-size="14" font-weight="700" fill="#8d3820" text-anchor="middle" style="paint-order:stroke;stroke:#f2f7f7;stroke-width:4px">${k+1}</text>`).join('');
+ $('molecule').innerHTML=cov+ln(i,j,'stroke="#b94922" stroke-dasharray="5 6" stroke-width="2.7"')+atoms+tag
+}
+function geometry(){
+ const data=getPair(),v=frame(),k=$('geomModel').value,value=v.terms[k],elec=value-v.lj,[i,j,d,lj]=v.pair;
+ $('frameId').textContent=(+$('frame').value+1)+' / '+data.frames.length;
+ $('prev').disabled=+$('frame').value===0;$('next').disabled=+$('frame').value===data.frames.length-1;
+ $('geomNumbers').innerHTML=`<div><small>总能绝对误差</small><b class="risk">${f(Math.abs(value-v.ref[0]))}</b></div><div><small>最近原子距离</small><b>${f(v.min)} Å</b></div>`;
+ const rows=[['总能',v.ref[0],value],['永久静电',v.ref[1],elec],['其余项合计',v.ref[0]-v.ref[1],v.lj]];
+ $('geomDetails').innerHTML=`<table><thead><tr><th>物理量</th><th>参考</th><th>模型</th><th>偏差</th></tr></thead><tbody>${rows.map(([t,p,q])=>`<tr><td>${t}</td><td>${f(p)}</td><td>${f(q)}</td><td>${signed(q-p)}</td></tr>`).join('')}</tbody></table><p class="note">该分子对共 ${data.frames.length} 个样本，${names[k]} 的总能 MAE 为 ${f(data.metrics[k].mae)}。</p>`;
+ $('geomMsg').textContent=`原子 ${i+1}（${data.types[i]}）和 ${j+1}（${data.types[j]}）相距 ${f(d)} Å。这一对的 LJ 能量为 ${signed(lj)} kcal/mol，几何来自${['随机样本','优化样本','扰动样本'][v.kind]}。`;rotate()
+}
+function at(pos){$('frame').value=pos;geometry()}
+function extremum(positive){
+ const values=getPair().frames.map(v=>positive?Math.abs(v.terms[$('geomModel').value]-v.ref[0]):-v.ref[0]);
+ at(values.indexOf(Math.max(...values)))
+}
+function changePair(){$('frame').max=getPair().frames.length-1;$('yaw').value=0;extremum(true)}
+$('geomPair').onchange=changePair;$('geomModel').onchange=geometry;$('frame').oninput=geometry;$('yaw').oninput=rotate;$('worst').onclick=()=>extremum(true);$('attract').onclick=()=>extremum(false);$('prev').onclick=()=>at(+$('frame').value-1);$('next').onclick=()=>at(+$('frame').value+1);changePair();
+function curves(){
+ const key=$('curve').value,a=D.system.point[key],b=D.system.cloud[key],n=a.length,steps=n===9?2:1;
+ const scale=key==='drift'?1000:1,low=Math.min(...a,...b),high=Math.max(...a,...b),lo=low-(high-low)*.08,hi=high+(high-low)*.08;
+ const x=i=>71+i/(n-1)*458,y=v=>20+197*(hi-v)/(hi-lo),text=(px,py,s,anchor='end')=>`<text x="${px}" y="${py}" text-anchor="${anchor}" fill="#546b78" font-size="13">${s}</text>`;
+ let svg='';
+ for(let k=0;k<5;k++){
+   const t=lo+(hi-lo)*k/4,px=x((n-1)*k/4),py=y(t);
+   svg+=`<line x1="70" x2="530" y1="${py}" y2="${py}" stroke="#dde6e5"/>`+text(61,py+4,f(t*scale,key==='pressure'?0:key==='temp'?1:3))+text(px,240,f(steps*k/4,2),'middle')
+ }
+ if(n===9)svg+='<line x1="300" x2="300" y1="18" y2="217" stroke="#8a9b9c" stroke-dasharray="4 5"/>'+text(160,15,'NVT','middle')+text(429,15,'NVE','middle');
+ if(key==='drift')svg+=text(66,13,'×10⁻³');
+ [a,b].forEach((values,i)=>{
+   const c=i?teal:blue;
+   svg+=`<polyline fill="none" stroke="${c}" stroke-linejoin="round" stroke-width="${n>9?1.5:2.7}" points="${values.map((v,j)=>x(j)+','+y(v)).join(' ')}"/>`;
+   if(n===9)svg+=values.map((v,j)=>`<circle cx="${x(j)}" cy="${y(v)}" r="4" fill="${c}"><title>${f(v,4)} Å</title></circle>`).join('')
+ });
+ $('timeseries').innerHTML=svg+text(300,263,n===9?'预松弛后时间 / ps':'NVE 时间 / ps','middle');
+ $('xInfo').textContent=n===9?'每 0.25 ps 记录一次。共 9 个快照，未采样的帧可能有更近接触。':'每 2.5 fs 记录一次。共 401 条热力学记录，起点为 NVT 结束时。';
+ $('curveMsg').textContent=({drift:'两条轨迹均低于每原子 0.002 kcal/mol 的短时数值门槛。该项衡量积分稳定性。',temp:'穿透组前后各 100 个温度读数的均值从 305.65 K 升至 328.91 K。动能增加与势能降低几乎抵消。',pressure:'固定体积盒中压力差异明显。还没有常压平衡和实验密度对照，不能作为物性结果。',contact:'穿透组采样最短距离为 1.243 Å，点电荷为 1.342 Å。最近接触出现在乙醇羟基氢与乙酸根氧之间。',ion:'穿透组末帧的中位距离为 2.519 Å，点电荷为 2.649 Å。两套配方的局部结构出现差异。'})[key]
+}
+$('curve').onchange=curves;curves();bars('speedBars',[['点电荷',46.88167,blue],['2,049 点',197.99167,teal],['16,385 点',301.86792,gray]],2);
+</script></body></html>

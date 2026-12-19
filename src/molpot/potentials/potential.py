@@ -24,7 +24,7 @@ static under ``torch.compile``.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import torch
 import torch.nn as nn
@@ -196,6 +196,7 @@ class PairPotential(nn.Module):
     """
 
     style: ClassVar[str]
+    special: torch.Tensor
 
     def __init__(self, *, cutoff: float, special: Sequence[float]) -> None:
         super().__init__()
@@ -234,23 +235,31 @@ class PairPotential(nn.Module):
         elsewhere; ``r`` is replaced on rows outside the range so no ``1/r``
         there is singular.
         """
-        pos = frame["atoms", "pos"]
-        pairs = frame["pairs"]
-        pair_index = pairs["pair_index"].long()
+        pair_index, _, r, weight = self._geometry_with_vectors(frame)
+        return pair_index, r, weight
+
+    def _geometry_with_vectors(
+        self, frame: TensorDictBase
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Keep the same imaged displacements for radial and angular interactions."""
+        pos = cast(torch.Tensor, frame["atoms", "pos"])
+        pairs = cast(TensorDictBase, frame["pairs"])
+        pair_index = cast(torch.Tensor, pairs["pair_index"]).long()
         src, tgt = pair_index[:, 0], pair_index[:, 1]
         vectors = pos[tgt] - pos[src]
         if "shifts" in pairs.keys():
-            vectors = vectors + pairs["shifts"].to(pos.dtype)
+            vectors = vectors + cast(torch.Tensor, pairs["shifts"]).to(pos.dtype)
         elif "pair_diff" in pairs.keys():
-            vectors = vectors + (pairs["pair_diff"].to(pos.dtype) - vectors).detach()
+            pair_diff = cast(torch.Tensor, pairs["pair_diff"]).to(pos.dtype)
+            vectors = vectors + (pair_diff - vectors).detach()
         r = (vectors * vectors).sum(-1).clamp_min(1e-24).sqrt()
         inside = (src < tgt) & (r < self.cutoff)
         # Required, not defaulted: without it every bonded pair would be priced
         # at full strength, a different force field computed in silence.
-        relation = pairs["relation"].long()
+        relation = cast(torch.Tensor, pairs["relation"]).long()
         weight = self.special.to(pos.dtype)[relation] * inside.to(pos.dtype)
         r = torch.where(inside, r, r.new_full((), self.cutoff))
-        return pair_index, r, weight
+        return pair_index, vectors, r, weight
 
     def pair_energy(
         self, frame: TensorDictBase, **params: torch.Tensor

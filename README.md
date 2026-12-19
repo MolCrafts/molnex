@@ -69,6 +69,12 @@ The packages follow this division of work. `molix` handles data, training and
 deployment. `molrep` supplies representations, `molpot` composes potentials
 and `molzoo` assembles reference models.
 
+[General FF](benchmarks/general_ff/README.md) uses MolPy to prepare fixed
+molecular graphs and MolNex to fit or generate static force-field tables.
+See the [architecture review](benchmarks/general_ff/ARCHITECTURE.md) and
+[engineering benchmarks](benchmarks/general_ff/engineering/README.md).
+Frozen weights are supplied separately.
+
 MolNex is under active development and has no tagged release. Public
 interfaces may change between minor versions.
 

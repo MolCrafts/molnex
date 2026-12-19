@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+<title>729 个水分子的定容压力与结构 · B8-M</title>
+<style>
+:root{--ink:#172f3c;--blue:#006d77;--red:#b35024;--line:#d6e0df;--sub:#50636d;--paper:#fff;--soft:#eff5f3;--rule:#738390}
+*{box-sizing:border-box}html{background:#e8efed;font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+body{max-width:1220px;margin:auto;padding:24px 22px 40px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3.8vw,42px);line-height:1.3;letter-spacing:-.02em;margin:.45em 0 .3em}
+h2{font-size:21px;line-height:1.5}h3{font-size:16px}p+p{margin-top:9px}
+header{position:relative;overflow:hidden;background:#103442;color:#f8fffd;padding:28px 34px;border-radius:15px}header p{max-width:770px;color:#cde1e2}
+.kicker{font:bold 12px/1.5 ui-monospace,monospace;letter-spacing:.11em;color:#96ddce}
+header svg{position:absolute;right:6px;bottom:0;opacity:.85;width:25%;height:100%;pointer-events:none}
+header div,header p,header h1{position:relative;max-width:78%}
+section,.filters{background:var(--paper);border:1px solid var(--line);padding:23px 25px;border-radius:14px;margin-top:15px;min-width:0}
+.filters{display:grid;grid-template-columns:1fr 1fr .85fr 1.2fr;gap:14px;padding:16px 24px;align-items:end}
+label{font-size:13px;font-weight:600;display:grid;gap:5px;min-width:0}
+select,button{font:inherit;color:inherit;padding:8px 12px;border:1px solid #a9bfbe;border-radius:7px;background:white;max-width:100%;min-width:0;cursor:pointer}
+select{width:100%;font-size:14px}button{padding:5px 10px;font-weight:550;white-space:nowrap;font-size:13px}
+button[aria-pressed=true],button:hover{color:white;background:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d48125;outline-offset:2px}
+.a{color:var(--blue)}.b{color:var(--red)}.muted,small,footer,summary{color:var(--sub);font-size:13px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:9px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:15px}
+.card{padding:14px 18px;background:white;border-radius:12px;border:1px solid var(--line);overflow-wrap:anywhere}
+.card strong{display:block;font-size:clamp(20px,2.2vw,31px);line-height:1.45}
+.card span,.card em{display:block;font-size:13px;font-style:normal;color:var(--sub)}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+svg.graph{display:block;width:100%;height:auto;overflow:visible;margin:8px auto}
+.gridline{stroke:#dde6e4}.refline{stroke:#71808d;stroke-dasharray:5 5;stroke-width:1.5}
+.graph text{fill:var(--sub);font-size:12px}.graph .point{font-size:13px;font-weight:600}
+.tag{font-weight:650;font-size:13px;margin-right:12px}
+.dot{display:inline-block;width:10px;height:10px;background:currentColor;border-radius:50%;margin-right:5px}
+.diamond{border-radius:1px;transform:rotate(45deg)}
+.badge{font-size:12px;color:#1b615e;font-weight:bold;letter-spacing:.06em}
+.scrub{display:flex;align-items:center;gap:14px}input[type=range]{width:100%;min-width:70px;accent-color:var(--blue)}
+output{font-size:13px;white-space:nowrap;color:var(--sub)}
+.note{background:#f0f6f4;padding:12px 15px;border-radius:8px;margin-top:14px;color:#244852;font-size:14px}
+.wrap{overflow-x:auto;margin-top:12px}
+table{font-size:13.5px;white-space:nowrap;width:100%;text-align:right;border-collapse:collapse}
+td,th{padding:9px 12px;border-bottom:1px solid #e6ecea}
+th{background:var(--soft);font-weight:600}td:first-child,th:first-child{text-align:left;padding-left:9px}
+tbody tr:hover{background:#f3f7f6}tr[data-color=a],tr[data-color=b]{background:#eef8f7;font-weight:650;color:var(--blue)}
+tr[data-color=b]{background:#fef5ed;color:var(--red)}
+tr.ref{color:#586670;font-style:italic}
+.legend{display:flex;gap:5px;flex-wrap:wrap;min-height:22px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}.duo>div{min-width:0}
+.result{font-size:24px;color:var(--blue);font-weight:700}
+.switch{display:flex;flex-wrap:wrap;gap:6px}details{margin-top:14px}summary{cursor:pointer;font-weight:bold}
+footer{padding:18px 8px 0}a{color:var(--blue)}
+@media(max-width:910px){
+header svg{opacity:.24}header p,header div,header h1{max-width:100%}.charts,.duo{grid-template-columns:1fr;gap:0}
+.filters,.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.duo{gap:20px}svg.graph{max-width:585px}
+}
+@media(max-width:550px){
+html{font-size:14px}body{padding:10px}header{padding:22px 18px}
+header svg{display:none}section,.filters{padding:15px 13px}.card{padding:12px}.cards,.filters{gap:8px}
+select{font-size:13px;padding:6px}td,th{padding:7px 9px}h2{font-size:18px}.card span,.card em{font-size:12px}
+.scrub{display:grid;gap:2px}.graph text{font-size:15px}input[type=range]{margin:0}
+}
+@media print{body{background:white;padding:0}header{print-color-adjust:exact}section,.card{break-inside:avoid}.wrap{overflow:visible}td,th{font-size:10px;padding:5px}.filters{break-inside:avoid}}
+</style></head>
+<body>
+<header>
+<svg viewBox="0 0 270 186" aria-hidden="true">
+<g stroke="#79a7ad" stroke-width="1.3" stroke-dasharray="4 5" fill="none"><path d="M195 48L109 104 233 152 M109 104L60 25 M60 25L195 48"/></g>
+<defs><g id="molec"><path d="M-27 -19L0 0 29 -16" fill="none" stroke="#d1e7e1" stroke-width="6"/><circle r="15" fill="#63c6b6"/><g fill="#e6f6ee"><circle cx="-27" cy="-19" r="8"/><circle cx="29" cy="-16" r="8"/></g></g></defs>
+<use href="#molec" transform="translate(109 104) rotate(-5) scale(1.3)"/>
+<use href="#molec" transform="translate(195 48) rotate(166)"/><use href="#molec" transform="translate(233 152) rotate(-45)"/>
+<use href="#molec" transform="translate(60 25) rotate(136) scale(.8)"/></svg>
+<div class="kicker">B8-M R1　 /　 LAMMPS　 /　 66 + 69</div>
+<h1>水的压力偏差从哪里来？</h1>
+<p>在相同的 729 个刚性水分子、初始位置和初速度下，比较非键参数。盒内密度固定为 997 kg/m³，温控目标 298.15 K。每个模型三条轨迹，统一取后 32.768 ps。</p>
+</header>
+<main>
+<div class="filters">
+<label class="a">主模型<select id="left"></select></label>
+<label class="b">对照模型<select id="right"></select></label>
+<label>初速度种子<select id="seed"></select></label>
+<label>区块指标<select id="metric"></select></label>
+</div>
+<div class="cards" id="cards" aria-live="polite"></div>
+<div class="charts">
+<section><div class="top"><h2 id="mTitle"></h2><span class="badge">8 个等时区块</span></div>
+<div class="legend" id="legend"></div><svg class="graph" id="trajectory" viewBox="0 0 526 270" role="img" aria-label="按时间区块比较两模型"></svg>
+<div class="scrub"><input type="range" id="segment" min="1" max="8" step="1" value="5" aria-label="选择时间区块"><output id="readout"></output></div>
+<p class="muted" id="window"></p></section>
+<section><div class="top"><h2>氧氧径向分布</h2>
+<div class="switch"><button id="near" aria-pressed="true">近邻</button><button id="wide" aria-pressed="false">全程</button></div></div>
+<div class="legend" id="glegend"></div><svg id="rdf" class="graph" viewBox="0 0 526 270" role="img" aria-label="两模型的氧氧径向分布"></svg>
+<div class="scrub"><input type="range" min="100" max="299" step="1" value="139" id="radius" aria-label="选择氧氧距离"><output id="counts"></output></div>
+<p class="muted">半径取 0.02 Å 分箱中点。空心标记为文献第一峰，3.3 Å 为配位数的积分上界。</p></section>
+</div>
+<section><div class="top"><h2>全部模型的同窗对照</h2><span class="badge" id="groupTitle"></span></div>
+<p class="muted">焓估计采用 RT − U/N。选中三条合并时，± 给出三个种子均值的样本标准差。结构峰从合并直方图提取。参考行没有覆盖的指标留空。</p>
+<div class="wrap"><table id="compare"><thead><tr><th>参数</th><th>质心压力 / atm</th><th>焓 / kcal·mol⁻¹</th><th>峰位 / Å</th><th>峰高</th><th>配位数</th><th>温度 / K</th></tr></thead><tbody></tbody></table></div>
+<p class="note">ByteFF-26 水分支使用单个水分子导出的电荷与 LJ，氢电荷为电中性微调。只换 Ew 电荷和只换 Ew LJ 是两组独立的换参诊断。各组沿用此处的几何与截断，不能代表官方推荐的溶剂方案。</p>
+</section>
+<section id="terms">
+<div class="top"><h2>60A P2 与 S2 的差值拆分</h2>
+<div class="switch"><button id="pressure" aria-pressed="true">质心压力</button><button id="energy" aria-pressed="false">每分子势能</button></div></div>
+<p class="muted" id="explain">此处固定比较 P2 减 S2，跟随上方种子选择。原生 LAMMPS 分别在 S2、P2 轨迹上交叉开关互诱导和短程表。每条轨迹取 8 帧，构型不变。</p>
+<div class="duo">
+<div><svg id="parts" class="graph" viewBox="0 0 526 248" role="img" aria-label="压力或能量的对称拆分"></svg>
+<p class="muted">直接场项和短程项分别是两种取样上的开关差平均值。结构项是两个模型在 P2 取样和 S2 取样之间变化的平均值。压力还需加回质心动能差。</p></div>
+<div><div class="wrap"><table id="sum"><thead><tr><th>口径</th><th id="unit"></th></tr></thead><tbody></tbody></table></div><p class="note" id="effect"></p></div>
+</div>
+<details id="sensitivity"><summary>交叉换参和屏蔽永久矩的单点结果</summary>
+<div class="wrap"><table id="swaps"><thead><tr><th>同构型操作</th><th>S2 取样</th><th>P2 取样</th></tr></thead><tbody></tbody></table></div>
+<p class="muted">先在同一构型上屏蔽四极，再屏蔽偶极。表中列出恢复相应项时的差值。保留互诱导时，永久场变化会改变诱导响应。交叉与降阶只作诊断，不能代表换参后重新平衡的液体。</p></details>
+</section>
+<section><h2>复现与限制</h2>
+<div class="wrap"><table id="timing"><thead><tr><th>原生轨迹</th><th>137</th><th>1137</th><th>2137</th></tr></thead><tbody></tbody></table></div>
+<p class="muted">计时单位为毫秒/步，每条 65,536 步。S2 用 8 进程，P2 用 4 进程。不同时间的机器负载与进程放置有变化。核验未对计时做扣减。</p>
+<p class="note" id="recheck"></p>
+<p>每个水模板只在导表时经过一次网络。LAMMPS 读取数值表，独立完成刚体 NVT 积分。后半窗每条 512 个热力学读数、128 帧氧坐标，时间相邻的样本相关。固定体积的压力差不能直接换算成预测密度。4.096 ps 的氧位移平方已扣除整体平移。</p>
+</section>
+</main>
+<footer>参考数据见 <a href="https://www.nist.gov/system/files/documents/srd/NISTIR5078-Tab1.pdf">NIST 饱和表</a> 和 <a href="https://doi.org/10.1063/1.4790861">Skinner 等的 O–O 分布</a>。Ew 对照参数据 <a href="https://doi.org/10.1063/1.1808117">Price 与 Brooks</a> 及 <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10945489/">后续汇总</a>。图表数据全部嵌在本文件内。</footer>
+<script type="application/json" id="data">{{PAYLOAD}}</script><script>{{DRAW}}</script>
+</body></html>

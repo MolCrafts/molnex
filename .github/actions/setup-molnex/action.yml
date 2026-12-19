@@ -17,9 +17,10 @@ runs:
       run: |
         set -euo pipefail
         uv venv
-        uv pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.10"
+        uv pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.14"
         if [ "$BUILD" = true ]; then
           uv pip install "scikit-build-core>=0.10" "cmake>=4" ninja
+          # MolNex needs the installed CPU torch. MolPy builds separately with maturin.
           CMAKE_PREFIX_PATH="$(.venv/bin/python -c 'import torch; print(torch.utils.cmake_prefix_path)')" \
             uv pip install -e ".[dev]" --no-build-isolation-package molnex
           # Editable installs leave libmolnex_opLib.<arch>.so in the build tree.

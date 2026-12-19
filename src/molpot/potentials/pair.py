@@ -9,7 +9,7 @@ References:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 
 import torch
 from tensordict import TensorDictBase
@@ -41,10 +41,21 @@ class LJCut(PairPotential):
         special: ``(w12, w13, w14)`` LJ weights.
         mixing: ``"arithmetic"`` (Lorentz-Berthelot) or ``"geometric"``.
         table: Per atom type ``epsilon`` / ``sigma`` ``(n_types,)``, or ``None``.
+        cross: Pairs of atom types that follow no mixing rule (NBFIX, a
+            cross ``pair_coeff``): ``mask`` ``(n_types, n_types)`` bool and the
+            pair's own ``epsilon`` / ``sigma`` of the same shape, symmetric; or
+            ``None``. A pair of such types is priced by its own row whether
+            the per-atom values come from the table or from the call, read by
+            ``atoms.type``.
     """
 
     style = "pair:lj/cut"
     params = ("epsilon", "sigma")
+    table_epsilon: torch.Tensor
+    table_sigma: torch.Tensor
+    cross_mask: torch.Tensor
+    cross_epsilon: torch.Tensor
+    cross_sigma: torch.Tensor
 
     def __init__(
         self,
@@ -53,6 +64,7 @@ class LJCut(PairPotential):
         special: Sequence[float],
         mixing: str = "arithmetic",
         table: Mapping[str, torch.Tensor] | None = None,
+        cross: Mapping[str, torch.Tensor] | None = None,
     ) -> None:
         super().__init__(cutoff=cutoff, special=special)
         if mixing not in _MIXING:
@@ -62,6 +74,11 @@ class LJCut(PairPotential):
         if table is not None:
             self.register_buffer("table_epsilon", torch.as_tensor(table["epsilon"]))
             self.register_buffer("table_sigma", torch.as_tensor(table["sigma"]))
+        self.has_cross = cross is not None
+        if cross is not None:
+            self.register_buffer("cross_mask", torch.as_tensor(cross["mask"], dtype=torch.bool))
+            self.register_buffer("cross_epsilon", torch.as_tensor(cross["epsilon"]))
+            self.register_buffer("cross_sigma", torch.as_tensor(cross["sigma"]))
 
     @classmethod
     def from_style(cls, style: Any, *, forcefield: Any) -> LJCut:
@@ -69,8 +86,8 @@ class LJCut(PairPotential):
 
         Raises:
             ValueError: The style declares no cutoff, an ``n``/``m`` other than
-                12/6 or a ``shift``, or a cross row (NBFIX), none of which this
-                potential prices; or the force field declares no
+                12/6 or a ``shift``, none of which this potential prices; an
+                atom type without a self row; or the force field declares no
                 ``special_bonds``.
         """
         params = dict(style.params)
@@ -85,30 +102,47 @@ class LJCut(PairPotential):
             cutoff=float(params["cutoff"]),
             special=[float(w) for w in lj],
             mixing=str(params.get("mixing", "arithmetic")),
-            table=cls._table(style, forcefield),
+            **cls._tables(style, forcefield),
         )
 
     @staticmethod
-    def _table(style: Any, forcefield: Any) -> dict[str, torch.Tensor] | None:
+    def _tables(style: Any, forcefield: Any) -> dict[str, dict[str, torch.Tensor] | None]:
+        """The style's self rows as the per-type table and its cross rows as the pair table."""
         rows = list(style.get_types())
         if not rows:
-            return None
+            return {"table": None, "cross": None}
+        atom_types = [t.name for t in forcefield.get_types("atom")]
+        index = {name: n for n, name in enumerate(atom_types)}
         by_type: dict[str, tuple[float, float]] = {}
+        # Ordinary mixing needs only the linear arrays of per-type values.
+        cross = None
         for row in rows:
             itom, jtom = row.itom, row.jtom
-            if jtom is not None and jtom.name != itom.name:
-                raise ValueError(
-                    f"pair:lj/cut: cross row {row.name!r} ({itom.name}-{jtom.name}) is not priced"
-                )
-            by_type[itom.name] = (float(row.params["epsilon"]), float(row.params["sigma"]))
-        atom_types = [t.name for t in forcefield.get_types("atom")]
+            values = (float(row.params["epsilon"]), float(row.params["sigma"]))
+            if jtom is None or jtom.name == itom.name:
+                by_type[itom.name] = values
+                continue
+            if cross is None:
+                count = len(atom_types)
+                cross = {
+                    "mask": torch.zeros(count, count, dtype=torch.bool),
+                    "epsilon": torch.zeros(count, count, dtype=torch.float64),
+                    "sigma": torch.ones(count, count, dtype=torch.float64),
+                }
+            a, b = index[itom.name], index[jtom.name]
+            for m, n in ((a, b), (b, a)):
+                cross["mask"][m, n] = True
+                cross["epsilon"][m, n], cross["sigma"][m, n] = values
         missing = [name for name in atom_types if name not in by_type]
         if missing:
             raise ValueError(f"pair:lj/cut: atom types {missing} have no self row")
         eps, sig = zip(*(by_type[name] for name in atom_types), strict=True)
         return {
-            "epsilon": torch.tensor(eps, dtype=torch.float64),
-            "sigma": torch.tensor(sig, dtype=torch.float64),
+            "table": {
+                "epsilon": torch.tensor(eps, dtype=torch.float64),
+                "sigma": torch.tensor(sig, dtype=torch.float64),
+            },
+            "cross": cross,
         }
 
     def pair_energy(
@@ -119,15 +153,22 @@ class LJCut(PairPotential):
         if params:
             epsilon, sigma = params["epsilon"], params["sigma"]
         elif self.has_table:
-            type_id = frame["atoms", "type"].long()
+            type_id = cast(torch.Tensor, frame["atoms", "type"]).long()
             epsilon, sigma = self.table_epsilon[type_id], self.table_sigma[type_id]
         else:
             raise ValueError("pair:lj/cut: no epsilon/sigma were passed and no types declared")
         mixed = self.mixing.mix(
             {"epsilon": epsilon.to(r.dtype), "sigma": sigma.to(r.dtype)}, pair_index
         )
-        sr6 = (mixed["sigma_ij"] / r).pow(6)
-        per_pair = weight * 4.0 * mixed["epsilon_ij"] * (sr6 * sr6 - sr6)
+        epsilon_ij, sigma_ij = mixed["epsilon_ij"], mixed["sigma_ij"]
+        if self.has_cross:
+            type_id = cast(torch.Tensor, frame["atoms", "type"]).long()
+            ti, tj = type_id[pair_index[:, 0]], type_id[pair_index[:, 1]]
+            own = self.cross_mask[ti, tj]
+            epsilon_ij = torch.where(own, self.cross_epsilon[ti, tj].to(r.dtype), epsilon_ij)
+            sigma_ij = torch.where(own, self.cross_sigma[ti, tj].to(r.dtype), sigma_ij)
+        sr6 = (sigma_ij / r).pow(6)
+        per_pair = weight * 4.0 * epsilon_ij * (sr6 * sr6 - sr6)
         return pair_index, per_pair
 
 
@@ -190,7 +231,7 @@ class PairCoulCut(PairPotential):
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Per-pair energy; ``charge`` per atom, else ``atoms.charge``."""
         pair_index, r, weight = self.geometry(frame)
-        charge = params["charge"] if params else frame["atoms", "charge"]
+        charge = params["charge"] if params else cast(torch.Tensor, frame["atoms", "charge"])
         charge = charge.to(r.dtype)
         qq = charge[pair_index[:, 0]] * charge[pair_index[:, 1]]
         per_pair = weight * self.coulomb * qq / (self.dielectric * (r + self.delta))
