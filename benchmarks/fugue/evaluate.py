@@ -103,7 +103,10 @@ def main() -> None:
     p.add_argument("--repeats", type=int, default=50)
     p.add_argument("--device", default="cuda", help="cpu only for a dry run of the script")
     p.add_argument(
-        "--splits", nargs="+", default=None, help="default every split; a dry run passes dev"
+        "--splits",
+        nargs="+",
+        default=None,
+        help="default dev and every holdout (train is not scored); a dry run passes dev",
     )
     args = p.parse_args()
     out = args.run_dir / "evaluation.json"
@@ -113,7 +116,7 @@ def main() -> None:
 
     log0 = json.loads((args.run_dir / "log.jsonl").open().readline())
     data = FugueData(Path(os.environ["MOLHUB_HOME"]), log0["args"]["data"])
-    args.splits = args.splits or list(data.splits)
+    args.splits = args.splits or ["dev", *data.holdouts]
     capacity = data.capacity()
     train_scaffolds = {str(s) for s in data.split("train")["scaffold"]}
     checkpoint = torch.load(args.run_dir / "best.pt", map_location="cpu", weights_only=True)
