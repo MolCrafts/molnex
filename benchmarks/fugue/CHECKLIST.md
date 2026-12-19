@@ -2,7 +2,7 @@
 
 任务书：[BRIEF.md](BRIEF.md)。每项写明证据（提交 SHA、作业号、指标、日志位置），验证后勾选并 push。
 
-**完成 3/12** · 运行中：GH200 数值门与批量标定 · 阻塞：无 · 目标（2026-12-19 用户 /goal）：前期 100K 优化步跑完；剩余时间待 GH200 标定后估算
+**完成 3/12** · 运行中：100K 步训练链 · 阻塞：无 · 目标（2026-12-19 用户 /goal）：前期 100K 优化步跑完；剩余时间待 GH200 标定后估算
 
 - [x] 01. 拉取 `feat/fugue`，建 GH200 环境并重编原生库，核验硬件和三仓库 SHA
   - 2026-12-19 三仓库已对齐：molnex 本地 dev 与 `feat/general-ff-base-v0.1.0` 合并为 `590baa7`（x86 CPU 单测 4130 passed，镜像门禁、ruff、pre-commit 通过）；molhub 基线 `aa6c79b`；molpy 基线 `5381bd5`。
@@ -18,12 +18,18 @@
 - [x] 04. 写 `fugue.md` spec，实现 Fugue（nn.Module、编译零 break）
   - molnex `feat/fugue`：`d080cab`（`Derivative` 只摘两层列的 detach 缺陷：嵌套的 `topology.atoms.charge` 在推理编译里造成 graph break，已修 + 回归测试）、`8e5ff4e`（`ConformerStore`、`ConformerObjective`）、`b82dbe5`（`molzoo.fugue`：CovalentGraphEncoder + 有界头 + molpot 六项，参数每分子一次、广播到 K 构象；1,303,195 参数）、`c0de9ba`（spec §4.1/§4.2 与代码一致，镜像到 docs）。
   - 单测：有限差分力、ghost 无力、刚体运动与原子置换不变、电荷守恒、同构象同能量、padded = 单独、每个参数有梯度、推理编译 1 图 0 break；x86 全套 4156 passed。
-- [ ] 05. 无缓存从零初始化，验证种子和可训练参数
-- [ ] 06. CPU FP64 数值验证，GH200 FP32 复现
-  - `benchmarks/fugue/check_numerics.py`，x86 CPU FP64 真实 dev 批（4 分子 × 4 构象，参数扰动 0.02）：有限差分力相对误差 2.9e-8、损失方向导数 6.9e-10、刚体运动能量 3e-13 / 损失 6.5e-16、padded vs 单独 0。GH200 FP32 与编译一致性待作业。
-- [ ] 07. 小批过拟合、梯度、断点恢复
-- [ ] 08. 训练前优化门：剖析、批量标定、compiled 一致性
+- [x] 05. 无缓存从零初始化，验证种子和可训练参数
+  - 初始化只依赖 `torch.manual_seed(seed)` 与 `FugueSpec()`，不读任何权重；init 记录写入参数分组计数（1,303,195）与参数 SHA-256，GH200 上 8 次独立启动（标定 5 + 学习率 3）参数 SHA-256 全部为 `f7af80de…`。单测保证每个参数都有非零梯度（发现并删去 `charge_head.pre` 末层在反对称差中恒抵消的 bias）。
+- [x] 06. CPU FP64 数值验证，GH200 FP32 复现
+  - `benchmarks/fugue/check_numerics.py`（真实 dev 批 6 分子 × 4 构象，含分子 200，参数扰动 0.02）。GH200 作业 6947953 全部 16 项通过：FP64 有限差分力 6.4e-8、损失方向导数 4.1e-9、刚体运动能量 3.4e-13 / 损失 4.0e-16、padded vs 单独 0；GH200 FP32 对 FP64：相对能量 1.4e-5、力 1.8e-6、损失 1.5e-6、梯度 2.5e-6。报告 `runs/fugue/gate-6947953/numerics.json`。
+- [x] 07. 小批过拟合、梯度、断点恢复
+  - 过拟合（GH200 作业 6947889，每源 4 个共 8 分子，K=8，lr 1e-3，400 步）：loss 0.80 → 0.020，能量 RMSE 6.15 → 1.29 kcal/mol，力 RMSE 19.3 → 4.09 kcal/(mol·Å)，平台即 Class-I 函数形式的下限。
+  - 断点恢复（作业 6948263，B=32 K=8，40 步直跑 vs 20 + 恢复 20）：参数相对差 2.5e-8，与两次直跑之间的 GPU 原子加非确定性 2.0e-8 同级；采样器与构象 RNG 状态逐字节相同。顺带修了恢复时 `map_location=cuda` 把 CPU RNG 状态搬上 GPU 的缺陷（CPU 上测不出来）。
+- [x] 08. 训练前优化门：剖析、批量标定、compiled 一致性
+  - 编译：训练体与推理各 1 图 0 break；compiled vs eager 损失 1.4e-6、梯度 2.3e-6、推理力 1.1e-6。发现 `train.py` 直接用 `torch.compile` 时 `autograd.grad` 断图（`trace_autograd_ops` 只有 molix `Compiler` 打开），已改用 `Compiler(fullgraph=True, dynamic=False)`。
+  - 批量标定（作业 6947953，compiled，GH200）：B48K8 45.8 步/s 0.80 GB；B96K8 47.2 步/s 1.36 GB；B96K16 45.9 步/s 69K 构象/s 1.61 GB；B96K32 47.6 步/s 2.25 GB；B192K16 43.3 步/s 133K 构象/s 2.96 GB。步速与批量无关 = kernel 启动/Python 开销受限，批量几乎免费；选 B=96 K=16。dev 全量评估 ~18 s（含首次编译）。CUDA graphs 等提速放到最后。
 - [ ] 09. 学习率筛选与前期 100K 步联合训练（2026-12-19 /goal 取代任务书的 8 epoch：753 个训练分子 × 96/步 ≈ 12.7K epoch，必须靠 dev 选模 best.pt）
+  - 学习率筛选（作业 6948274，B=96 K=16，每个 2000 步、余弦到 0，dev 每 1000 步）：dev 分数 3e-4 → 0.0869/0.0796；1e-3 → 0.0779/0.0879；3e-3 → 0.0860/0.0964。1e-3、3e-3 在 1000→2000 步训练误差继续降而 dev PubChem（骨架不相交）变差（1e-3：E 3.43→4.16），= 已开始过拟合。选 lr 3e-4（终点最好、仍在改进）；100K 步必然深度过拟合 753 个训练分子，选模靠 dev 的 best.pt，评估改为每 1000 步。
 - [ ] 10. 开发集选模，独立留出评估
 - [ ] 11. MolHub 本地版本登记与重新加载验收
 - [ ] 12. 交付命令、报告和资源预算，清理临时文件

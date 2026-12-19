@@ -34,6 +34,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from molix.compile import Compiler
 from molix.core.losses.conformer import ConformerObjective
 from molix.data.conformer_store import ConformerStore, StoreCapacity
 from molzoo.fugue import Fugue, FugueSpec
@@ -206,6 +207,9 @@ def main() -> None:
     p.add_argument("--ckpt-every", type=int, default=1000)
     p.add_argument("--wall-seconds", type=float, default=1e9)
     p.add_argument(
+        "--stop-after", type=int, default=0, help="Save and stop after this step (resume tests)."
+    )
+    p.add_argument(
         "--subset", type=int, default=0, help="Overfit: train on this many molecules per source."
     )
     p.add_argument("--no-compile", action="store_true")
@@ -254,14 +258,20 @@ def main() -> None:
         loss, metrics = objective(out)
         return loss, metrics
 
-    step_fn = body if args.no_compile else torch.compile(body, fullgraph=True)
-    eval_fn = model if args.no_compile else torch.compile(model, fullgraph=True)
+    # molix's Compiler, not bare torch.compile: it turns on dynamo's
+    # trace_autograd_ops, without which the force seam (autograd.grad) breaks.
+    compiler = Compiler(fullgraph=True, dynamic=False)
+    step_fn = body if args.no_compile else compiler(body)
+    eval_fn = model if args.no_compile else compiler(model)
     evaluator = Evaluator(dev, eval_fn, args.molecules)
 
     step, best = 0, float("inf")
     last = args.run_dir / "last.pt"
     if args.resume and last.exists():
-        state = torch.load(last, map_location=device, weights_only=False)
+        # On the CPU: the sampler's and the process's RNG states must stay CPU
+        # ByteTensors; load_state_dict moves model and optimiser state to the
+        # parameters' device.
+        state = torch.load(last, map_location="cpu", weights_only=False)
         model.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
         scheduler.load_state_dict(state["scheduler"])
@@ -390,6 +400,10 @@ def main() -> None:
             window_t = time.time()
         if step % args.ckpt_every == 0 or step == args.steps:
             save(last)
+        if args.stop_after and step == args.stop_after:
+            save(last)
+            _log(args.run_dir, {"event": "stop", "step": step})
+            break
         if time.time() - started > args.wall_seconds:
             save(last)
             _log(args.run_dir, {"event": "wall", "step": step})

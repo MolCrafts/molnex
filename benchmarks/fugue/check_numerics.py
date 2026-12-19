@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from train import PretrialData  # noqa: E402
 
+from molix.compile import Compiler  # noqa: E402
 from molix.core.losses.conformer import ConformerObjective  # noqa: E402
 from molix.data.conformer_store import ConformerStore  # noqa: E402
 from molzoo.fugue import Fugue, FugueSpec  # noqa: E402
@@ -240,15 +241,19 @@ def main() -> None:
 
         batch = acc.batch()
         acc.model.derivative.mark_leaves(batch)
-        explained = torch._dynamo.explain(body)(batch)
+        explained = Compiler.explain(body, batch)
+        report["train_break_sites"] = list(explained.break_sites)
         gate.record("compile/train_graph_breaks", float(explained.graph_break_count), 0.0)
         gate.record("compile/train_graphs_minus_one", float(explained.graph_count - 1), 0.0)
         with torch.no_grad():
-            explained = torch._dynamo.explain(acc.model)(acc.batch())
+            explained = Compiler.explain(acc.model, acc.batch())
+        report["infer_break_sites"] = list(explained.break_sites)
         gate.record("compile/infer_graph_breaks", float(explained.graph_break_count), 0.0)
+        gate.record("compile/infer_graphs_minus_one", float(explained.graph_count - 1), 0.0)
         torch._dynamo.reset()
 
-        compiled = torch.compile(body, fullgraph=True)
+        compiler = Compiler(fullgraph=True, dynamic=False)
+        compiled = compiler(body)
         eager_loss, _ = acc.objective(acc.model(_marked(acc)))
         eager_grads = torch.autograd.grad(eager_loss, list(acc.model.parameters()))
         t = time.time()
@@ -269,7 +274,7 @@ def main() -> None:
             ),
             1e-4,
         )
-        infer = torch.compile(acc.model, fullgraph=True)
+        infer = compiler(acc.model)
         with torch.no_grad():
             ee = acc.model(acc.batch())
             ec = infer(acc.batch())
