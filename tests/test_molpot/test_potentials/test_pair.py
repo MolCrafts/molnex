@@ -99,14 +99,49 @@ class TestLJCut:
         with pytest.raises(ValueError, match="declares no special_bonds"):
             LJCut.from_style(style, forcefield=ff)
 
-    def test_a_cross_row_is_refused(self):
+    def test_a_cross_row_prices_its_pair_and_no_other(self):
+        ff = mp.ff.forcefield.ForceField(name="t", units="real")
+        ff.set_special_bonds([0.0, 0.3, 0.5], [0.0, 0.0, 0.5])
+        atoms = ff.def_style("atom", "full")
+        a, b = atoms.def_type("a", mass=12.0), atoms.def_type("b", mass=1.0)
+        style = ff.def_style("pair", "lj/cut", params={"cutoff": 10.0, "mixing": "arithmetic"})
+        style.def_type("a", a, epsilon=0.1, sigma=3.0)
+        style.def_type("b", b, epsilon=0.2, sigma=2.5)
+        style.def_type("ab", a, b, epsilon=0.31, sigma=3.3)
+        lj = LJCut.from_style(style, forcefield=ff)
+        batch = pair_batch()
+        types = [0, 1, 0, 1, 1, 0, 1, 0]
+        batch["atoms", "type"] = torch.tensor(types)
+        energy, forces = energy_and_forces(lj, batch)
+        self_rows = {0: (0.1, 3.0), 1: (0.2, 2.5)}
+        i, j, w = weighted_pairs()
+        eps, sig = [], []
+        for m, n, weight in zip(i, j, w, strict=True):
+            unlike = types[m] != types[n]
+            eps.append(weight * (0.31 if unlike else self_rows[types[m]][0]))
+            sig.append(3.3 if unlike else self_rows[types[m]][1])
+        rows = [[m, n] for m, n in zip(i, j, strict=True)]
+        ref_e, ref_f = oracle(
+            ("pair", "lj/cut", rows, {"epsilon": eps, "sigma": sig, "cutoff": 10.0})
+        )
+        np.testing.assert_allclose(energy, ref_e, rtol=1e-12)
+        np.testing.assert_allclose(forces, ref_f, rtol=1e-9, atol=1e-9)
+        # the pair's own row also overrides per-atom values passed at the call
+        passed = lj.graph_energy(
+            batch,
+            epsilon=torch.tensor([0.1, 0.2], dtype=torch.float64)[types],
+            sigma=torch.tensor([3.0, 2.5], dtype=torch.float64)[types],
+        )
+        np.testing.assert_allclose(float(passed.sum()), ref_e, rtol=1e-12)
+
+    def test_an_atom_type_without_a_self_row_is_refused(self):
         ff = mp.ff.forcefield.ForceField(name="t", units="real")
         ff.set_special_bonds([0.0, 0.0, 0.5], [0.0, 0.0, 0.5])
         atoms = ff.def_style("atom", "full")
         a, b = atoms.def_type("a", mass=12.0), atoms.def_type("b", mass=1.0)
         style = ff.def_style("pair", "lj/cut", params={"cutoff": 10.0})
         style.def_type("ab", a, b, epsilon=0.1, sigma=3.0)
-        with pytest.raises(ValueError, match="cross row"):
+        with pytest.raises(ValueError, match="no self row"):
             LJCut.from_style(style, forcefield=ff)
 
 

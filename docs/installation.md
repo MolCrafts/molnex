@@ -5,10 +5,10 @@
 Before installing MolNex, ensure you have:
 
 - Python >= 3.12
-- PyTorch >= 2.10 (with CUDA support recommended for GPU training)
-- `molcrafts-molpy` ≥ 0.13 with `UnitSystem` `k_B` / `openmm` preset
-  (pint-style `molix.units.units` requires them)
-- `molcrafts-mollog` ≥ 1.3.0
+- PyTorch >= 2.14
+- Git, a C++ compiler and rustup. Source installations build the MolPy
+  revision pinned in `pyproject.toml` with its own Rust toolchain.
+- `molcrafts-mollog` ≥ 1.3.1
 
 Check your versions:
 
@@ -22,7 +22,7 @@ python3 -c "import torch; print(torch.__version__)"
 Clone the repository and install in editable mode:
 
 ```bash
-git clone https://github.com/molcrafts/molnex.git
+git clone --branch dev https://github.com/MolCrafts/molnex.git
 cd molnex
 
 # Install with dev dependencies
@@ -34,6 +34,19 @@ To install documentation dependencies as well:
 ```bash
 pip install -e ".[dev,docs]"
 ```
+
+## General FF
+
+The offline parameterizer is available as `molnex-ff`. Check the installation
+with `molnex-ff --help`. Building a parameter table requires a separate frozen
+model kit. Pass its root with `--kit` or set `MOLNEX_FF_KIT`. The source
+checkout contains the code and validation reports. Model weights and raw
+training corpora are distributed separately.
+
+For the optional research tests, install `.[dev,bench]` and run
+`pytest -q interface/tests/general_ff` from the repository root.
+The [General FF guide](https://github.com/MolCrafts/molnex/blob/dev/benchmarks/general_ff/README.md)
+lists the data requirements for reproducing individual experiments.
 
 ## Verification
 

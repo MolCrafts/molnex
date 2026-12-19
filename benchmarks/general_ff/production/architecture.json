@@ -1,0 +1,1242 @@
+{
+  "family": "B8-M",
+  "profile": "joint",
+  "elements": [
+    1,
+    5,
+    6,
+    7,
+    8,
+    9,
+    14,
+    15,
+    16,
+    17,
+    35,
+    53
+  ],
+  "width": 512,
+  "depth": 8,
+  "element_rank": 256,
+  "global_width": 64,
+  "tile": 512,
+  "parameters": 37689356,
+  "trainable": 36487430,
+  "frozen": 1201926,
+  "labels": "themol-mbis-physical-v2",
+  "parents": {
+    "b5all": "dfb7eb9dba28ca47025874c2dea3e5cb7c5c18752d48ddbaafa2f462bd1e2659",
+    "b7s": "e48ae82822c07753494e5053ca32d11e26cdb1d9bcb2942f7bded494d4463997"
+  },
+  "model_files": {
+    "network.py": "2ae178ed3820b18a42eddf7c35546c7a4b192c7cb0975bd5dff71eec69a3ac1b",
+    "permanent.py": "becdaa2a29d499f3f0da37d77c2422a13566e1b10efcf9a576b2d245e0411425",
+    "reference.py": "a755fdcfeb59183ed1ca7eabdf3ae066dfa7f7a6e1ae0217cff81aa9af0d3bd0",
+    "routed/message.py": "05520b06eed58255aea2be8675587bc754e05cccc36699c667a3a535466e29eb",
+    "medium/model.py": "61441d78b9fbb07171c90a6b8bf61c4775f72460f54b80984d215d8e70632d5e"
+  },
+  "static": "4122dba43099dee347b867c3faed3966d834f002e4544937d59a18701613f308",
+  "state": {
+    "core.encoder.node.weight": [
+      [
+        256,
+        24
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.node.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.message.0.weight": [
+      [
+        256,
+        262
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.message.0.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.message.1.weight": [
+      [
+        256,
+        262
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.message.1.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.message.2.weight": [
+      [
+        256,
+        262
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.message.2.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.message.3.weight": [
+      [
+        256,
+        262
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.message.3.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.mix.0.weight": [
+      [
+        256,
+        512
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.mix.0.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.mix.1.weight": [
+      [
+        256,
+        512
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.mix.1.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.mix.2.weight": [
+      [
+        256,
+        512
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.mix.2.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.mix.3.weight": [
+      [
+        256,
+        512
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.mix.3.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.norm.0.weight": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.norm.0.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.norm.1.weight": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.norm.1.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.norm.2.weight": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.norm.2.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.norm.3.weight": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.norm.3.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.final.weight": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.encoder.final.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.flow.0.weight": [
+      [
+        256,
+        518
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.flow.0.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "core.flow.2.weight": [
+      [
+        1,
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "backbone.start.weight": [
+      [
+        512,
+        260
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.start.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.norm.weight": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.norm.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.message.weight": [
+      [
+        512,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.message.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.gates.weight": [
+      [
+        256,
+        6
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.gates.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.mixing.0.weight": [
+      [
+        1024,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.mixing.0.bias": [
+      [
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.mixing.2.weight": [
+      [
+        512,
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.mixing.2.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.element.up": [
+      [
+        12,
+        512,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.0.element.down": [
+      [
+        12,
+        256,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.norm.weight": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.norm.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.message.weight": [
+      [
+        512,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.message.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.gates.weight": [
+      [
+        256,
+        6
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.gates.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.mixing.0.weight": [
+      [
+        1024,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.mixing.0.bias": [
+      [
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.mixing.2.weight": [
+      [
+        512,
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.mixing.2.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.element.up": [
+      [
+        12,
+        512,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.1.element.down": [
+      [
+        12,
+        256,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.norm.weight": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.norm.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.message.weight": [
+      [
+        512,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.message.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.gates.weight": [
+      [
+        256,
+        6
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.gates.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.mixing.0.weight": [
+      [
+        1024,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.mixing.0.bias": [
+      [
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.mixing.2.weight": [
+      [
+        512,
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.mixing.2.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.element.up": [
+      [
+        12,
+        512,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.2.element.down": [
+      [
+        12,
+        256,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.norm.weight": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.norm.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.message.weight": [
+      [
+        512,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.message.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.gates.weight": [
+      [
+        256,
+        6
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.gates.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.mixing.0.weight": [
+      [
+        1024,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.mixing.0.bias": [
+      [
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.mixing.2.weight": [
+      [
+        512,
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.mixing.2.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.element.up": [
+      [
+        12,
+        512,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.3.element.down": [
+      [
+        12,
+        256,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.norm.weight": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.norm.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.message.weight": [
+      [
+        512,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.message.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.gates.weight": [
+      [
+        256,
+        6
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.gates.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.mixing.0.weight": [
+      [
+        1024,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.mixing.0.bias": [
+      [
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.mixing.2.weight": [
+      [
+        512,
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.mixing.2.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.element.up": [
+      [
+        12,
+        512,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.4.element.down": [
+      [
+        12,
+        256,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.norm.weight": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.norm.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.message.weight": [
+      [
+        512,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.message.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.gates.weight": [
+      [
+        256,
+        6
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.gates.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.mixing.0.weight": [
+      [
+        1024,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.mixing.0.bias": [
+      [
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.mixing.2.weight": [
+      [
+        512,
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.mixing.2.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.element.up": [
+      [
+        12,
+        512,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.5.element.down": [
+      [
+        12,
+        256,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.norm.weight": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.norm.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.message.weight": [
+      [
+        512,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.message.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.gates.weight": [
+      [
+        256,
+        6
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.gates.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.mixing.0.weight": [
+      [
+        1024,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.mixing.0.bias": [
+      [
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.mixing.2.weight": [
+      [
+        512,
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.mixing.2.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.element.up": [
+      [
+        12,
+        512,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.6.element.down": [
+      [
+        12,
+        256,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.norm.weight": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.norm.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.message.weight": [
+      [
+        512,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.message.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.gates.weight": [
+      [
+        256,
+        6
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.gates.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.mixing.0.weight": [
+      [
+        1024,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.mixing.0.bias": [
+      [
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.mixing.2.weight": [
+      [
+        512,
+        1024
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.mixing.2.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.element.up": [
+      [
+        12,
+        512,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.layers.7.element.down": [
+      [
+        12,
+        256,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.norm.weight": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "backbone.norm.bias": [
+      [
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "effective.layers.0.send.weight": [
+      [
+        128,
+        260
+      ],
+      "torch.float64",
+      false
+    ],
+    "effective.layers.0.send.bias": [
+      [
+        128
+      ],
+      "torch.float64",
+      false
+    ],
+    "effective.layers.0.receive.weight": [
+      [
+        256,
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "effective.layers.1.send.weight": [
+      [
+        128,
+        260
+      ],
+      "torch.float64",
+      false
+    ],
+    "effective.layers.1.send.bias": [
+      [
+        128
+      ],
+      "torch.float64",
+      false
+    ],
+    "effective.layers.1.receive.weight": [
+      [
+        256,
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "effective.delta.atom.weight": [
+      [
+        1,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "effective.delta.bond.0.weight": [
+      [
+        256,
+        1030
+      ],
+      "torch.float64",
+      true
+    ],
+    "effective.delta.bond.0.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "effective.delta.bond.2.weight": [
+      [
+        1,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "physical.prior": [
+      [
+        54,
+        5,
+        2
+      ],
+      "torch.float64",
+      false
+    ],
+    "physical.slots": [
+      [
+        54
+      ],
+      "torch.int64",
+      false
+    ],
+    "physical.order": [
+      [
+        5
+      ],
+      "torch.int64",
+      false
+    ],
+    "physical.scales": [
+      [
+        6
+      ],
+      "torch.float64",
+      false
+    ],
+    "physical.core_adjust": [
+      [
+        54,
+        5,
+        2
+      ],
+      "torch.float64",
+      false
+    ],
+    "physical.sites.0.weight": [
+      [
+        256,
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "physical.sites.0.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "physical.sites.2.weight": [
+      [
+        6,
+        256
+      ],
+      "torch.float64",
+      false
+    ],
+    "physical.sites.2.bias": [
+      [
+        6
+      ],
+      "torch.float64",
+      false
+    ],
+    "physical.delta.atom.weight": [
+      [
+        1,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "physical.delta.bond.0.weight": [
+      [
+        256,
+        1030
+      ],
+      "torch.float64",
+      true
+    ],
+    "physical.delta.bond.0.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "physical.delta.bond.2.weight": [
+      [
+        1,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "physical.residual.0.weight": [
+      [
+        256,
+        512
+      ],
+      "torch.float64",
+      true
+    ],
+    "physical.residual.0.bias": [
+      [
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "physical.residual.2.weight": [
+      [
+        6,
+        256
+      ],
+      "torch.float64",
+      true
+    ],
+    "physical.residual.2.bias": [
+      [
+        6
+      ],
+      "torch.float64",
+      true
+    ]
+  },
+  "offline_only": true
+}

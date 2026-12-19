@@ -161,8 +161,16 @@ logs/
 .cargo-home/
 .jobs/
 
-# Local developer scripts (env build, test helpers, ports): not tracked.
-scripts/
+# Local developer scripts (job files, ports, one-off fits) stay untracked; the
+# environment entry point and the test gates AGENTS.md names are tracked.
+scripts/*
+!scripts/__init__.py
+!scripts/env/
+!scripts/check_test_mirror.py
+!scripts/affected_tests.py
 
 # Internal only (operator ruling 2026-10-16); see csrc/cueq/INTERNAL.md. Never publish.
 csrc/cueq/
+
+# macOS Finder metadata
+.DS_Store

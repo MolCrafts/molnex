@@ -12,4 +12,5 @@ this level; import a network from its subpackage, eagerly::
 * :mod:`molzoo.mace` — MACE (MatPES, OMol, OFF, LES, polar products)
 * :mod:`molzoo.allegro` — Allegro (``.nequip.zip`` official packages)
 * :mod:`molzoo.pinet` — PiNet2 (energy, dipole, polarizability products)
+* :mod:`molzoo.general_ff` — General FF (being rewritten as the trainable MolFF)
 """

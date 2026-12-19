@@ -29,8 +29,8 @@ dependencies = [
   "torch>=2.15",
   # TypedTensorDict backs molix.TensorFrame.
   "tensordict>=0.14",
-  # Needs UnitSystem k_B + openmm preset (current 0.13 line).
-  "molcrafts-molpy>=0.13.0",
+  # General FF uses native preprocessing and LAMMPS APIs added after the PyPI release.
+  "molcrafts-molpy @ git+https://github.com/MolCrafts/molpy.git@5381bd51a4aa84369169a8f40a1009435fadb6ba#subdirectory=molpy",
   "python-multipart",
   "molcrafts-mollog>=1.3.0",
   "numpy",
@@ -65,7 +65,8 @@ dev = [
   "tox>=4.23",
   "pytest-benchmark>=4.0",
 ]
-bench = ["pytest-benchmark>=4.0"]
+# Optional solvers and readers used by the General FF research tests.
+bench = ["pytest-benchmark>=4.0", "clarabel", "h5py", "lmdb"]
 docs = [
   "zensical>=0.0.51",
   "molcrafts-zensical-theme>=0.2.3",
@@ -74,6 +75,7 @@ docs = [
 
 [project.scripts]
 molnex = "molix.cli:app"
+molnex-ff = "molzoo.general_ff.cli:main"
 
 [project.urls]
 Repository = "https://github.com/molcrafts/molnex"
@@ -169,6 +171,14 @@ no-matching-overload = "warn"
 # ScalarHook.scalar_keys a read-only property, P3M's narrowed kspace_filter);
 # a new non-forward hit printed in the warn tier is a defect, not noise.
 invalid-mutable-override = "warn"
+# ty >= 0.0.100 split three rules out of buckets this table already set, and
+# made them errors by default. They keep their old tier, printed:
+#   missing-union-attribute (was possibly-missing-attribute, default ignore)
+#   lost-keyword-for-regular-parameter (was invalid-method-override, above)
+#   invalid-implicit-return (was invalid-return-type, above)
+missing-union-attribute = "warn"
+lost-keyword-for-regular-parameter = "warn"
+invalid-implicit-return = "warn"
 
 [tool.ty.environment]
 python-version = "3.12"

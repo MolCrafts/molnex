@@ -1,0 +1,583 @@
+{
+  "correctness": "R140 and R144 internal coefficients, total energies and Cartesian forces",
+  "environment": {
+    "affinity": [
+      300
+    ],
+    "molpy": "0.20.1",
+    "numpy": "2.5.5",
+    "python": "3.12.16",
+    "torch": "2.14.0+cpu",
+    "torch_threads": 1
+  },
+  "geometry": {
+    "scales": [
+      1.0,
+      1.002
+    ],
+    "seed": 137,
+    "source": "MolPy synthetic"
+  },
+  "limits": {
+    "charge_e": 1e-10,
+    "energy_kcal_mol": 1e-08,
+    "force_kcal_mol_A": 2e-07,
+    "net_charge_e": 1e-10
+  },
+  "panels": {
+    "low_symmetry": {
+      "batched": {
+        "batched": true,
+        "candidate": false,
+        "counts": {
+          "atoms": 104,
+          "blocks": 1,
+          "bonds": 102,
+          "directed_edges": 204,
+          "encoded_atoms": 104,
+          "graphs": 8,
+          "incompatible_blocks": 0,
+          "low_symmetry_blocks": 1,
+          "message_edges": 204,
+          "reduced_blocks": 0,
+          "small_blocks": 0,
+          "transfer_bonds": 102
+        },
+        "encoder_parameters": 1133568,
+        "max_abs": {
+          "charge_e": 0.0,
+          "coefficient": 0.0,
+          "energy_kcal_mol": 0.0,
+          "force_kcal_mol_A": 0.0,
+          "hidden_state": 0.0,
+          "net_charge_e": 5.551115123125783e-17
+        },
+        "passed": true,
+        "timing": {
+          "build": {
+            "baseline_ms": 19.3910955,
+            "baseline_samples_ms": [
+              24.13719,
+              21.449441,
+              21.600901,
+              22.506702,
+              19.495023,
+              18.830797,
+              18.877198,
+              19.144732,
+              19.048517,
+              20.023093,
+              19.287168,
+              19.105103
+            ],
+            "paired_speedup": 1.0045602231313557,
+            "reduced_ms": 19.1536255,
+            "reduced_samples_ms": [
+              20.185458,
+              19.289402,
+              20.331639,
+              19.181918,
+              19.09652,
+              18.939512,
+              18.908355,
+              18.987675,
+              19.125333,
+              20.726467,
+              19.310002,
+              19.088898
+            ],
+            "speedup": 1.0123981749564852
+          },
+          "encoder": {
+            "baseline_ms": 6.5203655000000005,
+            "baseline_samples_ms": [
+              7.290346,
+              6.568153,
+              6.465228,
+              7.15392,
+              6.487422,
+              6.611379,
+              6.547792,
+              6.474862,
+              6.443765,
+              6.492939,
+              6.4273,
+              6.550506
+            ],
+            "paired_speedup": 0.9894737694698053,
+            "reduced_ms": 6.5930615,
+            "reduced_samples_ms": [
+              6.893025,
+              6.610067,
+              6.62587,
+              6.526511,
+              6.681705,
+              6.558328,
+              6.670117,
+              6.53999,
+              6.571169,
+              6.56578,
+              6.630868,
+              6.576056
+            ],
+            "speedup": 0.9889738629011727
+          },
+          "readout": {
+            "baseline_ms": 2.1490035,
+            "baseline_samples_ms": [
+              2.627598,
+              2.275996,
+              2.151668,
+              1.914829,
+              2.148663,
+              2.140961,
+              1.990914,
+              2.137556,
+              2.148673,
+              2.149334,
+              2.468807,
+              2.380975
+            ],
+            "paired_speedup": 0.9904321065572762,
+            "reduced_ms": 2.174792,
+            "reduced_samples_ms": [
+              2.196305,
+              2.154211,
+              2.178527,
+              1.904533,
+              2.18627,
+              2.155634,
+              2.171057,
+              2.130565,
+              2.210667,
+              2.08711,
+              2.585475,
+              2.539294
+            ],
+            "speedup": 0.9881420843924384
+          }
+        }
+      },
+      "default": {
+        "batched": false,
+        "candidate": false,
+        "counts": {
+          "atoms": 104,
+          "blocks": 1,
+          "bonds": 102,
+          "directed_edges": 204,
+          "encoded_atoms": 104,
+          "graphs": 8,
+          "incompatible_blocks": 0,
+          "low_symmetry_blocks": 1,
+          "message_edges": 204,
+          "reduced_blocks": 0,
+          "small_blocks": 0,
+          "transfer_bonds": 102
+        },
+        "encoder_parameters": 1133568,
+        "max_abs": {
+          "charge_e": 0.0,
+          "coefficient": 0.0,
+          "energy_kcal_mol": 0.0,
+          "force_kcal_mol_A": 0.0,
+          "hidden_state": 0.0,
+          "net_charge_e": 1.6653345369377348e-16
+        },
+        "passed": true,
+        "timing": {
+          "build": {
+            "baseline_ms": 23.9477285,
+            "baseline_samples_ms": [
+              26.23052,
+              24.754194,
+              25.003852,
+              25.533804,
+              23.757655,
+              23.843576,
+              23.625286,
+              23.672587,
+              23.656662,
+              23.870757,
+              24.0247,
+              26.83255
+            ],
+            "paired_speedup": 1.0040251340201607,
+            "reduced_ms": 23.88263,
+            "reduced_samples_ms": [
+              24.472638,
+              24.534952,
+              25.027999,
+              26.509952,
+              23.849485,
+              23.67465,
+              25.16077,
+              23.590122,
+              23.789885,
+              23.610072,
+              23.915775,
+              23.750215
+            ],
+            "speedup": 1.0027257676394936
+          },
+          "encoder": {
+            "baseline_ms": 8.678823000000001,
+            "baseline_samples_ms": [
+              9.301461,
+              8.784739,
+              8.696094,
+              8.696696,
+              8.616954,
+              8.786011,
+              8.649774,
+              8.854084,
+              8.590375,
+              8.615784,
+              8.558035,
+              8.661552
+            ],
+            "paired_speedup": 0.9851097317118518,
+            "reduced_ms": 8.817869,
+            "reduced_samples_ms": [
+              9.00377,
+              8.841065,
+              8.907665,
+              8.722735,
+              8.836267,
+              8.790367,
+              8.8916,
+              9.351307,
+              8.799471,
+              8.674341,
+              8.759772,
+              8.676565
+            ],
+            "speedup": 0.9842313375261077
+          },
+          "readout": {
+            "baseline_ms": 4.2599944999999995,
+            "baseline_samples_ms": [
+              5.177478,
+              4.264336,
+              4.228531,
+              4.255653,
+              4.222612,
+              4.377757,
+              4.78239,
+              4.23416,
+              4.233299,
+              4.468264,
+              4.427563,
+              4.236464
+            ],
+            "paired_speedup": 1.0060155760765515,
+            "reduced_ms": 4.248181499999999,
+            "reduced_samples_ms": [
+              4.421543,
+              4.250665,
+              4.221301,
+              4.223233,
+              4.216894,
+              4.215001,
+              4.245698,
+              4.215802,
+              4.251577,
+              4.347231,
+              4.303525,
+              4.277586
+            ],
+            "speedup": 1.0027807192324527
+          }
+        }
+      },
+      "frames": 16,
+      "graphs": 8,
+      "templates": 8
+    },
+    "ordinary": {
+      "batched": {
+        "batched": true,
+        "candidate": true,
+        "counts": {
+          "atoms": 1097,
+          "blocks": 2,
+          "bonds": 1040,
+          "directed_edges": 2080,
+          "encoded_atoms": 487,
+          "graphs": 95,
+          "incompatible_blocks": 0,
+          "low_symmetry_blocks": 0,
+          "message_edges": 1060,
+          "reduced_blocks": 2,
+          "small_blocks": 0,
+          "transfer_bonds": 499
+        },
+        "encoder_parameters": 1134592,
+        "max_abs": {
+          "charge_e": 2.220446049250313e-16,
+          "coefficient": 0.0,
+          "energy_kcal_mol": 4.263256414560601e-14,
+          "force_kcal_mol_A": 2.842170943040401e-14,
+          "hidden_state": 3.552713678800501e-15,
+          "net_charge_e": 4.440892098500626e-16
+        },
+        "passed": true,
+        "timing": {
+          "build": {
+            "baseline_ms": 172.2334025,
+            "baseline_samples_ms": [
+              168.606928,
+              171.499096,
+              170.675849,
+              168.447305,
+              170.255023,
+              172.967709,
+              171.350391,
+              240.102361,
+              177.828467,
+              174.063038,
+              176.097117,
+              174.395851
+            ],
+            "paired_speedup": 1.3247998964963439,
+            "reduced_ms": 129.48755649999998,
+            "reduced_samples_ms": [
+              127.526278,
+              125.504706,
+              188.693776,
+              128.226157,
+              128.255752,
+              206.371728,
+              132.24414,
+              129.077426,
+              128.592721,
+              130.703196,
+              190.548083,
+              129.897687
+            ],
+            "speedup": 1.3301154732964633
+          },
+          "encoder": {
+            "baseline_ms": 73.22730100000001,
+            "baseline_samples_ms": [
+              74.400762,
+              73.079882,
+              72.849644,
+              74.238347,
+              72.248674,
+              71.869281,
+              73.181657,
+              73.842357,
+              77.662921,
+              73.158282,
+              73.272945,
+              75.741682
+            ],
+            "paired_speedup": 2.3516780925248844,
+            "reduced_ms": 31.1628365,
+            "reduced_samples_ms": [
+              31.62121,
+              31.091459,
+              31.066651,
+              30.601166,
+              31.234214,
+              30.845126,
+              31.082425,
+              30.625764,
+              32.384956,
+              31.237519,
+              31.788163,
+              31.310369
+            ],
+            "speedup": 2.3498278470254146
+          },
+          "readout": {
+            "baseline_ms": 5.5810385,
+            "baseline_samples_ms": [
+              6.971494,
+              5.81918,
+              5.615472,
+              5.69383,
+              5.532896,
+              5.580107,
+              6.656907,
+              5.54181,
+              5.54846,
+              5.519606,
+              5.52222,
+              5.58197
+            ],
+            "paired_speedup": 1.0022698286169813,
+            "reduced_ms": 5.5843644999999995,
+            "reduced_samples_ms": [
+              6.099794,
+              5.651335,
+              5.604063,
+              5.586688,
+              5.667459,
+              5.614519,
+              5.582041,
+              5.527969,
+              5.581559,
+              5.53574,
+              5.540377,
+              5.518104
+            ],
+            "speedup": 0.9994044085052114
+          }
+        }
+      },
+      "default": {
+        "batched": false,
+        "candidate": true,
+        "counts": {
+          "atoms": 1097,
+          "blocks": 2,
+          "bonds": 1040,
+          "directed_edges": 2080,
+          "encoded_atoms": 487,
+          "graphs": 95,
+          "incompatible_blocks": 0,
+          "low_symmetry_blocks": 0,
+          "message_edges": 1060,
+          "reduced_blocks": 2,
+          "small_blocks": 0,
+          "transfer_bonds": 499
+        },
+        "encoder_parameters": 1134592,
+        "max_abs": {
+          "charge_e": 2.220446049250313e-16,
+          "coefficient": 0.0,
+          "energy_kcal_mol": 8.526512829121202e-14,
+          "force_kcal_mol_A": 2.842170943040401e-14,
+          "hidden_state": 1.7763568394002505e-15,
+          "net_charge_e": 3.608224830031759e-16
+        },
+        "passed": true,
+        "timing": {
+          "build": {
+            "baseline_ms": 219.85648750000001,
+            "baseline_samples_ms": [
+              223.439918,
+              219.850483,
+              238.52886,
+              218.71236,
+              212.987203,
+              219.862492,
+              221.269141,
+              290.106381,
+              224.565201,
+              214.939428,
+              217.718275,
+              214.1873
+            ],
+            "paired_speedup": 1.2625938990888854,
+            "reduced_ms": 175.4080235,
+            "reduced_samples_ms": [
+              173.104136,
+              179.585728,
+              269.365512,
+              173.13352,
+              171.763506,
+              230.894333,
+              175.341923,
+              177.994038,
+              175.474124,
+              169.750739,
+              234.174889,
+              169.021155
+            ],
+            "speedup": 1.2534004038874538
+          },
+          "encoder": {
+            "baseline_ms": 86.9096185,
+            "baseline_samples_ms": [
+              88.193893,
+              86.301278,
+              85.995405,
+              90.777956,
+              86.560761,
+              86.720873,
+              85.70131,
+              87.910815,
+              90.669942,
+              87.098364,
+              85.17984,
+              89.5849
+            ],
+            "paired_speedup": 2.024519516651532,
+            "reduced_ms": 42.6714235,
+            "reduced_samples_ms": [
+              42.657318,
+              42.66611,
+              42.676737,
+              42.395,
+              43.897034,
+              42.797089,
+              42.925553,
+              42.46738,
+              45.370034,
+              44.579147,
+              41.897767,
+              41.573617
+            ],
+            "speedup": 2.036717113503373
+          },
+          "readout": {
+            "baseline_ms": 43.086577,
+            "baseline_samples_ms": [
+              40.485569,
+              39.341257,
+              39.923208,
+              87.88722,
+              73.016446,
+              93.73374,
+              93.424973,
+              89.866966,
+              45.687585,
+              39.573028,
+              40.264876,
+              39.94407
+            ],
+            "paired_speedup": 1.0159318187425357,
+            "reduced_ms": 40.812645,
+            "reduced_samples_ms": [
+              39.114122,
+              38.759326,
+              40.630008,
+              98.480977,
+              89.373209,
+              73.09772,
+              84.545931,
+              75.86617,
+              40.995282,
+              39.459726,
+              39.787623,
+              39.282178
+            ],
+            "speedup": 1.0557163594763337
+          }
+        }
+      },
+      "frames": 190,
+      "graphs": 95,
+      "templates": 96
+    }
+  },
+  "sha256": {
+    "ordinary": "1924cd2cf7917cf3794a8859202f30ce07d26b305190c8579456f426e85f8377",
+    "release": "a19fbdc434b92b18ada2e665f21184a12c9c5d4dbc3a04f7497ebdbdbfe62e69",
+    "script": "148a4d1279eb358d9512bd268e16676e8b158459c9266d4eb40fd6c8eae0188b",
+    "symmetry": "517a107ec3e2a4680db8dc48a08a7e2fe7b8f606743024c054a10a63be003207"
+  },
+  "timing": {
+    "build": "warm in-memory SMILES to table",
+    "candidate": "passes limits and median full build time falls by at least 5%",
+    "encoder": "prepacked atoms, including representative planning",
+    "order": "alternating",
+    "profile": "internal",
+    "readout": "joint",
+    "repeats": 12,
+    "warmup": 2
+  }
+}

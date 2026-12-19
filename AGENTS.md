@@ -57,6 +57,17 @@ source scripts/env/activate.sh      # sets PY and PYTHONPATH (molnex only)
 "$PY" -m pytest tests/ -v
 ```
 
+Create the environment (once per architecture; molpy is built from the git pin
+in `pyproject.toml`, which needs a Rust toolchain):
+
+```bash
+uv venv --python 3.12 .venv-$(uname -m)
+uv pip install --python .venv-$(uname -m)/bin/python "torch>=2.15"   # the CUDA build matching the node
+uv pip install --python .venv-$(uname -m)/bin/python -r pyproject.toml --extra dev --extra bench
+```
+
+A worktree reuses the checkout's environment with `MOLNEX_VENV=<checkout>/.venv-$(uname -m)`.
+
 molpy / molhub / mollog are installed non-editable and molrs is built in as a
 release wheel, so edits to those trees reach molnex only on a rebuild. Never put
 their working trees on `PYTHONPATH`. Python ≥ 3.12, `torch>=2.15`,
@@ -86,8 +97,10 @@ molrs's `.so` and molnex's operator libraries (`csrc/` →
 
 ## CI
 
-`.github/workflows/`: `lint.yml` (pre-commit hygiene + ruff on every file, and
-ty), `test.yml` (unit tiers), `docs.yml` (site build).
+`.github/workflows/test.yml` runs every check of a change: pytest (fast tier on
+a MolCrafts feature-branch push, 3.12 + 3.13 elsewhere), pre-commit hygiene +
+ruff on every file, ty, the docs build and the workflow checks, on the shared
+`MolCrafts/molcrafts-ci` actions. `test / result` is the one required check.
 
 ## Third-party surface
 

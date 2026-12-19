@@ -56,6 +56,12 @@ becoming the framework itself.
 | `molpot`  | Potentials and composition — classical potential terms (LJ, harmonic bonds/angles/dihedrals, electrostatics / PME), `ClassIForceField` / `OPLSAAForceField` (molpy `ForceField` subclasses; `to_potentials()` is the torch override), prediction heads, `Potentials` (the collection) and assembled models such as Sonata (each a `molix.autograd.Potential`: forces / virial through `molix.autograd.Derivative`) |
 | `molzoo`  | Reference models — MACE (`MaceMatpes` / `MaceOmol` / `MacePolar` …), Allegro (`AllegroPotential`, loads official `.nequip.zip`), PiNet2 (`PiNetPotential` / `PiNetDipole` / `PiNetPolarizability`) — each spec → encoder → potential, with a paper-traceable spec under `src/molzoo/specs/` |
 
+[General FF](benchmarks/general_ff/README.md) uses MolPy to prepare fixed
+molecular graphs and MolNex to fit or generate static force-field tables.
+See the [architecture review](benchmarks/general_ff/ARCHITECTURE.md) and
+[engineering benchmarks](benchmarks/general_ff/engineering/README.md).
+Frozen weights are supplied separately.
+
 ## Install
 
 ```bash

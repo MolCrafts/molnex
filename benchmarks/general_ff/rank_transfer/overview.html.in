@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>B8-M R1 · 气相误差对照</title>
+<style>
+:root{--bg:#f5f6f1;--ink:#152f35;--sub:#495f64;--line:#d9e2df;--cold:#066961;--dark:#0d4141;--hot:#9e401a;--paper:#fff;--pale:#e8f4f0;--neutral:#939fa3}
+*{box-sizing:border-box}
+html{color-scheme:light}
+body{margin:0;font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+main,header,footer{max-width:1180px;margin:auto;padding:0 28px}
+main{display:grid;gap:20px;padding-bottom:24px}
+header{margin:30px auto 20px}
+.tag,.top{letter-spacing:.08em;font-size:.8rem;font-weight:700;color:var(--cold)}
+.top,.headline,.split,.action{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.top{border-bottom:1px solid #adbfbc;padding-bottom:11px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3.3vw,38px);line-height:1.26;letter-spacing:-.03em;padding:22px 0 8px}
+h2{font-size:18px}h3{font-size:15px}p{color:var(--sub)}
+button,select{color:var(--ink);font:inherit;border:1px solid #bdccca;border-radius:8px;cursor:pointer;background:var(--paper)}
+button{padding:8px 12px;font-size:14px}button:hover,select:hover{border-color:var(--cold);background:#eef7f4}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #057e8a;outline-offset:3px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+.quick{padding:14px 16px;display:grid;gap:4px;text-align:left;align-content:start;border:1px solid var(--line);border-radius:13px;line-height:1.55}
+.quick span:nth-child(2){font-size:25px;font-weight:650;letter-spacing:-.03em}
+.quick span:first-child{font-weight:620}
+.quick span:last-child{color:var(--sub);font-size:13px}
+.quick[aria-pressed=true]{border-color:var(--cold);box-shadow:inset 0 0 0 1px var(--cold);background:#eef8f5}
+.up{color:var(--hot)}.down{color:var(--cold)}
+.box{border:1px solid var(--line);background:var(--paper);padding:22px;border-radius:15px;min-width:0}
+.filters{display:grid;grid-template-columns:1fr 1fr 1.42fr;gap:16px;margin:0 0 19px}
+label{font-size:13px;font-weight:600;color:var(--sub);display:grid;gap:6px;min-width:0}
+select{min-width:0;width:100%;padding:10px 6px;font-size:15px;font-weight:500;line-height:1.45}
+select option{font:inherit}
+.headline{border-top:1px solid var(--line);padding:16px 0 14px}
+#stamp{display:inline-block;padding:3px 9px;color:var(--cold);border-radius:4px;font-size:13px;font-weight:600;background:var(--pale)}
+#scope,.note,footer{font-size:13px;color:var(--sub)}
+.compare{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:26px}
+.compare>div{min-width:0}
+.scores{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:#f8fbfa}
+.number,td,b,.value,.quick{font-variant-numeric:tabular-nums lining-nums}
+.compact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.compact div{display:grid;line-height:1.55;align-content:start}
+.compact span,.title{font-size:13px;color:var(--sub)}
+.compact b{font-size:23px}
+#effect{font-size:clamp(32px,4vw,46px);font-weight:710;letter-spacing:-.035em;line-height:1.28}
+.effectLine{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap}
+#unit{font-size:13px;color:var(--sub)}
+#ci{display:grid;gap:9px;margin:16px 0}
+.interval{display:grid;gap:6px}
+.interval .split{font-size:14px;gap:6px}
+.interval .line{height:13px;position:relative;background:#dce6e4;border-radius:3px}
+.interval .line i{background:#57938f;position:absolute;height:7px;top:3px;border-radius:3px}
+.interval .line::after{position:absolute;left:50%;top:-3px;height:19px;border-left:1px dashed #32484e;content:""}
+.interval .line b{height:11px;width:5px;background:var(--ink);position:absolute;top:1px;margin-left:-2px;border-radius:2px;z-index:1}
+#verdict{font-weight:600;margin-top:5px;color:var(--ink)}
+#detail{margin:9px 0 0;font-size:14px}
+#rate{margin-top:8px;font-size:13px;color:var(--sub)}
+#methods{display:grid;gap:0;align-content:start}
+.method{display:grid;grid-template-columns:minmax(100px,1fr) minmax(46px,1fr) minmax(70px,auto);gap:11px;align-items:center;margin-bottom:3px}
+.method:not(.caption){padding:6px 7px;width:100%;font-size:14px;line-height:1.4;border:1px solid transparent;border-radius:6px;min-width:0;text-align:left}
+.method:disabled{cursor:default;color:var(--sub);opacity:1;background:transparent}
+.method:enabled:hover{border-color:var(--cold)}
+.method .track{height:9px;background:#f1f4f3;border-radius:2px;overflow:hidden}
+.track i{display:block;height:100%;background:#99adad}
+.method .value{text-align:right}
+.track.clipped i{background:repeating-linear-gradient(120deg,#617e80 0 3px,#e5efeb 3px 6px)}
+.track.clipped{clip-path:polygon(0 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,0 100%)}
+#axis{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+#scale{font-size:12px;padding:5px 9px}
+.legend{border-top:1px solid var(--line);padding-top:9px;margin-top:4px}
+@media(max-width:380px){.compact b{font-size:18px}.quick span:last-child{overflow-wrap:anywhere}}
+.method.left{background:#eaf5f1}.method.right{background:#e9eff6}
+.left .track i{background:var(--cold)}.right .track i{background:#395c84}
+.method.left .value,.method.right .value{font-weight:700}
+.caption{padding:0 7px;color:var(--sub);font-size:12px}
+.caption span:last-child{text-align:right}
+#tip{font-size:13px;margin-top:6px}
+#note{margin-top:18px;border-top:1px solid var(--line);padding-top:15px}
+#special{background:#f7f5ea;border-left:3px solid #b2803e;padding:12px;margin-top:12px;color:#65461e;font-size:14px}
+[hidden]{display:none!important}
+details{min-width:0}
+summary{font-size:16px;font-weight:660;cursor:pointer}
+details p{margin-top:9px}
+.scroll{overflow:auto;margin-top:14px;width:100%}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right}
+td,th{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--sub);font-size:13px}
+.controls{margin-top:12px}
+footer{padding-bottom:32px}
+@media(max-width:900px){.compare{grid-template-columns:1fr;gap:20px}.grid{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr 1fr}.filters label:last-child{grid-column:1/-1}.method{grid-template-columns:minmax(120px,.7fr) 1.1fr 84px}}
+@media(max-width:510px){main,header,footer{padding-inline:12px}header{margin-top:14px}main{gap:12px}.box{padding:13px}.grid{gap:8px}.filters{grid-template-columns:minmax(0,1fr);gap:11px}.quick{padding:9px;font-size:13px}.quick span:last-child{font-size:12px}.quick span:nth-child(2){font-size:21px}.method{grid-template-columns:minmax(88px,1fr) minmax(30px,.64fr) 67px;gap:7px}.method:not(.caption){font-size:13px;padding:5px 3px}.caption{padding:0 3px}.top{font-size:12px}.scores{padding:11px}.compact b{font-size:20px}#effect{font-size:34px}.headline{gap:7px}.action{gap:7px}td,th{padding:7px}.compact span{font-size:12px}}
+@media print{body{background:white}button{print-color-adjust:exact}.controls{display:none}main{display:block}.box{break-inside:avoid;margin:0 0 10pt}.compare{grid-template-columns:1fr 1fr}.scroll{overflow:visible}}
+</style>
+</head>
+<body>
+<header>
+<div class="top"><span>MOLNEX　/　B8-M R1</span><span>60A　·　离线评测</span></div>
+<h1>哪些体系上仍有差距？</h1>
+<p>比较同一批分子和构型上的误差。先选参考数据与分组，再看左侧方法减右侧方法的差值。负值表示左侧误差较低。</p>
+</header>
+<main>
+<nav class="grid" id="shortcuts" aria-label="重点对照"></nav>
+<section class="box" aria-label="选择对照">
+<div class="filters">
+<label>参考数据与指标<select id="panel"></select></label>
+<label>样本范围<select id="group"></select></label>
+<label>左侧方法 − 右侧方法<select id="comparison"></select></label>
+</div>
+<div class="headline"><span id="stamp"></span><span id="scope"></span></div>
+<div class="compare">
+<div class="scores" aria-live="polite">
+<h2 id="title"></h2>
+<div class="effectLine"><span id="effect" class="number"></span><span id="unit"></span></div>
+<div class="compact" id="point"></div>
+<div id="ci"></div>
+<p id="verdict"></p>
+<p id="detail"></p>
+<p id="rate"></p>
+</div>
+<div>
+<div class="method caption"><span>模型与开关</span><span>误差条</span><span id="measure"></span></div>
+<div id="methods"></div>
+<div class="split legend"><span id="axis"></span><button type="button" id="scale">显示完整范围</button></div><p id="tip"></p>
+</div>
+</div>
+<p id="note"></p>
+<p id="special" hidden></p>
+</section>
+<details class="box" open>
+<summary>偏差与最坏帧</summary>
+<div class="scroll" tabindex="0" aria-label="逐方法明细"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<div class="split controls"><p class="note" id="tableNote"></p><button id="download" type="button">下载本组 CSV</button></div>
+</details>
+<details class="box">
+<summary>口径与使用范围</summary>
+<p>能量与静电先按无序分子对求各帧绝对误差均值，再对分子对等权。合力为片段合力残差向量模的均值。三体组按三聚体构型等权。偏差取预测减参考的有符号平均值，最坏帧为单帧绝对误差最大值。不同数据集与参考量不能跨组合并。</p>
+<p>95% 区间采用 4,096 次配对重采样。单体或片段复用会影响区间。图中央的虚线代表零，深色短线代表差值。区间跨零时，仅凭该组不能稳定区分两方法。未登记区间的切片只显示描述性均值差。各切片可以重叠，没有进行多重检验校正。</p>
+<p>S 关闭互极化，P 开启。0、1、2 是永久多极的最高阶。30A P2 沿用为单极拟合的短程参数，60A P2 针对四极重拟合，静态与互极化各有配套表。读出表由网络在模拟前导出。59 和 67 用 MolPy 调用原生 LAMMPS 核对，其他组是固定坐标的静态计算。全部页面均不执行分子动力学。</p>
+<p>59 的主比较检验 60A P2 相对 30A P0 的新分子对总能与合力。其余对照属于辅助分析、既有参考回顾或开发诊断。这里不能据此判断体相、柔性有键或长时间积分准确性。</p>
+</details>
+</main>
+<footer id="credit"></footer>
+<script type="application/json" id="data">__DATA__</script>
+<script>__SCRIPT__</script>
+</body>
+</html>
