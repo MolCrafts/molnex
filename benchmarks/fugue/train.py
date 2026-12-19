@@ -73,8 +73,28 @@ class FugueData:
             if digest != recorded:
                 raise RuntimeError(f"{path} hashes to {digest}, its record says {recorded}")
             with np.load(path) as z:
-                self._cache[name] = {k: z[k] for k in z.files}
+                arrays = {k: z[k] for k in z.files}
+            self._check_energy_spans(name, arrays)
+            self._cache[name] = arrays
         return self._cache[name]
+
+    #: kcal/mol. A molecule whose conformer energies span more than this mixes
+    #: absolute references (fugue-themol@1: two iodine treatments, ~40,960 kcal/mol
+    #: apart); the largest physical span in THEMol is about 115 kcal/mol.
+    MAX_ENERGY_SPAN = 500.0
+
+    def _check_energy_spans(self, name: str, arrays: dict[str, np.ndarray]) -> None:
+        """Refuse a split in which a molecule's relative energies mix two energy zeros."""
+        energy, ptr = arrays["energy"], arrays["conf_ptr"]
+        low = np.minimum.reduceat(energy, ptr[:-1])
+        high = np.maximum.reduceat(energy, ptr[:-1])
+        bad = np.flatnonzero(high - low > self.MAX_ENERGY_SPAN)
+        if len(bad):
+            raise RuntimeError(
+                f"{name}: {len(bad)} molecules span more than {self.MAX_ENERGY_SPAN} kcal/mol "
+                f"(first: {[str(arrays['identity'][m]) for m in bad[:3]]}); their records do "
+                "not share an energy zero"
+            )
 
     def capacity(self) -> StoreCapacity:
         """Covers every split, so train, dev and holdout batches share one compiled shape.

@@ -36,7 +36,7 @@ CovalentGraphEncoder（共享）
 
 **第一轨（现在开训）：Fugue-26，coul-only，对标 ByteFF-26。**
 
-- 数据 `dataset:molcrafts/fugue-themol@1`：THEMol torsion-scan 分片 040–045、047–049，单一理论水平 B3LYP-D3(BJ)/DZVP（与 ByteFF-26 同一数据源）；骨架不相交 90/5/5；分片 046 为身份不相交外部留出（5000 分子）；SPICE PubChem（2000）、DES 单体、二肽作为另一理论水平的离平衡测试（只评估，不训练），对应 ByteFF 论文的离平衡表。
+- 数据 `dataset:molcrafts/fugue-themol@2`：THEMol torsion-scan 分片 040–045、047–049，单一理论水平 B3LYP-D3(BJ)/DZVP（与 ByteFF-26 同一数据源）；骨架不相交 90/5/5；分片 046 为身份不相交外部留出（5000 分子）；SPICE PubChem（2000）、DES 单体、二肽作为另一理论水平的离平衡测试（只评估，不训练），对应 ByteFF 论文的离平衡表。
 - 不再用 `fugue-open@1` 训练：它把 SPICE（ωB97M）与 THEMol（B3LYP）两个理论水平的相对能量混在一个固定电荷模型里，目标不自洽，也和 ByteFF-26 不可比。
 - 阶段（用户裁决"先一阶再 Hessian"）：
   1. **E/F 阶段（本次）**：每分子相对能量 + 力 + 低能构象加权力，LJ 先验；
@@ -70,4 +70,4 @@ ByteFF 的 torsion 指标用约束 MM 弛豫后的扫描；我们先报 QM 几�
 
 ## 6. 本次开训的配置
 
-`fugue-themol@1`；B = 192 分子 × K = 16 构象（标定：至 B192K16 步速不变，约 46 步/s）；AdamW，余弦退火，5% warm-up；学习率由预检筛选；300K 步；每 5000 步 dev 评估并保留最优；20 分钟一段的续训链，账户 naiss2026-4-715-gpu；结束后留出集评估一次、本地 MolHub 登记 `model:molcrafts/fugue@0.1.0`（不上传）。
+`fugue-themol@2`；B = 256 分子 × K = 16 构象（GH200 标定 32–33 步/s）；AdamW，余弦退火，5% warm-up；学习率由预检筛选；300K 步；每 5000 步 dev 评估并保留最优；20 分钟一段的续训链，账户 naiss2026-4-715-gpu；结束后留出集评估一次、本地 MolHub 登记 `model:molcrafts/fugue@0.1.0`（不上传）。
