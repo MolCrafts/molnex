@@ -4,7 +4,7 @@ mol_project:
   language: python
   stage: experimental
   build:
-    install: "pip install -e '.[dev]'"
+    install: "uv pip install -e '.[dev]'"
     check: "ruff check src/ tests/ scripts/ && ruff format --check src/ tests/ scripts/ && ty check src/ --exit-zero-on-warning"
     test: "python -m pytest tests/ -q -n 12 --dist worksteal"
     test_single: "python -m pytest {path} -v"
@@ -345,8 +345,10 @@ shadows the installed copies. The crate registry is molnex's own
 (`.cargo-home`), never a cache inside the molrs tree.
 
 ```bash
-# Install (editable, with C++ extensions via scikit-build-core + CMake >=4.0)
-pip install -e ".[dev]"
+# Install (editable, with C++ extensions via scikit-build-core + CMake >=4.0).
+# molpy builds from ../molpy/molpy ([tool.uv.sources]); check ../molpy out at
+# MOLPY_REF in .github/partners.env, the commit CI uses.
+uv pip install -e ".[dev]"
 
 # Run unit tests (default fast tier; slow-marked compile tests: -m slow)
 python -m pytest tests/ -v

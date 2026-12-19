@@ -81,15 +81,20 @@ MolNex is installed from a source checkout. Requirements:
 - a C++20 compiler, CMake 4.0 or later and Ninja, for the native operator
   library that the build compiles against the installed PyTorch
 - [molpy](https://github.com/MolCrafts/molpy) (`molcrafts-molpy` ≥ 0.20.0),
-  which provides the `Frame`, the force-field model and the unit registry, and
-  [mollog](https://github.com/MolCrafts/mollog) (`molcrafts-mollog` ≥ 1.3);
-  both are installed from PyPI as dependencies
+  which provides the `Frame`, the force-field model and the unit registry. It
+  is built from a sibling checkout at `../molpy`, at the commit
+  [`.github/partners.env`](.github/partners.env) pins, which needs the Rust
+  toolchain that molpy's `rust-toolchain.toml` names
+- [mollog](https://github.com/MolCrafts/mollog) (`molcrafts-mollog` ≥ 1.3),
+  installed from PyPI as a dependency
 - the CUDA toolkit for the CUDA kernels (optional)
 
 ```bash
+git clone https://github.com/MolCrafts/molpy.git
+git -C molpy checkout <MOLPY_REF from molnex/.github/partners.env>
 git clone https://github.com/MolCrafts/molnex.git
 cd molnex
-pip install -e ".[dev]"
+uv pip install -e ".[dev]"
 pytest tests/
 ```
 

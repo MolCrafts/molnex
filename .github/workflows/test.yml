@@ -13,6 +13,10 @@ name: test
 # Linux only: the extension builds against CPU torch on Linux runners.
 # tests/ holds unit tests only; regressions/ and benchmarks/ are scripts and
 # are not in CI.
+#
+# molpy is built from source: setup-partners checks MolCrafts/molpy out at
+# ../molpy at the commit .github/partners.env pins, where pyproject.toml's
+# [tool.uv.sources] path source points.
 'on':
   push:
     branches:
@@ -57,6 +61,13 @@ jobs:
       - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
         with:
           python-version: ${{ matrix.python }}
+      - uses: MolCrafts/molcrafts-ci/actions/setup-partners@f545bed45f7b6314d81b926fdb7e819f040eeafd
+      # molpy/rust-toolchain.toml pins the compiler that builds the molpy wheel.
+      - uses: MolCrafts/molcrafts-ci/actions/setup-rust@f545bed45f7b6314d81b926fdb7e819f040eeafd
+        with:
+          toolchain-dir: ../molpy
+          cache: molpy
+          workspaces: ../molpy/molpy -> ../target
       - uses: ./.github/actions/setup-molnex
       - run: pytest tests/ -q -p no:cacheprovider -n auto --dist worksteal
 
@@ -85,6 +96,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
+      - uses: MolCrafts/molcrafts-ci/actions/setup-partners@f545bed45f7b6314d81b926fdb7e819f040eeafd
+      # molpy/rust-toolchain.toml pins the compiler that builds the molpy wheel.
+      - uses: MolCrafts/molcrafts-ci/actions/setup-rust@f545bed45f7b6314d81b926fdb7e819f040eeafd
+        with:
+          toolchain-dir: ../molpy
+          cache: molpy
+          workspaces: ../molpy/molpy -> ../target
       - uses: ./.github/actions/setup-molnex
         with:
           build: "false"

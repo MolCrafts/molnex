@@ -75,6 +75,11 @@ bench = ["pytest-benchmark>=4.0"]
 [project.scripts]
 molnex = "molix.cli:app"
 
+# molpy comes from the sibling checkout CI places at ../molpy, at the commit
+# .github/partners.env pins (MOLPY_REF) -- never from PyPI.
+[tool.uv.sources]
+molcrafts-molpy = { path = "../molpy/molpy", editable = true }
+
 [project.urls]
 Repository = "https://github.com/MolCrafts/molnex"
 
