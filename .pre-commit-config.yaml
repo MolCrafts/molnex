@@ -24,7 +24,8 @@ repos:
     hooks:
       - id: ci-lint
         name: "CI lint (same as test.yml)"
-        entry: bash -c 'ruff check src/ tests/'
+        entry: uv
+        args: [run, --no-sync, ruff, check, src/, tests/]
         language: system
         pass_filenames: false
         always_run: true
@@ -32,11 +33,11 @@ repos:
 
       - id: ci-test
         name: "CI test (same as test.yml)"
-        # Invoke pytest directly. `bash -c` sources a startup file that
-        # replaces PATH, so the hook would miss the interpreter that has
-        # the project dependencies.
-        entry: pytest
-        args: [tests/, -q, -p, no:cacheprovider, -n, auto, --dist, worksteal]
+        # The project's .venv, whatever the hook's PATH is: `bash -c` sources
+        # a startup file that replaces PATH, and a bare `pytest` is found only
+        # in a shell that activated the venv.
+        entry: uv
+        args: [run, --no-sync, pytest, tests/, -q, -p, no:cacheprovider, -n, auto, --dist, worksteal]
         language: system
         pass_filenames: false
         always_run: true
