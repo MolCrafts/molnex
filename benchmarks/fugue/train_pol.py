@@ -15,9 +15,12 @@ trains one of them, alternating, on
 * a dimer batch of ``--dimers``: the dimer and its two monomers at the same
   geometries, the interaction energy against CCSD(T)/CBS
   (:class:`~molix.core.losses.interaction.InteractionObjective`); the ``pol``
-  set also fits each SAPT0 term with the interaction part of its own energy
-  term(s): electrostatics ↔ Coulomb, exchange ↔ repulsion, dispersion ↔
-  dispersion, induction ↔ polarization + charge transfer.
+  set also fits SAPT0 terms with the interaction part of their energy terms:
+  electrostatics + exchange ↔ Coulomb + repulsion, dispersion ↔ dispersion,
+  induction ↔ polarization + charge transfer. Electrostatics and exchange are
+  fitted as one sum because SAPT electrostatics carries charge penetration,
+  which point charges cannot represent: fitted alone it pulls the shared charge
+  head away from the charges both term sets use.
 
 ``--init`` warm-starts from a coul-only (track I) checkpoint: every module it
 holds is loaded, the polarizable heads and the term-set embedding start at
@@ -66,8 +69,7 @@ POLAR_PRIOR = (
     ("lam_ct", "lam_ct_ref"),
 )
 SAPT = {
-    "sapt_es": ("coulomb",),
-    "sapt_ex": ("repulsion",),
+    "sapt_frz": ("coulomb", "repulsion"),
     "sapt_disp": ("dispersion",),
     "sapt_ind": ("polarization", "charge_transfer"),
 }
@@ -78,8 +80,13 @@ NEW_MODULES = ("polar_head.", "repulsion.", "dispersion.", "polarization.", "mod
 class DimerStores:
     """The three aligned stores of a dimer split: the pair, monomer 0, monomer 1."""
 
+    #: Derived label → the stored SAPT0 terms it sums.
+    DERIVED = {"sapt_frz": ("sapt_es", "sapt_ex")}
+
     def __init__(self, data: FugueData, split: str, capacity: StoreCapacity, **kwargs) -> None:
-        self.pair = ConformerStore(data.split(split), capacity, labels=tuple(SAPT), **kwargs)
+        arrays = data.split(split)
+        derived = {k: sum(arrays[t] for t in terms) for k, terms in self.DERIVED.items()}
+        self.pair = ConformerStore({**arrays, **derived}, capacity, labels=tuple(SAPT), **kwargs)
         self.first = ConformerStore(data.split(f"{split}-mono0"), capacity, **kwargs)
         self.second = ConformerStore(data.split(f"{split}-mono1"), capacity, **kwargs)
 

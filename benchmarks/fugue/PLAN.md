@@ -51,7 +51,7 @@ CovalentGraphEncoder（共享）
   - **ByteFF-Pol 的 ALMO-EDA 训练数据未公开**（HF 仓库只有 `trained_models` 与 111 MB 的 `valid_data` pickle，CC-BY-NC）。后者只作仓库外对比，不进训练。
   - 公开替代：**DESRES DES370K**（Zenodo 5676266，CC-BY-4.0）：CCSD(T)/CBS 相互作用能 + SAPT0/aug-cc-pVDZ 分量（静电、交换、诱导 = ind + exind + δHF、色散 = disp + exdisp）。派生 `dataset:molcrafts/fugue-dimer@1`：中性、单体过 Fugue 图过滤、≥ 2 几何，2274 体系 / 27.9 万几何，按配对身份 90/5/5；每个 split 三个对齐文件（二聚体 + 两个单体，同一几何），NaN 表示缺 SAPT（约 2%）。DES5M（SNS-MP2，3.6 GB）已下载，留作 `fugue-dimer@2`。
   - THEMol `mbis@1`（29 GB）已下载：分子偶极用于电荷的偶极监督；MBIS 体积暂不作标签（体积保持隐变量，是否监督待用户定）。
-- 训练（`benchmarks/fugue/train_pol.py`）：从第一轨 best 热启动（新模块从参考值起步），两种组合逐步交替；每步 = 一个 THEMol 单体批（相对能量 + 力，先验作用在该组合的非键窗口上）+ 一个二聚体批（ΔE = E(AB) − E(A) − E(B) 对 CCSD(T)，权重 exp(−max(ΔE,0)/10 kcal/mol)；`pol` 另加四个 SAPT 分量各对自己的能量项：静电↔库仑、交换↔排斥、色散↔色散、诱导↔极化+电荷转移）。dev 分数 = 两组合各自的单体分数 + 二聚体加权 RMSE²。
+- 训练（`benchmarks/fugue/train_pol.py`）：从第一轨 best 热启动（新模块从参考值起步），两种组合逐步交替；每步 = 一个 THEMol 单体批（相对能量 + 力，先验作用在该组合的非键窗口上）+ 一个二聚体批（ΔE = E(AB) − E(A) − E(B) 对 CCSD(T)，权重 exp(−max(ΔE,0)/10 kcal/mol)；`pol` 另加三个 SAPT 分量对自己的能量项：静电+交换↔库仑+排斥（SAPT 静电含电荷穿透，点电荷表示不了，单独拟合会把两组合共用的电荷头拉偏）、色散↔色散、诱导↔极化+电荷转移）。dev 分数 = 两组合各自的单体分数 + 二聚体加权 RMSE²。
 - 门槛：CPU FP64 两组合全过（有限差分力、损失方向导数、刚体不变、拉开 100 Å 后 ΔE < 1e-3 kcal/mol）；GH200 上 FP32 对 FP64、compiled 对 eager（单体 + 二聚体）、批大小标定、停—续训，过了才开正式链。coul 组合的单体指标不能比第一轨差（回归门槛）。
 - 留出隔离：DES370K 的单体就是 SPICE「DES 单体」子集。第二轨模型训练过这些分子的二聚体相互作用能（不是单体构象能），所以对第二轨模型而言 `holdout-spice-des-monomers` 不再是身份不相交的留出，报告时如实标注；第一轨模型不受影响。
 - 液体性质需要能跑诱导偶极的引擎：LAMMPS 的 `amoeba` 或 Drude 映射，待定；ByteFF-Pol 用打过补丁的 OpenMM。我们的元素表没有 Li，电解质基准暂不在范围内。
