@@ -17,3 +17,22 @@ class TestNativeBackend:
         first = torch.autograd.grad(out, args, cotangent, create_graph=True)
         dc = torch.autograd.grad(sum(x.square().sum() for x in first), cotangent)[0]
         assert torch.isfinite(dc).all() and dc.abs().sum() > 0
+
+
+def test_library_path_finds_the_library_under_any_package_directory(tmp_path, monkeypatch) -> None:
+    # An editable install: sources in one directory, the built library in the
+    # other one (site-packages) — both on molrep.__path__.
+    import platform
+
+    import molrep
+    from molrep.equivariance.backend import LIBRARY, NativeBackend
+
+    sources, installed = tmp_path / "src", tmp_path / "site-packages"
+    library = installed / "lib" / f"lib{LIBRARY}.{platform.machine()}.so"
+    library.parent.mkdir(parents=True)
+    library.write_bytes(b"")
+    sources.mkdir()
+    monkeypatch.delenv("MOLNEX_EQUIVARIANCE_LIBRARY", raising=False)
+    monkeypatch.delenv("MOLNEX_OP_LIBRARY_PATH", raising=False)
+    monkeypatch.setattr(molrep, "__path__", [str(sources), str(installed)])
+    assert NativeBackend.library_path() == library
