@@ -1,240 +1,183 @@
-"""Induced-dipole polarization potential — self-consistent CG solve.
+"""Thole-damped induced-dipole polarization, solved exactly per graph.
 
-This module solves a self-consistent Thole-damped induced-dipole equation
+Each atom carries an isotropic polarizability ``αᵢ`` (Å³). Its induced dipole
+answers the field of the permanent charges and of every other induced dipole:
 
-    (α⁻¹ − T) · μ = E_perm
+    μᵢ = αᵢ (Eᵢ + Σⱼ Tᵢⱼ μⱼ)   ⇔   (α⁻¹ − T) μ = E,
 
-via conjugate gradient, where ``T`` is the (Coulomb-prefactored, Thole-damped)
-dipole-dipole interaction tensor and ``E_perm`` is the permanent-charge
-electric field at each atom. The final polarization energy is
-``U_pol = -½ Σ μ · E_perm`` per molecule.
+    Eᵢ  = Σⱼ sᵢⱼ λ₃(uᵢⱼ) qⱼ rᵢⱼ / rᵢⱼ³,
+    Tᵢⱼ = [3 λ₅(uᵢⱼ) rᵢⱼ rᵢⱼᵀ − λ₃(uᵢⱼ) rᵢⱼ² I] / rᵢⱼ⁵        (i ≠ j),
 
-Units (must match across all of molpot to avoid dimensional inconsistency
-when composing with other potentials):
+with ``rᵢⱼ = rᵢ − rⱼ`` and the Thole exponential damping of the AMOEBA family,
 
-* charges in ``e``, positions in ``Å``,
-* polarizabilities in ``e²·Å²·eV⁻¹`` (matches ``ElementAlphaTable``'s
-  default conversion factor),
-* energy in ``eV``.
+    λ₃ = 1 − e^{−a u³},   λ₅ = 1 − (1 + a u³) e^{−a u³},   u³ = rᵢⱼ³ / √(αᵢ αⱼ).
 
-The Coulomb prefactor ``k_e = 1/(4πε₀) ≈ 14.3996 eV·Å·e⁻²`` is applied
-to both the permanent-charge field ``E_perm`` and the dipole-dipole
-tensor ``T`` so the equation is dimensionally homogeneous and the
-returned energy is in ``eV``. Override via ``coulomb_prefactor`` to use
-a different unit system.
+The energy is ``U = −½ k Σᵢ μᵢ · Eᵢ`` (``k`` the Coulomb constant), which is the
+stationary value of ``½ μᵀ(α⁻¹ − T)μ − μᵀE``: forces need no derivative of μ.
 
-This is **distinct** from
-:class:`molpot.potentials.EwaldMultipoleEnergy`'s non-self-consistent
-linear-response α-mode. The two implement different physical
-approximations:
+The permanent field is weighted by the special-bonds weights ``sᵢⱼ`` of the
+pair list (1-2 and 1-3 excluded, 1-4 scaled, the rest whole), while the
+dipole–dipole coupling acts between every two atoms of a graph, damped.
 
-* :class:`Polarization` (this module) — **self-consistent**: ``μ`` is
-  iteratively converged to be in equilibrium with the field it itself
-  generates via ``T·μ`` coupling. CG-iterated.
+Solver: the ``3A × 3A`` system of every graph is assembled densely and solved
+directly (``torch.linalg.solve``), as byteff2 does in training. It is exact,
+has static shapes (graph-dense rows, padding masked) and is differentiable to
+any order, so a force loss trains through it. It suits molecules and small
+clusters, not a periodic liquid, for which an iterative solver is the remaining
+work.
 
-* :class:`EwaldMultipoleEnergy` α-mode — **non-self-consistent**: ``μ``
-  is computed once from the *fixed* permanent-multipole field
-  (``u_induced = α · E^(0)``), no ``T·μ`` feedback, no iteration.
-  This is the LES (Latent Ewald Summation) framework's prescription.
-
-Summing both in one :class:`molpot.potentials.Potentials`
-would **double-count induction** — pick exactly one. Choose this module
-for classical-polarizable force fields (AMOEBA-style); choose
-:class:`EwaldMultipoleEnergy` for LES-trained ML interatomic potentials.
+Deviations from byteff2 v1.1.1 (``PolarizationSolver``): the self term
+``i = j`` is excluded (byteff2 clamps ``r`` to 1e-3 Å on the diagonal, which
+adds ``a/αᵢ`` to ``α⁻¹``); the damping polarizabilities are the atoms' own
+``α`` (byteff2 can pass a separately clipped copy).
 
 References:
-    Thole, B. T., *Chem. Phys.* **59**, 341 (1981) — Thole exponential
-    damping function ``λ(u) = 1 − (1 + u + ½u²) e^{−u}``.
-    Ren, P. & Ponder, J. W., *J. Phys. Chem. B* **107**, 5933 (2003) —
-    AMOEBA polarizable force field formulation.
+    Thole, B. T. Chem. Phys. 59, 341 (1981).
+    Ren, P. & Ponder, J. W. J. Phys. Chem. B 107, 5933 (2003).
+    Zheng, T. et al. arXiv:2508.08575 (2025), ByteFF-Pol.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import math
+from collections.abc import Sequence
+from typing import cast
 
 import torch
 import torch.nn as nn
+from tensordict import TensorDictBase
+
+from molpot.potentials.elec.prefactors import kcalmol_A
+from molpot.potentials.potential import PairPotential
+from molpot.potentials.registry import register
+
+__all__ = ["Polarization"]
 
 
-class Polarization(nn.Module):
-    """Self-consistent induced-dipole polarization energy.
+@register
+class Polarization(PairPotential):
+    """``pair induced/thole``: the induced-dipole energy of each graph.
 
-    Computes the polarization energy by:
-      1. Computing the permanent electric field from partial charges:
-         ``E_perm,i = k_e · Σⱼ qⱼ · r̂ᵢⱼ / rᵢⱼ²``  (Coulomb's law).
-      2. Building a sparse dipole-dipole interaction tensor T from
-         pair_index, with Thole damping and the same Coulomb prefactor:
-         ``Tᵢⱼ = k_e · λ(uᵢⱼ) · (3 r̂r̂ − I) / rᵢⱼ³``.
-      3. Solving ``(α⁻¹ − T) · μ = E_perm`` per molecule via CG.
-      4. ``U_pol = -½ Σᵢ μᵢ · E_perm,i`` per molecule.
-
-    See also:
-        :class:`molpot.composition.Sonata` — the static permanent-
-        electrostatics composer that wraps
-        :class:`molpot.potentials.EwaldMultipoleEnergy` for the LES
-        (Latent Ewald Summation) framework. Sonata's forthcoming
-        ``LesPolarizable`` sibling adds inline non-self-consistent
-        induced response via the ``α``-mode of
-        :class:`EwaldMultipoleEnergy`. Pick exactly one model line:
-        this :class:`Polarization` (classical-polarizable AMOEBA-style)
-        OR the LES α-mode (ML interatomic potential). Composing both
-        on the same atoms double-counts induction. Only one composition
-        is guarded today: :class:`molpot.composition.Sonata` refuses a
-        :class:`Polarization` passed as its ``short_range_head``. This
-        class is **not** a registered style, so
-        :meth:`molpot.forcefield.PotentialMeta.check_composition` never
-        sees it and a hand-built *parallel* graph (Sonata's α-mode and
-        this module summed side by side) is unguarded until
-        ``composable-a1-03`` replaces this class with the registered
-        ``pair:induced/thole`` style (planned, ``VariationalInducedDipole``
-        — not in tree yet), at which point
-        ``check_composition``'s "at most one polarization style" rule
-        takes over. An energy evaluation reads no ambient module state
-        and never warns.
+    The batch must be graph-dense: ``N = B·A`` atom rows, graph ``g`` owning rows
+    ``g·A … g·A + A − 1`` (the :class:`~molix.data.conformer_store.ConformerStore`
+    layout), with ``atoms.mask`` marking the live atoms. Pairs give only the
+    permanent-field weights; the coupling is dense.
 
     Args:
-        damping_factor: Thole-style damping factor for the dipole-dipole
-            tensor. Default ``0.39`` (AMOEBA literature value).
-        coulomb_prefactor: Electrostatic prefactor ``k_e = 1/(4πε₀)``
-            in the project's unit system. Default ``14.3996`` (eV·Å·e⁻²),
-            matching ``EwaldMultipoleEnergy.norm_const``. Set to ``1.0``
-            for atomic units.
+        special: ``(w12, w13, w14)`` weights of the permanent field (byteff2:
+            ``(0, 0, 0.5)``).
+        thole: Initial Thole damping ``a`` (AMOEBA 0.39); learnable as ``log a``.
+        coulomb: Coulomb constant, energy·Å/e² (default kcal/mol).
+        dtype: Dtype of the ``log a`` parameter.
     """
+
+    style = "pair:induced/thole"
+    params = ("charge", "alpha")
 
     def __init__(
         self,
         *,
-        damping_factor: float = 0.39,
-        coulomb_prefactor: float = 14.3996,
-    ):
-        super().__init__()
-        self.damping_factor = damping_factor
-        self.coulomb_prefactor = coulomb_prefactor
+        special: Sequence[float] = (0.0, 0.0, 0.5),
+        thole: float = 0.39,
+        coulomb: float = kcalmol_A,
+        dtype: torch.dtype = torch.float32,
+        wrt: Sequence[str] = (),
+    ) -> None:
+        super().__init__(cutoff=math.inf, special=special, wrt=wrt)
+        if thole <= 0:
+            raise ValueError(f"pair:induced/thole: thole must be positive, got {thole}")
+        self.coulomb = float(coulomb)
+        self.log_thole = nn.Parameter(torch.tensor(float(thole), dtype=dtype).log())
 
-    def forward(
-        self,
-        *,
-        pos: torch.Tensor,
-        charge: torch.Tensor,
-        alpha: torch.Tensor,
-        batch: torch.Tensor,
-        pair_index: torch.Tensor,
-        num_graphs: int,
-    ) -> torch.Tensor:
-        """Compute induced-dipole polarization energy.
+    def solve(
+        self, frame: TensorDictBase, *, charge: torch.Tensor, alpha: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Induced dipoles and permanent field at every atom.
 
         Args:
-            pos: Atom positions ``(N, 3)``.
-            charge: Partial charges ``(N,)``.
-            alpha: Isotropic polarizabilities ``(N,)``.
-            batch: Graph index per atom ``(N,)``.
-            pair_index: Neighbor pairs ``(E, 2)``.
-            num_graphs: Number of graphs ``B`` — ``graphs.batch_size[0]`` of
-                the batch.
+            frame: A graph-dense batch with ``atoms.pos``, ``atoms.mask`` and the
+                pair list.
+            charge: ``(N,)`` e.
+            alpha: ``(N,)`` Å³, positive on live atoms.
 
         Returns:
-            Per-graph polarization energy ``(B,)``.
+            ``(mu, field)``, each ``(N, 3)``: e·Å and e/Å² (no ``k``); zero on dead atoms.
         """
-        N = pos.shape[0]
-        device = pos.device
+        pos = cast(torch.Tensor, frame["atoms", "pos"])
         dtype = pos.dtype
+        n_graphs = int(frame["graphs"].batch_size[0])
+        n_atoms = pos.shape[0]
+        A = n_atoms // n_graphs
+        live = cast(torch.Tensor, frame["atoms", "mask"]).reshape(n_graphs, A).to(dtype)
+        live_pair = (
+            live[:, :, None]
+            * live[:, None, :]
+            * (1.0 - torch.eye(A, dtype=dtype, device=pos.device))
+        )
 
-        # 1. Permanent electric field at each atom from charges (Coulomb's law).
-        # E(r_src) = k_e · Σⱼ qⱼ · (r_src − r_j) / |r_src − r_j|³
-        #          = k_e · Σⱼ qⱼ · r̂_{j→src} / r²
-        # Implementation note: r_vec / r_norm² has magnitude 1/r (not 1/r²);
-        # what we want is r_vec / r_norm³ = r̂ / r². Sign of r̂_{src→dst} vs
-        # r̂_{dst→src} is irrelevant for the energy (μ flips with E so U_pol
-        # = −½ μ·E_perm is sign-invariant); the chosen convention here
-        # matches the pair_index direction.
-        src, dst = pair_index[:, 0], pair_index[:, 1]
-        r_vec = pos[dst] - pos[src]  # (E, 3)
-        r_norm = r_vec.norm(dim=-1, keepdim=True).clamp(min=1e-8)  # (E, 1)
-        r_hat = r_vec / r_norm  # (E, 3) unit
-        field_contrib = self.coulomb_prefactor * charge[dst].unsqueeze(-1) * r_hat / r_norm.pow(2)
-        E_perm = torch.zeros(N, 3, dtype=dtype, device=device)
-        E_perm.index_add_(0, src, field_contrib)
+        # Permanent-field weights s_ij, symmetric, from the listed pairs.
+        pair_index, _, weight = self.geometry(frame)
+        i, j = pair_index[:, 0], pair_index[:, 1]
+        g = i // A
+        base = g * (A * A)
+        li, lj = i - g * A, j - g * A
+        scale = (
+            weight.new_zeros(n_graphs * A * A)
+            .index_add(0, base + li * A + lj, weight)
+            .index_add(0, base + lj * A + li, weight)
+            .reshape(n_graphs, A, A)
+        )
 
-        # 2. Build dipole-dipole interaction tensor T (sparse, 3x3 blocks)
-        # T_ij = k_e · λ(u_ij) · (3 r̂ r̂ᵀ − I) / r³  (Thole-damped).
-        r3 = r_norm.squeeze(-1).pow(3)  # (E,)
+        x = pos.reshape(n_graphs, A, 3)
+        diff = x[:, :, None, :] - x[:, None, :, :]  # r_i − r_j, (G, A, A, 3)
+        r2 = torch.where(live_pair > 0, (diff * diff).sum(-1), torch.ones_like(live_pair))
+        r = r2.sqrt()
+        a = alpha.to(dtype).reshape(n_graphs, A)
+        a = torch.where(live > 0, a, torch.ones_like(a))
+        u3 = r2 * r / (a[:, :, None] * a[:, None, :]).sqrt()
+        decay = torch.exp(-self.log_thole.exp().to(dtype) * u3)
+        lam3 = (1.0 - decay) * live_pair
+        lam5 = (1.0 - (1.0 + self.log_thole.exp().to(dtype) * u3) * decay) * live_pair
 
-        # Thole damping: λ(u) = 1 − (1 + u + ½u²) · exp(−u)
-        # where u = damping_factor · r / (α_i α_j)^(1/6).
-        alpha_src = alpha[src].clamp(min=1e-12)
-        alpha_dst = alpha[dst].clamp(min=1e-12)
-        alpha_prod_sixth = (alpha_src * alpha_dst).pow(1.0 / 6.0)
-        u = self.damping_factor * r_norm.squeeze(-1) / alpha_prod_sixth.clamp(min=1e-12)
-        damping = 1.0 - (1.0 + u + 0.5 * u.pow(2)) * torch.exp(-u)
+        q = charge.to(dtype).reshape(n_graphs, A) * live
+        inv_r3 = 1.0 / (r2 * r)
+        field = ((scale * lam3 * inv_r3 * q[:, None, :])[..., None] * diff).sum(2)  # (G, A, 3)
 
-        # T_ij @ v = k_e · damping_ij / r³ · (3 (r̂_ij · v) r̂_ij − v).
-        # Built implicitly (matvec only, no full N×N×3×3 matrix).
-        damped_inv_r3 = self.coulomb_prefactor * damping / r3.clamp(min=1e-12)  # (E,)
+        eye3 = torch.eye(3, dtype=dtype, device=pos.device)
+        outer = diff[..., :, None] * diff[..., None, :]  # (G, A, A, 3, 3)
+        inv_r5 = inv_r3 / r2
+        coupling = (3.0 * lam5 * inv_r5)[..., None, None] * outer - (lam3 * inv_r3)[
+            ..., None, None
+        ] * eye3
+        matrix = -coupling.permute(0, 1, 3, 2, 4).reshape(n_graphs, 3 * A, 3 * A)
+        diagonal = (1.0 / a).repeat_interleave(3, dim=1)
+        matrix = matrix + torch.diag_embed(diagonal)
+        mu = torch.linalg.solve(matrix, field.reshape(n_graphs, 3 * A, 1))
+        return mu.reshape(n_atoms, 3), field.reshape(n_atoms, 3)
 
-        def apply_T(v: torch.Tensor) -> torch.Tensor:
-            """Apply dipole-dipole operator T @ v, where v is (N, 3)."""
-            v_dst = v[dst]  # (E, 3)
-            dot = (r_hat * v_dst).sum(dim=-1, keepdim=True)  # (E, 1)
-            t_contrib = damped_inv_r3.unsqueeze(-1) * (3.0 * dot * r_hat - v_dst)  # (E, 3)
-            result = torch.zeros_like(v)
-            result.index_add_(0, src, t_contrib)
-            return result
-
-        def apply_A(v: torch.Tensor) -> torch.Tensor:
-            """Apply (alpha_inv - T) @ v."""
-            alpha_inv = 1.0 / alpha.clamp(min=1e-12)
-            return alpha_inv.unsqueeze(-1) * v - apply_T(v)
-
-        # 3. Solve (alpha_inv - T) @ mu = E_perm using conjugate gradient
-        mu = self._cg_solve(apply_A, E_perm, max_iter=50, tol=1e-6)
-
-        # 4. U_pol = -0.5 * sum(mu . E_perm) per molecule
-        per_atom_energy = -0.5 * (mu * E_perm).sum(dim=-1)  # (N,)
-
-        energy = torch.zeros(num_graphs, dtype=dtype, device=device)
-        energy.index_add_(0, batch, per_atom_energy)
-        return energy
-
-    @staticmethod
-    def _cg_solve(
-        matvec: Callable,
-        b: torch.Tensor,
-        max_iter: int = 50,
-        tol: float = 1e-6,
-    ) -> torch.Tensor:
-        """Conjugate gradient solver for A @ x = b.
+    def atom_energy(self, frame: TensorDictBase, **params: torch.Tensor) -> torch.Tensor:
+        """Per-atom energy ``(N,)``: ``−½ k μᵢ · Eᵢ``.
 
         Args:
-            matvec: Function computing A @ x.
-            b: Right-hand side ``(N, 3)``.
-            max_iter: Maximum iterations.
-            tol: Convergence tolerance on relative residual norm.
-
-        Returns:
-            Solution x ``(N, 3)``.
+            frame: The batch (see :meth:`solve`).
+            **params: ``charge`` and ``alpha`` per atom; else ``atoms.charge`` /
+                ``atoms.alpha``.
         """
-        x = torch.zeros_like(b)
-        r = b.clone()
-        p = r.clone()
-        rs_old = (r * r).sum()
+        if params:
+            charge, alpha = params["charge"], params["alpha"]
+        else:
+            charge = cast(torch.Tensor, frame["atoms", "charge"])
+            alpha = cast(torch.Tensor, frame["atoms", "alpha"])
+        mu, field = self.solve(frame, charge=charge, alpha=alpha)
+        return -0.5 * self.coulomb * (mu * field).sum(-1)
 
-        b_norm = b.norm()
-        if b_norm < 1e-12:
-            return x
+    def graph_energy(self, frame: TensorDictBase, **params: torch.Tensor) -> torch.Tensor:
+        """Energy per graph ``(B,)``: the atom energies summed over each graph."""
+        per_atom = self.atom_energy(frame, **params)
+        return per_atom.reshape(int(frame["graphs"].batch_size[0]), -1).sum(-1)
 
-        for _ in range(max_iter):
-            Ap = matvec(p)
-            pAp = (p * Ap).sum()
-            if pAp.abs() < 1e-12:
-                break
-            alpha = rs_old / pAp
-            x = x + alpha * p
-            r = r - alpha * Ap
-            rs_new = (r * r).sum()
-            if rs_new.sqrt() / b_norm < tol:
-                break
-            p = r + (rs_new / rs_old) * p
-            rs_old = rs_new
-
-        return x
+    def pair_energy(
+        self, frame: TensorDictBase, **params: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Not pairwise: the induced dipoles couple every atom of a graph."""
+        raise TypeError("pair:induced/thole is many-body; use atom_energy or graph_energy")

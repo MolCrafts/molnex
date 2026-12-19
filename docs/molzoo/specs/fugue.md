@@ -24,6 +24,14 @@ Code: `src/molzoo/fugue/` (`spec.py`, `potential.py`). Batch:
   114, 10024. Table 1 (`x_I`, `D_I`): the Lennard-Jones prior.
 - Cornell, W. D. et al. *J. Am. Chem. Soc.* 1995, 117, 5179: the 1-4 scaling
   (LJ ½, Coulomb 1/1.2).
+- Zheng, T. et al. "Bridging Quantum Mechanics to Organic Liquid Properties via
+  a Universal Force Field." arXiv:2508.08575 (2025), ByteFF-Pol. Reference
+  implementation `ByteDance-Seed/byteff2@v1.1.1` (`model/ff_layers/mm_tspol.py`:
+  `PreExp6Pol`, `Exp6Pol`, `PolarizationSolver`): the polarizable term set.
+- Tkatchenko, A. & Scheffler, M. *Phys. Rev. Lett.* 2009, 102, 073005: the
+  free-atom α₀, C6₀, R₀ and the volume scaling.
+- Thole, B. T. *Chem. Phys.* 1981, 59, 341; Ren, P. & Ponder, J. W. *J. Phys.
+  Chem. B* 2003, 107, 5933: the damped induced dipoles.
 
 ## 1. Inputs
 
@@ -167,6 +175,50 @@ The training objective adds an L2 penalty on `log(σ/σ⁰)` and `log(ε/ε⁰)`
 unconstrained coordinates of the window) so weakly identified nonbonded
 parameters return to the prior where the data say nothing.
 
+### 4.4 Polarizable terms (`PolarizableHead`, ByteFF-Pol form)
+
+With `vdw = "exp6"` the LJ term is replaced, and polarization and charge
+transfer can be added:
+
+| term | molpot style | energy | parameters |
+|---|---|---|---|
+| repulsion | `pair:rep/exp` | `w [εᵢⱼ exp(λᵢⱼ(1 − r/r*ᵢⱼ)) + (s_rep/r)¹²]` | `ε_rep`, `λ_rep`, `r*` per atom |
+| dispersion | `pair:disp/damped` | `−w C6ᵢⱼ / (s_disp r*ᵢⱼ⁶ + r⁶)` | `C6`, `r*` per atom; `s_disp` learnable |
+| polarization | `pair:induced/thole` | `−½ kₑ Σᵢ μᵢ·Eᵢ`, `(α⁻¹ − T)μ = E` | `α` per atom, `q`; Thole `a` learnable |
+| charge transfer | `pair:ct/exp3` | `−w εᵢⱼ r⁻⁴ exp[−(λᵢⱼ r / r*ᵢⱼ)³]` | `ε_ct`, `λ_ct`, `r*` per atom |
+
+Energy-like parameters mix geometrically, radii arithmetically. The 1-4
+weight of repulsion and dispersion is `lj_14`; charge transfer prices no pair
+closer than 1-5. The permanent field `E` is weighted by `(0, 0, induction_14)`
+over 1-2/1-3/1-4 and whole beyond; the dipole coupling `T` acts between every
+two atoms of a graph with the Thole damping `λ₃ = 1 − e^{−a u³}`,
+`λ₅ = 1 − (1 + a u³) e^{−a u³}`, `u³ = r³/√(αᵢαⱼ)`, and the `3A × 3A` system of
+each graph is solved directly (`torch.linalg.solve`), which is exact and
+differentiable to second order (force training).
+
+`PolarizableHead` predicts one effective-volume ratio `v ∈ [0.25, 2]` per atom
+and scales learnable per-element free-atom tables (Tkatchenko–Scheffler,
+byteff2's exponents): `α = α₀ v^{4/3}`, `C6 = C6₀ v²`, `r* = R₀ v^{4/21}`; and
+`ε_rep`, `λ_rep`, `ε_ct`, `λ_ct` in bounded windows around constants (6 kcal/mol,
+10, 1 kcal·Å⁴/mol, 1). No MBIS volume or charge labels: the parameters are
+latent, fitted to energies (and, later, interaction-energy components).
+
+### 4.5 Term sets (`FugueSpec.modes`)
+
+`FugueTerms(vdw, polarization, charge_transfer)` names one set of terms;
+bonded terms and the permanent charges are always on. `FugueSpec.modes` lists
+the sets one network serves: the model carries the heads and styles of all of
+them, and `Fugue(spec, terms=i)` prices `modes[i]`, a choice made at
+construction (each set compiles to its own static graph). `Fugue(spec,
+terms=j, share=model)` adopts `model`'s modules, so one set of weights is
+trained and evaluated under every set. With more than one set, a learned
+embedding of the set (zero at start) is added to the atom features read by the
+charge and non-bonded heads: under coul-only the same network gives effective
+fixed charges and their LJ, under ByteFF-Pol permanent charges and
+polarizabilities. The bonded heads do not read it: the bonded terms are shared
+by every set. A single-set spec builds no embedding, so its state dict is the
+coul-only model's.
+
 ## 5. Parameters once per molecule
 
 `Fugue.energy` runs the encoder and every head on the topology rows only
@@ -179,9 +231,13 @@ or parameter is cached across steps.
 
 `Fugue.forward` is `Derivative(self.energy, wrt=("atoms.pos",))`: it writes
 `graphs.energy (B·K)` and `atoms.forces (B·K·A, 3) = −∂E/∂pos`. The energy also
-writes the predicted parameters on the topology (`topology.atoms.sigma`,
-`epsilon`, `sigma_ref`, `epsilon_ref`, `charge`) for the prior and for
-diagnostics. Labels live at `graphs.energy_ref` / `atoms.forces_ref`, never at
+writes each non-bonded term's graph energy (`graphs.energy_coulomb`,
+`energy_lj` or `energy_repulsion`, `energy_dispersion`, and
+`energy_polarization`, `energy_charge_transfer` when priced) and the predicted
+parameters on the topology (`topology.atoms.charge` and those of the priced
+van der Waals form: `sigma`, `epsilon`, `sigma_ref`, `epsilon_ref`, or
+`volume_ratio`, `alpha`, `c6`, `r_star`, `eps_rep`, `lam_rep`, `eps_ct`,
+`lam_ct`) for the prior and for diagnostics. Labels live at `graphs.energy_ref` / `atoms.forces_ref`, never at
 the predicted keys.
 
 ## 7. Symmetries
@@ -209,6 +265,7 @@ on a tensor value.
 | LJ | σ, ε regressed to GAFF2 type labels | tabulated | `LJHead` around per-element UFF, L2 prior, no labels |
 | training | four stages (charges, Hessian, torsion, relaxation) | closed-form least squares | one joint stage on relative energies and forces |
 | conformers | one graph per conformer | — | parameters once per molecule, broadcast to K conformers |
+| polarizable form | separate model (ByteFF-Pol), trunk frozen, non-bonded layers retrained | — | the same network, term set chosen per model (§4.5) |
 
 ## 10. Known deviations
 
@@ -222,3 +279,8 @@ on a tensor value.
 - Bonded output maps: bounded maps around physical references with small
   gains (§4.1) instead of the reference's `TanhWindow` on GAFF2 statistics;
   the hypervalent patch is dropped.
+- Polarizable terms (§4.4) against byteff2 v1.1.1: the repulsion's factor 6 is
+  absorbed into `ε_rep`; the induced-dipole self term is excluded (byteff2
+  clamps `r` to 1e-3 Å on the diagonal, adding `a/αᵢ` to `α⁻¹`); the Thole
+  damping uses the atoms' own `α`; charge transfer prices intramolecular
+  pairs from 1-5 (byteff2 from 1-6); `s_disp` and `a` are learnable.

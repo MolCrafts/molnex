@@ -40,6 +40,7 @@ from typing import ClassVar
 import torch
 import torch.nn as nn
 
+from molix.units import units
 from molpot.heads._common import scalar_mlp
 from molrep.embedding.mlp import DenseMLP
 
@@ -49,6 +50,8 @@ __all__ = [
     "K_BOUNDS",
     "LENGTH_BOUNDS",
     "LJHead",
+    "PolarizableHead",
+    "TS_FREE_ATOMS",
     "SymmetricHead",
 ]
 
@@ -317,4 +320,112 @@ class LJHead(_Head):
             "epsilon": self.epsilon_map(self.raw("epsilon", features), epsilon_ref),
             "sigma_ref": sigma_ref,
             "epsilon_ref": epsilon_ref,
+        }
+
+
+#: Tkatchenko–Scheffler free-atom ``(α₀ bohr³, C6 hartree·bohr⁶, R₀ bohr)``
+#: per atomic number (Tkatchenko & Scheffler 2009, Table S1 / Chu & Dalgarno 2004),
+#: the start of :class:`PolarizableHead`'s learnable free-atom tables.
+TS_FREE_ATOMS: dict[int, tuple[float, float, float]] = {
+    1: (4.50, 6.50, 3.10),
+    5: (21.0, 99.5, 3.89),
+    6: (12.0, 46.6, 3.59),
+    7: (7.40, 24.2, 3.34),
+    8: (5.40, 15.6, 3.19),
+    9: (3.80, 9.52, 3.04),
+    14: (37.0, 305.0, 4.20),
+    15: (25.0, 185.0, 4.01),
+    16: (19.6, 134.0, 3.86),
+    17: (15.0, 94.6, 3.71),
+    35: (20.0, 162.0, 3.93),
+    53: (35.0, 385.0, 4.17),
+}
+
+
+class PolarizableHead(_Head):
+    """Per-atom parameters of ByteFF-Pol's non-bonded terms around free-atom references.
+
+    One learned effective-volume ratio ``v = V_eff / V_free`` sets the
+    polarizability, dispersion coefficient and radius by Tkatchenko–Scheffler
+    scaling, with byteff2's exponents:
+
+        α = α₀(Z) v^{4/3},   C6 = C6₀(Z) v²,   r* = R₀(Z) v^{4/21};
+
+    the free-atom tables ``α₀``, ``C6₀``, ``R₀`` are learnable (log-space),
+    started at :data:`TS_FREE_ATOMS` (carbon's row for an element it lacks).
+    The repulsion ``ε_rep``, ``λ_rep`` and charge-transfer ``ε_ct``, ``λ_ct``
+    are bounded windows around constant references. Every output layer is
+    zeroed, so the head starts on the references with ``v = 1``.
+
+    Args:
+        feature_dim: Atom feature width.
+        hidden_dim: Hidden width of each parameter MLP.
+        n_elements: Rows of the per-element tables (atomic number + 1).
+        volume_bounds: Window of ``v``.
+        eps_rep: Reference ``ε_rep``, kcal/mol.
+        lam_rep: Reference ``λ_rep``, dimensionless.
+        eps_ct: Reference ``ε_ct``, kcal mol⁻¹ Å⁴.
+        lam_ct: Reference ``λ_ct``, dimensionless.
+
+    References:
+        Tkatchenko, A. & Scheffler, M. Phys. Rev. Lett. 102, 073005 (2009).
+        Zheng, T. et al. arXiv:2508.08575 (2025), ``PreExp6Pol.calc_ts``.
+    """
+
+    namespace = "atoms"
+    produces = ("alpha", "c6", "r_star", "eps_rep", "lam_rep", "eps_ct", "lam_ct")
+
+    def __init__(
+        self,
+        feature_dim: int,
+        hidden_dim: int,
+        *,
+        n_elements: int,
+        volume_bounds: tuple[float, float] = (0.25, 2.0),
+        eps_rep: float = 6.0,
+        lam_rep: float = 10.0,
+        eps_ct: float = 1.0,
+        lam_ct: float = 1.0,
+        dtype: torch.dtype,
+    ) -> None:
+        widths = {"volume": 1, "eps_rep": 1, "lam_rep": 1, "eps_ct": 1, "lam_ct": 1}
+        super().__init__(feature_dim, hidden_dim, widths, dtype=dtype)
+        bohr = (1.0 * units.parse("bohr")).to("angstrom").value
+        hartree = (1.0 * units.parse("hartree")).to("kilocalorie_per_mole").value
+        table = torch.tensor([TS_FREE_ATOMS[6]] * n_elements, dtype=torch.float64)
+        for z, row in TS_FREE_ATOMS.items():
+            if z < n_elements:
+                table[z] = torch.tensor(row, dtype=torch.float64)
+        self.log_alpha_free = nn.Parameter((table[:, 0] * bohr**3).log().to(dtype))
+        self.log_c6_free = nn.Parameter((table[:, 1] * hartree * bohr**6).log().to(dtype))
+        self.log_r_free = nn.Parameter((table[:, 2] * bohr).log().to(dtype))
+        self.volume_map = ExpAround(0.5, lo=volume_bounds[0], hi=volume_bounds[1])
+        self.eps_rep_map = ExpAround(1.0, lo=1e-2, hi=1e2)
+        self.lam_rep_map = ExpAround(0.2, lo=0.3, hi=3.0)
+        self.eps_ct_map = ExpAround(1.0, lo=1e-3, hi=1e3)
+        self.lam_ct_map = ExpAround(0.2, lo=0.2, hi=5.0)
+        self.refs = (float(eps_rep), float(lam_rep), float(eps_ct), float(lam_ct))
+
+    def forward(self, features: torch.Tensor, *, Z: torch.Tensor) -> dict[str, torch.Tensor]:
+        """Args:
+            features: ``(N, D)`` atom features.
+            Z: ``(N,)`` atomic numbers.
+
+        Returns:
+            ``volume_ratio`` and every name of :attr:`produces`, each ``(N,)``:
+            α Å³, C6 kcal mol⁻¹ Å⁶, r* Å, ε_rep kcal/mol, ε_ct kcal mol⁻¹ Å⁴.
+        """
+        one = torch.ones_like(features[:, 0])
+        v = self.volume_map(self.raw("volume", features), one)
+        log_v = v.log()
+        eps_rep, lam_rep, eps_ct, lam_ct = self.refs
+        return {
+            "volume_ratio": v,
+            "alpha": torch.exp(self.log_alpha_free[Z] + (4.0 / 3.0) * log_v),
+            "c6": torch.exp(self.log_c6_free[Z] + 2.0 * log_v),
+            "r_star": torch.exp(self.log_r_free[Z] + (4.0 / 21.0) * log_v),
+            "eps_rep": self.eps_rep_map(self.raw("eps_rep", features), eps_rep * one),
+            "lam_rep": self.lam_rep_map(self.raw("lam_rep", features), lam_rep * one),
+            "eps_ct": self.eps_ct_map(self.raw("eps_ct", features), eps_ct * one),
+            "lam_ct": self.lam_ct_map(self.raw("lam_ct", features), lam_ct * one),
         }

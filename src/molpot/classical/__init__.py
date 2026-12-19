@@ -18,6 +18,7 @@ from molpot.classical.heads import (
     LENGTH_BOUNDS,
     ExpAround,
     LJHead,
+    PolarizableHead,
     SymmetricHead,
     TanhWindow,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "LENGTH_BOUNDS",
     "LJCut",
     "LJHead",
+    "PolarizableHead",
     "PairCoulCut",
     "SymmetricHead",
     "TERMS",

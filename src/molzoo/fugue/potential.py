@@ -25,14 +25,17 @@ from tensordict import TensorDictBase
 
 from molix.autograd import Derivative, Potential
 from molix.schema import ENERGY_KEY
-from molpot.classical import LJHead
+from molpot.classical import LJHead, PolarizableHead
 from molpot.potentials.angle import AngleHarmonic
 from molpot.potentials.bond import BondHarmonic
 from molpot.potentials.dihedral import DihedralPeriodic
 from molpot.potentials.elec.prefactors import kcalmol_A
 from molpot.potentials.improper import ImproperCvff
+from molpot.potentials.nonbonded import PairChargeTransfer, PairDispDamped, PairRepExp
 from molpot.potentials.pair import LJCut, PairCoulCut
+from molpot.potentials.polarization import Polarization
 from molrep.encoders.covalent_graph import CovalentGraphEncoder
+from molrep.encoders.features import EncoderFeatures
 
 from .heads import UFF_WELLS, AngleHead, BondHead, ChargeHead, ImproperHead, ProperHead
 from .spec import FugueSpec
@@ -46,13 +49,23 @@ _Z_ROWS = 87
 class Fugue(Potential, CovalentGraphEncoder):
     """Learnable Class-I force field over molecules with K conformers each.
 
+    The network carries the heads and energy terms of every term set in
+    ``spec.modes``; a built model prices one of them, ``spec.modes[terms]``
+    (spec §4.5). Models built with ``share=`` hold the same modules, so one set
+    of weights is trained and evaluated under several term sets, each a static
+    graph of its own.
+
     Args:
         spec: Encoder and head settings (:class:`~molzoo.fugue.spec.FugueSpec`).
         dtype: Floating dtype of every parameter and buffer.
+        terms: Index into ``spec.modes`` of the term set this model prices.
+        share: A model of the same spec whose modules this one adopts.
 
     ``forward(frame)`` writes ``graphs.energy`` ``(B·K,)`` and ``atoms.forces``
-    ``(B·K·A, 3)``; :meth:`energy` also writes the predicted per-atom
-    ``topology.atoms.{charge, sigma, epsilon, sigma_ref, epsilon_ref}``.
+    ``(B·K·A, 3)``; :meth:`energy` also writes the per-term graph energies
+    ``graphs.energy_<term>`` of the non-bonded terms and the predicted
+    per-atom parameters under ``topology.atoms`` (``charge`` and those of the
+    priced van der Waals form).
 
     Example::
 
@@ -62,11 +75,31 @@ class Fugue(Potential, CovalentGraphEncoder):
         out["graphs", "energy"], out["atoms", "forces"]
     """
 
-    def __init__(self, spec: FugueSpec, *, dtype: torch.dtype) -> None:
+    def __init__(
+        self,
+        spec: FugueSpec,
+        *,
+        dtype: torch.dtype,
+        terms: int = 0,
+        share: Fugue | None = None,
+    ) -> None:
         super().__init__(spec.encoder, dtype=dtype)
         import molpy
 
+        if not 0 <= terms < len(spec.modes):
+            raise ValueError(f"terms {terms} is not an index into the {len(spec.modes)} modes")
+        if share is not None and share.fugue_spec != spec:
+            raise ValueError("a shared model must have the same spec")
         self.fugue_spec = spec
+        self.terms = terms
+        mode = spec.modes[terms]
+        # Construction-time choices, constant under tracing (AGENTS.md: no
+        # branches in the hot loop).
+        self.price_lj = mode.vdw == "lj"
+        self.price_polarization = mode.polarization
+        self.price_charge_transfer = mode.charge_transfer
+        any_lj = any(m.vdw == "lj" for m in spec.modes)
+        any_exp6 = any(m.vdw == "exp6" for m in spec.modes)
         heads = spec.heads
         atom_dim, bond_dim = self.width, self.bond_width
         radius = torch.zeros(_Z_ROWS, dtype=torch.float64)
@@ -85,13 +118,23 @@ class Fugue(Potential, CovalentGraphEncoder):
         self.proper_head = ProperHead(atom_dim, bond_dim, heads, dtype=dtype)
         self.improper_head = ImproperHead(atom_dim, bond_dim, heads, dtype=dtype)
         self.charge_head = ChargeHead(atom_dim, bond_dim, heads, dtype=dtype)
-        self.lj_head = LJHead(
-            atom_dim,
-            heads.pair_hidden,
-            sigma_gain=heads.lj_sigma_gain,
-            epsilon_gain=heads.lj_epsilon_gain,
-            dtype=dtype,
-        )
+        if any_lj:
+            self.lj_head = LJHead(
+                atom_dim,
+                heads.pair_hidden,
+                sigma_gain=heads.lj_sigma_gain,
+                epsilon_gain=heads.lj_epsilon_gain,
+                dtype=dtype,
+            )
+        if any_exp6:
+            self.polar_head = PolarizableHead(
+                atom_dim, heads.polar_hidden, n_elements=_Z_ROWS, dtype=dtype
+            )
+        if len(spec.modes) > 1:
+            # Zero at start: every mode begins from the same parameters.
+            self.mode_embedding = torch.nn.Parameter(
+                torch.zeros(len(spec.modes), atom_dim, dtype=dtype)
+            )
 
         self.bond = BondHarmonic()
         self.angle = AngleHarmonic()
@@ -99,17 +142,39 @@ class Fugue(Potential, CovalentGraphEncoder):
         self.improper = ImproperCvff()
         # Isolated molecules: every listed pair is priced (cutoff ∞); 1-2 and 1-3
         # pairs are not listed, so their weights are never read.
-        self.lj = LJCut(cutoff=float("inf"), special=(0.0, 0.0, spec.lj_14), mixing="arithmetic")
+        pair_14 = (0.0, 0.0, spec.lj_14)
+        if any_lj:
+            self.lj = LJCut(cutoff=float("inf"), special=pair_14, mixing="arithmetic")
+        if any_exp6:
+            self.repulsion = PairRepExp(cutoff=float("inf"), special=pair_14, s_rep=spec.s_rep)
+            self.dispersion = PairDispDamped(
+                cutoff=float("inf"), special=pair_14, s_disp=spec.s_disp, dtype=dtype
+            )
+        if any(m.charge_transfer for m in spec.modes):
+            self.charge_transfer = PairChargeTransfer(cutoff=float("inf"), special=(0.0, 0.0, 0.0))
+        if any(m.polarization for m in spec.modes):
+            self.polarization = Polarization(
+                special=(0.0, 0.0, spec.induction_14),
+                thole=spec.thole,
+                coulomb=kcalmol_A,
+                dtype=dtype,
+            )
         self.coulomb = PairCoulCut(
             cutoff=float("inf"),
             special=(0.0, 0.0, spec.coulomb_14),
             coulomb=kcalmol_A,
             dielectric=1.0,
         )
+        if share is not None:
+            for name, child in share.named_children():
+                if name != "_derivative":
+                    setattr(self, name, child)
+            for name, parameter in share.named_parameters(recurse=False):
+                setattr(self, name, parameter)
         self._derivative = Derivative(self.energy, wrt=("atoms.pos",))
 
     @classmethod
-    def load(cls, path: str | Path, *, dtype: torch.dtype) -> Fugue:
+    def load(cls, path: str | Path, *, dtype: torch.dtype, terms: int = 0) -> Fugue:
         """Build the model a Fugue checkpoint describes and load its weights.
 
         The checkpoint is a ``torch.save`` mapping with ``"spec"`` (the
@@ -119,6 +184,7 @@ class Fugue(Potential, CovalentGraphEncoder):
         Args:
             path: The checkpoint file.
             dtype: Build precision; the weights are cast to it.
+            terms: Index into the stored spec's ``modes`` of the term set to price.
 
         Returns:
             The loaded model, on the CPU.
@@ -128,7 +194,7 @@ class Fugue(Potential, CovalentGraphEncoder):
             RuntimeError: A key or shape of the state dict does not match.
         """
         checkpoint = torch.load(Path(path), map_location="cpu", weights_only=True)
-        model = cls(FugueSpec.model_validate(checkpoint["spec"]), dtype=dtype)
+        model = cls(FugueSpec.model_validate(checkpoint["spec"]), dtype=dtype, terms=terms)
         model.load_state_dict(checkpoint["model"])
         return model
 
@@ -155,12 +221,16 @@ class Fugue(Potential, CovalentGraphEncoder):
             )
 
         Z = topology["atoms", "Z"].long()
-        lj = self.lj_head(features.atom, sigma_ref=self.sigma0[Z], epsilon_ref=self.epsilon0[Z])
-        charge = self.charge_head.predict(features, topology, self.coulomb)["charge"]
         bond = self.bond_head.predict(features, topology, self.bond)
         angle = self.angle_head.predict(features, topology, self.angle)
         proper = self.proper_head.predict(features, topology, self.proper)
         improper = self.improper_head.predict(features, topology, self.improper)
+        if len(self.fugue_spec.modes) > 1:
+            features = EncoderFeatures(
+                atom=features.atom + self.mode_embedding[self.terms], bond=features.bond
+            )
+        charge = self.charge_head.predict(features, topology, self.coulomb)["charge"]
+        atom_params: dict[str, torch.Tensor] = {"charge": charge}
 
         k_proper = spread(proper["k"])
         k_improper = spread(improper["k"])
@@ -179,12 +249,44 @@ class Fugue(Potential, CovalentGraphEncoder):
                 sign=self.improper_head.sign.expand_as(k_improper),
                 periodicity=self.improper_head.periodicity.expand_as(k_improper),
             )
-            + self.lj.graph_energy(frame, epsilon=spread(lj["epsilon"]), sigma=spread(lj["sigma"]))
-            + self.coulomb.graph_energy(frame, charge=spread(charge))
         )
+        terms = {"coulomb": self.coulomb.graph_energy(frame, charge=spread(charge))}
+        if self.price_lj:
+            lj = self.lj_head(features.atom, sigma_ref=self.sigma0[Z], epsilon_ref=self.epsilon0[Z])
+            atom_params.update(lj)
+            terms["lj"] = self.lj.graph_energy(
+                frame, epsilon=spread(lj["epsilon"]), sigma=spread(lj["sigma"])
+            )
+        else:
+            polar = self.polar_head(features.atom, Z=Z)
+            atom_params.update(polar)
+            r_star = spread(polar["r_star"])
+            terms["repulsion"] = self.repulsion.graph_energy(
+                frame,
+                eps_rep=spread(polar["eps_rep"]),
+                lam_rep=spread(polar["lam_rep"]),
+                r_star=r_star,
+            )
+            terms["dispersion"] = self.dispersion.graph_energy(
+                frame, c6=spread(polar["c6"]), r_star=r_star
+            )
+        if self.price_polarization:
+            terms["polarization"] = self.polarization.graph_energy(
+                frame, charge=spread(charge), alpha=spread(atom_params["alpha"])
+            )
+        if self.price_charge_transfer:
+            terms["charge_transfer"] = self.charge_transfer.graph_energy(
+                frame,
+                eps_ct=spread(atom_params["eps_ct"]),
+                lam_ct=spread(atom_params["lam_ct"]),
+                r_star=spread(atom_params["r_star"]),
+            )
+        graphs = frame["graphs"]
+        for name, value in terms.items():
+            energy = energy + value
+            graphs[f"energy_{name}"] = value
         frame[ENERGY_KEY] = energy
         atoms = topology["atoms"]
-        atoms["charge"] = charge
-        for name in ("sigma", "epsilon", "sigma_ref", "epsilon_ref"):
-            atoms[name] = lj[name]
+        for name, value in atom_params.items():
+            atoms[name] = value
         return frame

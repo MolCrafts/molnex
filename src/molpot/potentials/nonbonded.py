@@ -1,497 +1,185 @@
-"""Non-bonded pairwise potentials: repulsion, dispersion, charge transfer.
+"""Short-range intermolecular pair styles of a polarizable force field.
 
-A *non-bonded* term prices the interaction between two atoms that are near each
-other in space rather than joined by a chemical bond. The three here are the
-pieces a physics-aware model splits the short-range interaction into: the steep
-**repulsion** felt once two electron clouds overlap, the weak attractive
-**dispersion** (London) tail from fluctuating dipoles, and a **charge-transfer**
-term for the small amount of electron density that leaks from one atom to its
-neighbour at close range.
+Three pieces into which ByteFF-Pol splits the non-electrostatic interaction, each
+a :class:`~molpot.potentials.potential.PairPotential` over the cutoff pair list
+with per-atom parameters combined by its own rule:
 
-Each potential takes *per-pair* parameters and per-pair distances and returns
-energy. Turning a model's *per-atom* parameters into per-pair ones is a
-**combining rule** (equivalently a mixing rule), carried by every potential here
-as its ``mixing_fn`` and applied by the caller one step before ``forward``.
-The three read **different keys**, so their rules are not interchangeable:
-:func:`repulsion_mixing`, :func:`dispersion_mixing` and :func:`ct_mixing` are
-the matching defaults. They are ordinary callables and deliberately *not*
-members of :class:`~molpot.potentials.vdw.lj126.MixingRule`: that enum is a
-closed vocabulary because a Lennard-Jones model's rule is recorded as part of
-its identity, and it reads ``"epsilon"`` / ``"sigma"``, which are not keys any
-potential in this module consumes. Pairing one with a term here raises rather
-than silently mixing the wrong table — a ``KeyError`` when the head emits no
-``"epsilon"``, and a ``TypeError`` on the unexpected ``epsilon_ij`` keyword when
-it does.
+* :class:`PairRepExp` — exponential overlap repulsion with an ``r⁻¹²`` wall;
+* :class:`PairDispDamped` — rationally damped ``C6`` dispersion;
+* :class:`PairChargeTransfer` — attractive, short-ranged charge transfer.
 
-Units
------
-Unlike the Class-I Lennard-Jones path, which is pinned to kcal/mol and Å, these
-parameters are **learned**: the caller supplies them, and they inherit whatever
-unit system the training targets and the caller-registered free-atom reference
-buffers (``c6_free``, ``r_star_free``) are expressed in. This module therefore
-fixes no absolute units, and a docstring here that named kcal/mol would be
-inventing one.
+Units are kcal/mol and Å like the rest of the Class-I path. The styles have no
+molrs counterpart yet; the names follow the LAMMPS ``pair:<kind>/<form>`` pattern.
 
-What it does fix is the *relative* units, which is the part worth checking
-before trusting a fitted model:
-
-* every length — ``distance``, ``r_star``, ``s_rep`` — is in one and the same
-  length unit;
-* ``lam_rep`` and ``lam_ct`` are dimensionless, because each sits inside an
-  exponential, whose argument must be;
-* ``eps_rep`` is an energy, ``c6`` is energy × length⁶, and ``eps_ct`` is
-  energy × length⁴ — each is whatever makes its own term come out an energy;
-* ``s_disp`` is dimensionless, while ``s_rep`` is a length. The wall term built
-  from ``s_rep`` is the one dimensional loose end in this module — it is a pure
-  ratio, so it is an energy only by convention; see :class:`RepulsionExp6`.
+Reference:
+    Zheng, T. et al. "Bridging Quantum Mechanics to Organic Liquid Properties via
+    a Universal Force Field." arXiv:2508.08575 (2025), Methods (non-bonded terms);
+    the forms below match the ``Exp6Pol`` layer of byteff2 v1.1.1.
 """
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Sequence
+from typing import cast
 
 import torch
 import torch.nn as nn
+from tensordict import TensorDictBase
 
-from molpot.potentials.mixing import geometric_arithmetic_mixing
+from molpot.potentials.potential import PairPotential
+from molpot.potentials.registry import register
+from molpot.potentials.vdw.lj126 import geometric_mean
 
-# ---------------------------------------------------------------------------
-# Default mixing functions
-# ---------------------------------------------------------------------------
-
-
-def repulsion_mixing(
-    atom_params: dict[str, torch.Tensor],
-    pair_index: torch.Tensor,
-) -> dict[str, torch.Tensor]:
-    """Combining rule for :class:`RepulsionExp6`: per-atom → per-pair.
-
-    The well depth ``eps_rep`` and the exponent ``lam_rep`` are combined as
-    geometric means ``sqrt(p_i p_j)``, the radius ``r_star`` as the arithmetic
-    mean ``½(p_i + p_j)`` — energy-like quantities multiply, size-like ones add,
-    which is the same split Lorentz–Berthelot makes for Lennard-Jones.
-
-    Args:
-        atom_params: Per-atom parameters; must contain ``"eps_rep"`` ``(N,)``
-            (an energy), ``"lam_rep"`` ``(N,)`` (dimensionless) and
-            ``"r_star"`` ``(N,)`` (a length). Units are the model's own — see
-            the module docstring. Extra keys are ignored, so one head may serve
-            several potentials.
-        pair_index: Edge indices ``(E, 2)``. Both means are symmetric in the two
-            columns, so edge direction does not matter.
-
-    Returns:
-        Dict with ``"eps_rep_ij"``, ``"lam_rep_ij"`` and ``"r_star_ij"``, each
-        ``(E,)`` in the unit of the per-atom entry it came from — exactly the
-        keyword arguments :meth:`RepulsionExp6.forward` expects.
-
-    Raises:
-        KeyError: A required key is missing from ``atom_params`` — typically a
-            rule paired with the wrong potential or head.
-    """
-    return geometric_arithmetic_mixing(
-        atom_params,
-        pair_index,
-        geometric_keys=["eps_rep", "lam_rep"],
-        arithmetic_keys=["r_star"],
-    )
+__all__ = ["PairChargeTransfer", "PairDispDamped", "PairRepExp"]
 
 
-def dispersion_mixing(
-    atom_params: dict[str, torch.Tensor],
-    pair_index: torch.Tensor,
-) -> dict[str, torch.Tensor]:
-    """Combining rule for :class:`DispersionC6`: per-atom → per-pair.
+class _PerAtomPair(PairPotential):
+    """A pair style whose parameters are per-atom columns named by ``params``."""
 
-    The dispersion coefficient ``c6`` is combined as the geometric mean
-    ``sqrt(C6_i C6_j)`` and the radius ``r_star`` as the arithmetic mean
-    ``½(r*_i + r*_j)``. The geometric mean for ``C6`` is the standard
-    approximation to the London formula, which makes the pair coefficient
-    proportional to the product of the two atoms' polarizabilities.
+    params: tuple[str, ...]
+
+    def columns(
+        self, frame: TensorDictBase, params: dict[str, torch.Tensor], dtype: torch.dtype
+    ) -> list[torch.Tensor]:
+        """The per-atom ``params`` columns: passed in, else the frame's ``atoms`` columns."""
+        if params:
+            return [params[name].to(dtype) for name in self.params]
+        atoms = cast(TensorDictBase, frame["atoms"])
+        missing = [name for name in self.params if name not in atoms.keys()]
+        if missing:
+            raise ValueError(
+                f"{self.style}: no {missing} were passed and the frame has no such columns"
+            )
+        return [cast(torch.Tensor, atoms[name]).to(dtype) for name in self.params]
+
+
+@register
+class PairRepExp(_PerAtomPair):
+    """``pair rep/exp``: ``w · [εᵢⱼ exp(λᵢⱼ (1 − r/r*ᵢⱼ)) + E_wall (s_rep/r)¹²]``.
+
+    The exponential is the overlap repulsion; it saturates at ``r → 0``, so an
+    ``r⁻¹²`` wall of fixed radius keeps atoms from passing through each other.
+    ``εᵢⱼ = √(εᵢεⱼ)``, ``λᵢⱼ = √(λᵢλⱼ)``, ``r*ᵢⱼ = (r*ᵢ + r*ⱼ)/2`` (Lorentz–Berthelot).
+
+    Deviation from byteff2: its exponential carries a factor 6 (``6ε exp(…)``),
+    absorbed here into ``ε``.
 
     Args:
-        atom_params: Per-atom parameters; must contain ``"c6"`` ``(N,)``
-            (energy × length⁶) and ``"r_star"`` ``(N,)`` (a length), in the
-            model's own units — see the module docstring. An extra ``"alpha"``
-            key, if the caller passes one, is ignored here.
-        pair_index: Edge indices ``(E, 2)``; both means are symmetric in the two
-            columns.
-
-    Returns:
-        Dict with ``"c6_ij"`` and ``"r_star_ij"``, each ``(E,)`` in the unit of
-        the per-atom entry it came from — the keyword arguments
-        :meth:`DispersionC6.forward` expects.
-
-    Raises:
-        KeyError: A required key is missing from ``atom_params``.
+        cutoff: Radius, Å (``inf`` for none).
+        special: ``(w12, w13, w14)`` weights.
+        s_rep: Wall radius, Å: the separation at which the wall is ``E_wall``.
+            A numerical guard, not a fitted coefficient (byteff2: 1.5 Å).
+        wall_energy: ``E_wall``, kcal/mol.
     """
-    return geometric_arithmetic_mixing(
-        atom_params,
-        pair_index,
-        geometric_keys=["c6"],
-        arithmetic_keys=["r_star"],
-    )
 
-
-def ct_mixing(
-    atom_params: dict[str, torch.Tensor],
-    pair_index: torch.Tensor,
-) -> dict[str, torch.Tensor]:
-    """Combining rule for :class:`ChargeTransfer`: per-atom → per-pair.
-
-    The strength ``eps_ct`` and the exponent ``lam_ct`` are combined as
-    geometric means, the radius ``r_star`` as the arithmetic mean — the same
-    energy-multiplies / size-adds split as :func:`repulsion_mixing`, over the
-    charge-transfer key set.
-
-    Args:
-        atom_params: Per-atom parameters; must contain ``"eps_ct"`` ``(N,)``
-            (energy × length⁴, the ``r⁻⁴`` prefactor of
-            :meth:`ChargeTransfer.forward`), ``"lam_ct"`` ``(N,)``
-            (dimensionless) and ``"r_star"`` ``(N,)`` (a length), in the model's
-            own units — see the module docstring.
-        pair_index: Edge indices ``(E, 2)``; both means are symmetric in the two
-            columns.
-
-    Returns:
-        Dict with ``"eps_ct_ij"``, ``"lam_ct_ij"`` and ``"r_star_ij"``, each
-        ``(E,)`` in the unit of the per-atom entry it came from — the keyword
-        arguments :meth:`ChargeTransfer.forward` expects.
-
-    Raises:
-        KeyError: A required key is missing from ``atom_params``.
-    """
-    return geometric_arithmetic_mixing(
-        atom_params,
-        pair_index,
-        geometric_keys=["eps_ct", "lam_ct"],
-        arithmetic_keys=["r_star"],
-    )
-
-
-# ---------------------------------------------------------------------------
-# Helper: reduce pair energies to per-graph energies
-# ---------------------------------------------------------------------------
-
-
-def _reduce_pair_energy(
-    pair_energy: torch.Tensor,
-    bidirectional: bool,
-    pair_batch: torch.Tensor | None,
-    num_graphs: int,
-) -> torch.Tensor:
-    """Sum pair energies into per-graph totals (or a scalar)."""
-    if bidirectional:
-        pair_energy = 0.5 * pair_energy
-
-    if pair_batch is None:
-        return pair_energy.sum()
-
-    energy = torch.zeros(num_graphs, dtype=pair_energy.dtype, device=pair_energy.device)
-    energy.index_add_(0, pair_batch, pair_energy)
-    return energy
-
-
-# ---------------------------------------------------------------------------
-# RepulsionExp6
-# ---------------------------------------------------------------------------
-
-
-class RepulsionExp6(nn.Module):
-    """Buckingham-style exponential repulsion with a short-range r^-12 wall.
-
-    ``U = eps * exp(lam * (1 - r / r*)) + (s_rep / r)^12``, where ``r`` is the
-    pair separation, ``eps`` the repulsion strength at contact, ``lam`` the
-    (dimensionless) decay exponent and ``r*`` the reference radius at which the
-    exponential equals ``eps``. In :meth:`forward` these are the per-pair
-    ``eps_rep_ij``, ``lam_rep_ij`` and ``r_star_ij``.
-
-    An exponential is the physically motivated shape for overlap repulsion, but
-    it *saturates* at ``r → 0`` (it tends to ``eps·e^lam``, a finite number), so
-    nothing stops two atoms from collapsing onto each other during optimisation.
-    The added ``(s_rep / r)^12`` wall diverges and restores that barrier.
-
-    **Dimensional caveat.** That wall term is a ratio of two lengths, hence
-    dimensionless, while the exponential term is an energy — so the sum is only
-    an energy once one energy unit is fixed and the wall is read as carrying a
-    coefficient of exactly ``1`` in it. The term is therefore not invariant
-    under a change of energy unit the way the rest of the module is. This is a
-    property of the implemented form, not of the caller's parameters; it is
-    recorded here rather than smoothed over, and it is why ``s_rep`` is
-    described below as a radius rather than as a coefficient.
-
-    Args:
-        mixing_fn: Combining rule making per-pair parameters from per-atom ones,
-            called as ``mixing_fn(atom_params, pair_index)`` with ``atom_params``
-            holding ``"eps_rep"`` / ``"lam_rep"`` / ``"r_star"`` ``(N,)`` and
-            ``pair_index`` ``(E, 2)``, and returning ``"eps_rep_ij"`` /
-            ``"lam_rep_ij"`` / ``"r_star_ij"`` ``(E,)``. Applied by
-            the caller, not by
-            :meth:`forward`. Defaults to :func:`repulsion_mixing`; a rule
-            written for another potential's key set — including
-            :class:`~molpot.potentials.vdw.lj126.MixingRule` — does not fit and
-            raises.
-        bidirectional: Set when the edge list holds both ``(i, j)`` and
-            ``(j, i)``, so pair energies are halved to avoid double counting.
-            Leave ``False`` for a half list.
-        energy_scale: Dimensionless multiplicative factor applied to every pair
-            energy.
-        s_rep: Radius of the short-range ``r⁻¹²`` wall, in the model's length
-            unit: the separation at which the wall term reaches ``1`` energy
-            unit. Below it the wall dominates, above it the wall dies away as
-            the twelfth power and the exponential carries the term.
-    """
+    style = "pair:rep/exp"
+    params = ("eps_rep", "lam_rep", "r_star")
 
     def __init__(
         self,
-        mixing_fn: Callable[
-            [dict[str, torch.Tensor], torch.Tensor],
-            dict[str, torch.Tensor],
-        ] = repulsion_mixing,
-        bidirectional: bool = True,
-        energy_scale: float = 1.0,
+        *,
+        cutoff: float,
+        special: Sequence[float],
         s_rep: float = 1.5,
-    ):
-        super().__init__()
-        self.mixing_fn = mixing_fn
-        self.bidirectional = bidirectional
-        self.energy_scale = energy_scale
-        self.s_rep = s_rep
+        wall_energy: float = 1.0,
+        wrt: Sequence[str] = (),
+    ) -> None:
+        super().__init__(cutoff=cutoff, special=special, wrt=wrt)
+        self.s_rep = float(s_rep)
+        self.wall_energy = float(wall_energy)
 
-    def forward(
-        self,
-        *,
-        distance: torch.Tensor,
-        eps_rep_ij: torch.Tensor,
-        lam_rep_ij: torch.Tensor,
-        r_star_ij: torch.Tensor,
-        pair_batch: torch.Tensor | None = None,
-        num_graphs: int,
-    ) -> torch.Tensor:
-        """Compute repulsion energy.
-
-        Units are the model's own throughout (module docstring): one length unit
-        shared by ``distance`` and ``r_star_ij``, one energy unit for the result.
-
-        Args:
-            distance: Pair separations ``r`` ``(E,)``, a length. Clamped below at
-                ``1e-6`` before the reciprocal so coincident atoms divide by that
-                floor rather than by zero.
-            eps_rep_ij: Per-pair repulsion strength at ``r = r*`` ``(E,)``, an
-                energy.
-            lam_rep_ij: Per-pair decay exponent ``(E,)``, dimensionless.
-            r_star_ij: Per-pair reference radius ``(E,)``, a length. Also clamped
-                at ``1e-6``.
-            pair_batch: Index of the graph each edge belongs to ``(E,)``. ``None``
-                sums to a scalar.
-            num_graphs: Number of graphs ``B`` — the length of the per-graph
-                energy; ``graphs.batch_size[0]`` of the batch.
-
-        Returns:
-            Per-graph energy ``(B,)``, or a scalar ``()`` when ``pair_batch`` is
-            ``None``. Non-negative: both terms of the form are repulsive.
-        """
-        r = distance.clamp(min=1e-6)
-        r_ratio = r / r_star_ij.clamp(min=1e-6)
-        exp_term = eps_rep_ij * torch.exp(lam_rep_ij * (1.0 - r_ratio))
-        wall_term = (self.s_rep / r).pow(12)
-        pair_energy = (exp_term + wall_term) * self.energy_scale
-        return _reduce_pair_energy(pair_energy, self.bidirectional, pair_batch, num_graphs)
+    def pair_energy(
+        self, frame: TensorDictBase, **params: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Per-pair energy from per-atom ``eps_rep``, ``lam_rep``, ``r_star``."""
+        pair_index, r, weight = self.geometry(frame)
+        eps, lam, r_star = self.columns(frame, params, r.dtype)
+        i, j = pair_index[:, 0], pair_index[:, 1]
+        eps_ij = geometric_mean(eps[i], eps[j])
+        lam_ij = geometric_mean(lam[i], lam[j])
+        r_star_ij = 0.5 * (r_star[i] + r_star[j])
+        overlap = eps_ij * torch.exp(lam_ij * (1.0 - r / r_star_ij))
+        wall = self.wall_energy * (self.s_rep / r).pow(12)
+        return pair_index, weight * (overlap + wall)
 
 
-# ---------------------------------------------------------------------------
-# DispersionC6
-# ---------------------------------------------------------------------------
+@register
+class PairDispDamped(_PerAtomPair):
+    """``pair disp/damped``: ``−w · C6ᵢⱼ / (s_disp r*ᵢⱼ⁶ + r⁶)``.
 
+    Exactly ``−C6/r⁶`` at long range; the constant in the denominator caps the
+    well at short range. ``C6ᵢⱼ = √(C6ᵢ C6ⱼ)``, ``r*ᵢⱼ = (r*ᵢ + r*ⱼ)/2``.
 
-class DispersionC6(nn.Module):
-    """Rationally damped C6 dispersion.
-
-    Not Tang-Toennies: the damping is a constant ``s_disp · r*⁶`` added to the
-    denominator, not the incomplete-gamma series of Tang & Toennies (1984).
-
-    ``U = -C6 / (s_disp * r*^6 + r^6)``, where ``r`` is the pair separation,
-    ``C6`` the dispersion coefficient and ``r*`` the reference radius; in
-    :meth:`forward` these are the per-pair ``c6_ij`` and ``r_star_ij``.
-
-    Dispersion is the weak attraction between two neutral atoms whose electron
-    clouds fluctuate in step, and at long range it is exactly ``-C6/r⁶``. Taken
-    literally that diverges as ``r → 0``, which is unphysical — at short range
-    the clouds overlap and the multipole expansion behind ``r⁻⁶`` stops holding.
-    Adding ``s_disp · r*⁶`` to the denominator *damps* the term: it is
-    negligible against ``r⁶`` at long range, so the ``-C6/r⁶`` limit is
-    preserved, and it caps the well at ``-C6/(s_disp · r*⁶)`` as ``r → 0``.
-    Every term is an energy, with ``C6`` in energy × length⁶.
+    ``s_disp`` is a learnable coefficient (``log s_disp`` is the parameter):
+    every physical coefficient is fitted, the literature value is its start.
 
     Args:
-        mixing_fn: Combining rule making per-pair parameters from per-atom ones,
-            called as ``mixing_fn(atom_params, pair_index)`` with ``atom_params``
-            holding ``"c6"`` / ``"r_star"`` ``(N,)`` and ``pair_index``
-            ``(E, 2)``, and returning ``"c6_ij"`` / ``"r_star_ij"`` ``(E,)``.
-            Applied by the caller, not by
-            :meth:`forward`. Defaults to :func:`dispersion_mixing`; a rule
-            written for another potential's key set — including
-            :class:`~molpot.potentials.vdw.lj126.MixingRule` — does not fit and
-            raises.
-        bidirectional: Set when the edge list holds both ``(i, j)`` and
-            ``(j, i)``, so pair energies are halved to avoid double counting.
-            Leave ``False`` for a half list.
-        energy_scale: Dimensionless multiplicative factor applied to every pair
-            energy.
-        s_disp: Dimensionless damping strength. Larger values push the onset of
-            damping outwards and shallow the capped well; the default ``120``
-            keeps the damping well inside the region where ``r⁻⁶`` was already
-            invalid.
+        cutoff: Radius, Å (``inf`` for none).
+        special: ``(w12, w13, w14)`` weights.
+        s_disp: Initial damping strength, dimensionless (byteff2: 120 with r*
+            from the Tkatchenko–Scheffler free-atom radii).
+        dtype: Dtype of the ``log s_disp`` parameter.
     """
+
+    style = "pair:disp/damped"
+    params = ("c6", "r_star")
 
     def __init__(
         self,
-        mixing_fn: Callable[
-            [dict[str, torch.Tensor], torch.Tensor],
-            dict[str, torch.Tensor],
-        ] = dispersion_mixing,
-        bidirectional: bool = True,
-        energy_scale: float = 1.0,
+        *,
+        cutoff: float,
+        special: Sequence[float],
         s_disp: float = 120.0,
-    ):
-        super().__init__()
-        self.mixing_fn = mixing_fn
-        self.bidirectional = bidirectional
-        self.energy_scale = energy_scale
-        self.s_disp = s_disp
+        dtype: torch.dtype = torch.float32,
+        wrt: Sequence[str] = (),
+    ) -> None:
+        super().__init__(cutoff=cutoff, special=special, wrt=wrt)
+        if s_disp <= 0:
+            raise ValueError(f"pair:disp/damped: s_disp must be positive, got {s_disp}")
+        self.log_s_disp = nn.Parameter(torch.tensor(float(s_disp), dtype=dtype).log())
 
-    def forward(
-        self,
-        *,
-        distance: torch.Tensor,
-        c6_ij: torch.Tensor,
-        r_star_ij: torch.Tensor,
-        pair_batch: torch.Tensor | None = None,
-        num_graphs: int,
-    ) -> torch.Tensor:
-        """Compute dispersion energy.
-
-        Units are the model's own throughout (module docstring): one length unit
-        shared by ``distance`` and ``r_star_ij``, one energy unit for the result.
-
-        Args:
-            distance: Pair separations ``r`` ``(E,)``, a length. Clamped below at
-                ``1e-6``.
-            c6_ij: Per-pair dispersion coefficient ``C6`` ``(E,)``, in
-                energy × length⁶.
-            r_star_ij: Per-pair reference radius ``(E,)``, a length; sets where
-                the short-range damping takes over. Also clamped at ``1e-6``.
-            pair_batch: Index of the graph each edge belongs to ``(E,)``. ``None``
-                sums to a scalar.
-            num_graphs: Number of graphs ``B`` — the length of the per-graph
-                energy; ``graphs.batch_size[0]`` of the batch.
-
-        Returns:
-            Per-graph energy ``(B,)``, or a scalar ``()`` when ``pair_batch`` is
-            ``None``. Non-positive: dispersion is purely attractive.
-        """
-        r = distance.clamp(min=1e-6)
-        r6 = r.pow(6)
-        r_star6 = r_star_ij.clamp(min=1e-6).pow(6)
-        pair_energy = -c6_ij / (self.s_disp * r_star6 + r6)
-        pair_energy = pair_energy * self.energy_scale
-        return _reduce_pair_energy(pair_energy, self.bidirectional, pair_batch, num_graphs)
+    def pair_energy(
+        self, frame: TensorDictBase, **params: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Per-pair energy from per-atom ``c6`` (kcal mol⁻¹ Å⁶) and ``r_star`` (Å)."""
+        pair_index, r, weight = self.geometry(frame)
+        c6, r_star = self.columns(frame, params, r.dtype)
+        i, j = pair_index[:, 0], pair_index[:, 1]
+        c6_ij = geometric_mean(c6[i], c6[j])
+        r_star_ij = 0.5 * (r_star[i] + r_star[j])
+        s_disp = self.log_s_disp.exp().to(r.dtype)
+        return pair_index, -weight * c6_ij / (s_disp * r_star_ij.pow(6) + r.pow(6))
 
 
-# ---------------------------------------------------------------------------
-# ChargeTransfer
-# ---------------------------------------------------------------------------
+@register
+class PairChargeTransfer(_PerAtomPair):
+    """``pair ct/exp3``: ``−w · εᵢⱼ r⁻⁴ exp[−(λᵢⱼ r / r*ᵢⱼ)³]``.
 
+    Attractive and vanishing faster than any power of ``r``. ``εᵢⱼ = √(εᵢεⱼ)``
+    (kcal mol⁻¹ Å⁴), ``λᵢⱼ = √(λᵢλⱼ)``, ``r*ᵢⱼ = (r*ᵢ + r*ⱼ)/2``.
 
-class ChargeTransfer(nn.Module):
-    """Charge-transfer potential.
-
-    ``U = (eps / r^4) * exp(-(lam * r* / r)^3)``, where ``r`` is the pair
-    separation, ``eps`` the transfer strength, ``lam`` a dimensionless range
-    parameter and ``r*`` the reference radius; in :meth:`forward` these are the
-    per-pair ``eps_ct_ij``, ``lam_ct_ij`` and ``r_star_ij``.
-
-    *Charge transfer* is the small flow of electron density from one atom onto
-    a close neighbour — a genuinely quantum effect that neither electrostatics
-    nor dispersion accounts for, and it is attractive and short-ranged.
-
-    **This form is neither.** It has no published source. ``U`` is positive (a
-    repulsion), and since ``exp(-(lam r*/r)³) → 1`` as ``r → ∞`` it decays only
-    as ``eps / r⁴`` — a long-range tail, not a short-range term. The exponential
-    does switch the term off as ``r → 0``, so ``U`` peaks at an intermediate
-    separation. ByteFF-Pol (arXiv:2508.08575), for comparison, prices charge
-    transfer as ``-eps · r⁻⁴ · exp(-(lam r / r*)³)``, which is attractive and
-    vanishes faster than any power. Do not build on this class: it is replaced
-    by a molrs-defined style in the molpot composable redesign (unit 05). For
-    ``U`` to be an energy, ``eps`` carries units of energy × length⁴.
+    Deviation from byteff2: it prices intramolecular pairs from 1-6 on (it
+    subtracts the 1-5 pairs); here intramolecular pairs from 1-5 on, the weights
+    ``special`` covering 1-2 to 1-4 only.
 
     Args:
-        mixing_fn: Combining rule making per-pair parameters from per-atom ones,
-            called as ``mixing_fn(atom_params, pair_index)`` with ``atom_params``
-            holding ``"eps_ct"`` / ``"lam_ct"`` / ``"r_star"`` ``(N,)`` and
-            ``pair_index`` ``(E, 2)``, and returning ``"eps_ct_ij"`` /
-            ``"lam_ct_ij"`` / ``"r_star_ij"`` ``(E,)``. Applied by
-            the caller, not by
-            :meth:`forward`. Defaults to :func:`ct_mixing`; a rule written for
-            another potential's key set — including
-            :class:`~molpot.potentials.vdw.lj126.MixingRule` — does not fit and
-            raises.
-        bidirectional: Set when the edge list holds both ``(i, j)`` and
-            ``(j, i)``, so pair energies are halved to avoid double counting.
-            Leave ``False`` for a half list.
-        energy_scale: Dimensionless multiplicative factor applied to every pair
-            energy.
+        cutoff: Radius, Å (``inf`` for none).
+        special: ``(w12, w13, w14)`` weights.
     """
 
-    def __init__(
-        self,
-        mixing_fn: Callable[
-            [dict[str, torch.Tensor], torch.Tensor],
-            dict[str, torch.Tensor],
-        ] = ct_mixing,
-        bidirectional: bool = True,
-        energy_scale: float = 1.0,
-    ):
-        super().__init__()
-        self.mixing_fn = mixing_fn
-        self.bidirectional = bidirectional
-        self.energy_scale = energy_scale
+    style = "pair:ct/exp3"
+    params = ("eps_ct", "lam_ct", "r_star")
 
-    def forward(
-        self,
-        *,
-        distance: torch.Tensor,
-        eps_ct_ij: torch.Tensor,
-        lam_ct_ij: torch.Tensor,
-        r_star_ij: torch.Tensor,
-        pair_batch: torch.Tensor | None = None,
-        num_graphs: int,
-    ) -> torch.Tensor:
-        """Compute charge-transfer energy.
-
-        Units are the model's own throughout (module docstring): one length unit
-        shared by ``distance`` and ``r_star_ij``, one energy unit for the result.
-
-        Args:
-            distance: Pair separations ``r`` ``(E,)``, a length. Clamped below at
-                ``1e-6``.
-            eps_ct_ij: Per-pair charge-transfer strength ``(E,)``, in
-                energy × length⁴ — it multiplies ``r⁻⁴``.
-            lam_ct_ij: Per-pair range parameter ``(E,)``, dimensionless. Larger
-                values switch the term off further out.
-            r_star_ij: Per-pair reference radius ``(E,)``, a length. Also clamped
-                at ``1e-6``.
-            pair_batch: Index of the graph each edge belongs to ``(E,)``. ``None``
-                sums to a scalar.
-            num_graphs: Number of graphs ``B`` — the length of the per-graph
-                energy; ``graphs.batch_size[0]`` of the batch.
-
-        Returns:
-            Per-graph energy ``(B,)``, or a scalar ``()`` when ``pair_batch`` is
-            ``None``. Its sign follows ``eps_ct_ij``.
-        """
-        r = distance.clamp(min=1e-6)
-        ratio = (lam_ct_ij * r_star_ij.clamp(min=1e-6)) / r
-        pair_energy = (eps_ct_ij / r.pow(4)) * torch.exp(-ratio.pow(3))
-        pair_energy = pair_energy * self.energy_scale
-        return _reduce_pair_energy(pair_energy, self.bidirectional, pair_batch, num_graphs)
+    def pair_energy(
+        self, frame: TensorDictBase, **params: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Per-pair energy from per-atom ``eps_ct``, ``lam_ct``, ``r_star``."""
+        pair_index, r, weight = self.geometry(frame)
+        eps, lam, r_star = self.columns(frame, params, r.dtype)
+        i, j = pair_index[:, 0], pair_index[:, 1]
+        eps_ij = geometric_mean(eps[i], eps[j])
+        lam_ij = geometric_mean(lam[i], lam[j])
+        r_star_ij = 0.5 * (r_star[i] + r_star[j])
+        return pair_index, -weight * eps_ij * r.pow(-4) * torch.exp(
+            -(lam_ij * r / r_star_ij).pow(3)
+        )

@@ -13,6 +13,6 @@ Reference:
 """
 
 from molzoo.fugue.potential import Fugue
-from molzoo.fugue.spec import FugueHeadsSpec, FugueSpec
+from molzoo.fugue.spec import FugueHeadsSpec, FugueSpec, FugueTerms
 
-__all__ = ["Fugue", "FugueHeadsSpec", "FugueSpec"]
+__all__ = ["Fugue", "FugueHeadsSpec", "FugueSpec", "FugueTerms"]

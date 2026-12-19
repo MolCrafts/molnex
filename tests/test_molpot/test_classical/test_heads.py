@@ -7,7 +7,8 @@ import math
 import pytest
 import torch
 
-from molpot.classical import ExpAround, LJHead, SymmetricHead, TanhWindow
+from molpot.classical import ExpAround, LJHead, PolarizableHead, SymmetricHead, TanhWindow
+from molpot.classical.heads import TS_FREE_ATOMS
 
 #: Floating dtype every module under test is built at.
 DTYPE = torch.float32
@@ -103,3 +104,33 @@ class TestHeadProtocol:
         for mlp in LJHead(8, 8, dtype=DTYPE).mlps.values():
             assert mlp[-1].weight.abs().sum().item() == 0.0
             assert mlp[-1].bias.abs().sum().item() == 0.0
+
+
+class TestPolarizableHead:
+    BOHR = 0.529177210903  # Å, CODATA 2018: an independent check of the units path
+    HARTREE = 627.5094740631  # kcal/mol
+
+    def test_starts_on_the_free_atoms(self):
+        head = PolarizableHead(8, 4, n_elements=18, dtype=torch.float64)
+        Z = torch.tensor([1, 6, 8, 17])
+        out = head(torch.randn(4, 8, dtype=torch.float64), Z=Z)
+        free = torch.tensor([TS_FREE_ATOMS[int(z)] for z in Z], dtype=torch.float64)
+        assert torch.allclose(out["volume_ratio"], torch.ones(4, dtype=torch.float64))
+        assert torch.allclose(out["alpha"], free[:, 0] * self.BOHR**3, rtol=1e-10)
+        assert torch.allclose(out["c6"], free[:, 1] * self.HARTREE * self.BOHR**6, rtol=1e-10)
+        assert torch.allclose(out["r_star"], free[:, 2] * self.BOHR, rtol=1e-10)
+
+    def test_one_volume_ratio_scales_alpha_c6_and_radius(self):
+        head = PolarizableHead(8, 4, n_elements=18, dtype=torch.float64)
+        with torch.no_grad():
+            head.mlps["volume"][-1].bias.fill_(0.3)
+        Z = torch.tensor([6, 7])
+        out = head(torch.zeros(2, 8, dtype=torch.float64), Z=Z)
+        v = out["volume_ratio"]
+        assert torch.all(v > 1.0)
+        free_alpha = head.log_alpha_free[Z].exp()
+        free_c6 = head.log_c6_free[Z].exp()
+        free_r = head.log_r_free[Z].exp()
+        assert torch.allclose(out["alpha"], free_alpha * v ** (4 / 3))
+        assert torch.allclose(out["c6"], free_c6 * v**2)
+        assert torch.allclose(out["r_star"], free_r * v ** (4 / 21))
