@@ -1,0 +1,61 @@
+"""ConformerObjective: relative energies, label-only low-energy weights."""
+
+from __future__ import annotations
+
+import torch
+
+from molix.core.losses.conformer import ConformerObjective
+from molix.data.conformer_store import ConformerStore, StoreCapacity
+
+
+def _batch(arrays):
+    store = ConformerStore(
+        arrays, StoreCapacity.covering(arrays), conformers=3, device="cpu", dtype=torch.float64
+    )
+    molecules = torch.tensor([0, 2])
+    local, live = store.sample_conformers(molecules, torch.Generator().manual_seed(0))
+    b = store.batch(molecules, local, live)
+    b["graphs", "energy"] = (b["graphs", "energy_ref"] - 1000.0).clone()
+    b["atoms", "forces"] = b["atoms", "forces_ref"].clone()
+    topo = b["topology", "atoms"]
+    for name in ("sigma", "epsilon", "sigma_ref", "epsilon_ref"):
+        topo[name] = torch.ones(topo.batch_size[0], dtype=torch.float64)
+    return b
+
+
+class TestConformerObjective:
+    def test_zero_when_prediction_is_label_up_to_a_constant(self, conformer_arrays):
+        b = _batch(conformer_arrays)
+        loss, metrics = ConformerObjective(energy_scale=1.0, force_scale=1.0, kT=2.5)(b)
+        assert float(loss) < 1e-20 and float(metrics["energy_rmse"]) < 1e-10
+
+    def test_energy_error_is_relative(self, conformer_arrays):
+        b = _batch(conformer_arrays)
+        b["graphs", "energy"] = b["graphs", "energy"] + 7.0
+        loss, _ = ConformerObjective(energy_scale=1.0, force_scale=1.0, kT=2.5)(b)
+        assert float(loss) < 1e-20
+
+    def test_low_energy_weight_reads_labels_only(self, conformer_arrays):
+        b = _batch(conformer_arrays)
+        e = b["graphs", "energy"].clone().requires_grad_(True)
+        b["graphs", "energy"] = e
+        f = (b["atoms", "forces"] + 0.1).requires_grad_(True)
+        b["atoms", "forces"] = f
+        objective = ConformerObjective(
+            energy_scale=1.0,
+            force_scale=1.0,
+            kT=2.5,
+            energy_weight=0.0,
+            force_weight=0.0,
+            low_energy_weight=1.0,
+        )
+        loss, _ = objective(b)
+        loss.backward()
+        assert e.grad is None or float(e.grad.abs().max()) == 0.0
+        assert float(f.grad.abs().max()) > 0.0
+
+    def test_force_error_metric(self, conformer_arrays):
+        b = _batch(conformer_arrays)
+        b["atoms", "forces"] = b["atoms", "forces"] + 0.5
+        _, metrics = ConformerObjective(energy_scale=1.0, force_scale=1.0, kT=2.5)(b)
+        assert abs(float(metrics["force_mae"]) - 0.5) < 1e-12

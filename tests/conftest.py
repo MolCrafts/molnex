@@ -1007,3 +1007,292 @@ def rotate_irreps_features_simple(
             offset += mul * dim_l
 
     return rotated
+
+
+#: Three small molecules in the MolHub ``fugue-pretrial`` CSR layout's per-molecule
+#: form (topology from molpy, one embedded geometry each, atom-map order).
+_CONFORMER_MOLECULES: dict[str, dict[str, list]] = {
+    "acetamide": {
+        "angles": [
+            [4, 0, 5],
+            [4, 0, 6],
+            [4, 0, 1],
+            [5, 0, 6],
+            [5, 0, 1],
+            [6, 0, 1],
+            [0, 1, 2],
+            [0, 1, 3],
+            [2, 1, 3],
+            [1, 3, 7],
+            [1, 3, 8],
+            [7, 3, 8],
+        ],
+        "bond_type": [1, 1, 1, 1, 2, 1, 1, 1],
+        "bonds": [[0, 4], [0, 5], [0, 6], [0, 1], [1, 2], [1, 3], [3, 7], [3, 8]],
+        "equi_index": [0, 1, 2, 3, 4, 4, 4, 7, 7],
+        "impropers": [[1, 0, 2, 3], [3, 1, 7, 8]],
+        "in_ring": [0, 0, 0, 0, 0, 0, 0, 0],
+        "min_ring_size": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "numbers": [6, 6, 8, 7, 1, 1, 1, 1, 1],
+        "positions": [
+            [1.097, 0.2777, 0.0663],
+            [-0.1341, -0.5878, 0.0466],
+            [-0.0369, -1.8202, 0.209],
+            [-1.395, 0.0638, -0.1637],
+            [0.8656, 1.2887, -0.2966],
+            [1.3825, 0.3823, 1.1286],
+            [1.8995, -0.1851, -0.5245],
+            [-2.1408, -0.0895, 0.5462],
+            [-1.5379, 0.67, -1.012],
+        ],
+        "proper_linear": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "propers": [
+            [4, 0, 1, 2],
+            [4, 0, 1, 3],
+            [5, 0, 1, 2],
+            [5, 0, 1, 3],
+            [6, 0, 1, 2],
+            [6, 0, 1, 3],
+            [0, 1, 3, 7],
+            [0, 1, 3, 8],
+            [2, 1, 3, 7],
+            [2, 1, 3, 8],
+        ],
+        "ring_connectivity": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    },
+    "cyclopropanol": {
+        "angles": [
+            [4, 0, 3],
+            [4, 0, 1],
+            [4, 0, 2],
+            [3, 0, 1],
+            [3, 0, 2],
+            [1, 0, 2],
+            [0, 3, 8],
+            [0, 1, 5],
+            [0, 1, 6],
+            [0, 1, 2],
+            [5, 1, 6],
+            [5, 1, 2],
+            [6, 1, 2],
+            [0, 2, 1],
+            [1, 2, 7],
+            [1, 2, 9],
+            [0, 2, 7],
+            [0, 2, 9],
+            [7, 2, 9],
+        ],
+        "bond_type": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        "bonds": [[0, 4], [0, 3], [3, 8], [0, 1], [1, 5], [1, 6], [1, 2], [0, 2], [2, 7], [2, 9]],
+        "equi_index": [0, 1, 1, 3, 4, 5, 5, 5, 8, 5],
+        "impropers": [],
+        "in_ring": [0, 0, 0, 1, 0, 0, 1, 1, 0, 0],
+        "min_ring_size": [3, 3, 3, 0, 0, 0, 0, 0, 0, 0],
+        "numbers": [6, 6, 6, 8, 1, 1, 1, 1, 1, 1],
+        "positions": [
+            [0.5387, 0.177, 0.4368],
+            [-0.5086, -0.7868, 0.0549],
+            [-0.7795, 0.6452, -0.1853],
+            [1.6461, 0.4285, -0.3527],
+            [0.688, 0.4025, 1.5027],
+            [-0.3944, -1.462, -0.8275],
+            [-1.0767, -1.2915, 0.8746],
+            [-1.4126, 1.2585, 0.4717],
+            [2.0575, -0.3758, -0.7425],
+            [-0.7584, 1.0043, -1.2327],
+        ],
+        "proper_linear": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        ],
+        "propers": [
+            [4, 0, 3, 8],
+            [1, 0, 3, 8],
+            [2, 0, 3, 8],
+            [4, 0, 1, 5],
+            [4, 0, 1, 6],
+            [4, 0, 1, 2],
+            [3, 0, 1, 5],
+            [3, 0, 1, 6],
+            [3, 0, 1, 2],
+            [2, 0, 1, 5],
+            [2, 0, 1, 6],
+            [0, 1, 2, 7],
+            [0, 1, 2, 9],
+            [5, 1, 2, 0],
+            [5, 1, 2, 7],
+            [5, 1, 2, 9],
+            [6, 1, 2, 0],
+            [6, 1, 2, 7],
+            [6, 1, 2, 9],
+            [4, 0, 2, 1],
+            [4, 0, 2, 7],
+            [4, 0, 2, 9],
+            [3, 0, 2, 1],
+            [3, 0, 2, 7],
+            [3, 0, 2, 9],
+            [1, 0, 2, 7],
+            [1, 0, 2, 9],
+        ],
+        "ring_connectivity": [2, 2, 2, 0, 0, 0, 0, 0, 0, 0],
+    },
+    "ethanol": {
+        "angles": [
+            [3, 0, 4],
+            [3, 0, 5],
+            [3, 0, 1],
+            [4, 0, 5],
+            [4, 0, 1],
+            [5, 0, 1],
+            [0, 1, 6],
+            [0, 1, 7],
+            [0, 1, 2],
+            [6, 1, 7],
+            [6, 1, 2],
+            [7, 1, 2],
+            [1, 2, 8],
+        ],
+        "bond_type": [1, 1, 1, 1, 1, 1, 1, 1],
+        "bonds": [[0, 3], [0, 4], [0, 5], [0, 1], [1, 6], [1, 7], [1, 2], [2, 8]],
+        "equi_index": [0, 1, 2, 3, 3, 3, 6, 6, 8],
+        "impropers": [],
+        "in_ring": [0, 0, 0, 0, 0, 0, 0, 0],
+        "min_ring_size": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "numbers": [6, 6, 8, 1, 1, 1, 1, 1, 1],
+        "positions": [
+            [0.856, 0.1521, 0.0125],
+            [-0.491, -0.5099, -0.0879],
+            [-1.5344, 0.3985, 0.0114],
+            [0.9923, 0.8359, -0.8512],
+            [0.9069, 0.7006, 0.9768],
+            [1.6348, -0.622, -0.0167],
+            [-0.5938, -1.2387, 0.7376],
+            [-0.5475, -1.0069, -1.0834],
+            [-1.2233, 1.2903, 0.3008],
+        ],
+        "proper_linear": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "propers": [
+            [3, 0, 1, 6],
+            [3, 0, 1, 7],
+            [3, 0, 1, 2],
+            [4, 0, 1, 6],
+            [4, 0, 1, 7],
+            [4, 0, 1, 2],
+            [5, 0, 1, 6],
+            [5, 0, 1, 7],
+            [5, 0, 1, 2],
+            [0, 1, 2, 8],
+            [6, 1, 2, 8],
+            [7, 1, 2, 8],
+        ],
+        "ring_connectivity": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    },
+}
+
+
+@pytest.fixture
+def conformer_arrays() -> dict[str, np.ndarray]:
+    """A ``fugue-pretrial`` split of three molecules: ethanol (5 conformers), acetamide (3),
+    cyclopropanol (9). Conformers are the embedded geometry plus 0.03 Å noise; labels are
+    random (the tests check mechanics, not chemistry)."""
+    rng = np.random.default_rng(0)
+    order = ("ethanol", "acetamide", "cyclopropanol")
+    counts = {"ethanol": 5, "acetamide": 3, "cyclopropanol": 9}
+    columns: dict[str, list] = {
+        k: []
+        for k in (
+            "numbers",
+            "formal_charge",
+            "ring_connectivity",
+            "min_ring_size",
+            "equi_index",
+            "bonds",
+            "bond_type",
+            "in_ring",
+            "angles",
+            "propers",
+            "proper_linear",
+            "impropers",
+            "energy",
+            "positions",
+            "forces",
+            "dipole",
+        )
+    }
+    sizes: dict[str, list[int]] = {
+        k: []
+        for k in (
+            "atom_ptr",
+            "bond_ptr",
+            "angle_ptr",
+            "proper_ptr",
+            "improper_ptr",
+            "conf_ptr",
+            "position_ptr",
+        )
+    }
+    for name in order:
+        m = _CONFORMER_MOLECULES[name]
+        n, c = len(m["numbers"]), counts[name]
+        for key in (
+            "numbers",
+            "ring_connectivity",
+            "min_ring_size",
+            "equi_index",
+            "bond_type",
+            "in_ring",
+            "proper_linear",
+        ):
+            columns[key].append(np.asarray(m[key]))
+        columns["formal_charge"].append(np.zeros(n, dtype=np.int64))
+        for key, width in (("bonds", 2), ("angles", 3), ("propers", 4), ("impropers", 4)):
+            columns[key].append(np.asarray(m[key], dtype=np.int64).reshape(-1, width))
+        base = np.asarray(m["positions"])
+        xyz = base[None] + 0.03 * rng.standard_normal((c, n, 3))
+        columns["positions"].append(xyz.reshape(-1, 3))
+        columns["forces"].append(rng.standard_normal((c * n, 3)))
+        columns["energy"].append(1000.0 + rng.standard_normal(c))
+        columns["dipole"].append(np.full((c, 3), np.nan))
+        for key, value in (
+            ("atom_ptr", n),
+            ("bond_ptr", len(m["bonds"])),
+            ("angle_ptr", len(m["angles"])),
+            ("proper_ptr", len(m["propers"])),
+            ("improper_ptr", len(m["impropers"])),
+            ("conf_ptr", c),
+            ("position_ptr", c * n),
+        ):
+            sizes[key].append(value)
+    arrays = {k: np.concatenate(v) for k, v in columns.items()}
+    arrays["proper_linear"] = arrays["proper_linear"].astype(bool)
+    for key, value in sizes.items():
+        arrays[key] = np.concatenate([[0], np.cumsum(value)]).astype(np.int64)
+    arrays["identity"] = np.asarray(order)
+    arrays["scaffold"] = np.asarray(["chain:CCC", "chain:CC(C)C", "ring:cyclopropane"])
+    arrays["source"] = np.asarray(["pubchem", "themol-042", "pubchem"])
+    return arrays
