@@ -1,0 +1,440 @@
+"""Fugue pre-trial training on GH200: from-scratch joint training, resumable, with dev evaluation.
+
+    python benchmarks/fugue/train.py --run-dir runs/fugue/<name> --steps 100000 [--resume]
+
+Data: MolHub ``dataset:molcrafts/fugue-pretrial@1`` under ``$MOLHUB_HOME``
+(``derived/molcrafts/fugue-pretrial/1``); every split file is checked against
+the SHA-256 its producer recorded. Only ``train`` is sampled; ``dev`` is
+evaluated; the holdouts are never opened here.
+
+A step draws ``--molecules`` molecules (half from each training source,
+cycling a per-source permutation) and ``--conformers`` conformers of each,
+runs the compiled forward + objective, one backward and one AdamW update.
+Every ``--log-every`` steps a JSON line goes to ``<run-dir>/log.jsonl`` with
+the loss terms, learning rate, gradient norm and compiled throughput
+(molecules, conformers, atoms and steps per second, synchronised). Every
+``--eval-every`` steps the dev split is evaluated at all its conformers and
+the checkpoint with the lowest dev objective is kept as ``best.pt``.
+``last.pt`` holds everything a resume needs (model, optimizer, scheduler,
+sampler, every random stream, step); the run stops cleanly before
+``--wall-seconds`` and a later ``--resume`` continues it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import hashlib
+import json
+import math
+import os
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from molix.core.losses.conformer import ConformerObjective
+from molix.data.conformer_store import ConformerStore, StoreCapacity
+from molzoo.fugue import Fugue, FugueSpec
+
+SPLITS = ("train", "dev", "holdout-pubchem", "holdout-themol-046", "holdout-dipeptides")
+TRAIN_SOURCES = ("pubchem", "themol-042")
+
+
+class PretrialData:
+    """The MolHub ``fugue-pretrial@1`` derivation, verified against its own record."""
+
+    def __init__(self, home: Path) -> None:
+        self.root = home / "derived" / "molcrafts" / "fugue-pretrial" / "1"
+        self.metadata = json.loads((self.root / "metadata.json").read_text())
+        self._cache: dict[str, dict[str, np.ndarray]] = {}
+
+    def split(self, name: str) -> dict[str, np.ndarray]:
+        if name not in self._cache:
+            path = self.root / f"{name}.npz"
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            recorded = self.metadata["output_sha256"][path.name]
+            if digest != recorded:
+                raise RuntimeError(f"{path} hashes to {digest}, its record says {recorded}")
+            with np.load(path) as z:
+                self._cache[name] = {k: z[k] for k in z.files}
+        return self._cache[name]
+
+    def capacity(self) -> StoreCapacity:
+        """Covers every split, so train, dev and holdout batches share one compiled shape.
+
+        Only the topology counts of the holdouts are read (their atom, bond and
+        pair capacities); no holdout label enters training or selection.
+        """
+        return StoreCapacity.covering(*(self.split(s) for s in SPLITS))
+
+    def scales(self) -> tuple[float, float]:
+        """``(energy, force)`` scales from the training split only, kcal/mol and kcal/(mol·Å)."""
+        train = self.split("train")
+        energy, ptr = train["energy"], train["conf_ptr"]
+        relative = np.concatenate(
+            [energy[a:b] - energy[a:b].mean() for a, b in zip(ptr[:-1], ptr[1:])]
+        )
+        return float(np.sqrt(np.mean(relative**2))), float(np.sqrt(np.mean(train["forces"] ** 2)))
+
+
+class SourceBalancedSampler:
+    """Half of every batch from each training source; each source cycles its own permutation."""
+
+    def __init__(self, store: ConformerStore, molecules: int, seed: int) -> None:
+        if molecules % len(TRAIN_SOURCES):
+            raise ValueError(f"--molecules must split evenly over {TRAIN_SOURCES}")
+        self.per_source = molecules // len(TRAIN_SOURCES)
+        self.generator = torch.Generator().manual_seed(seed)
+        self.pools = [
+            torch.tensor([m for m, s in enumerate(store.source_names) if s == source])
+            for source in TRAIN_SOURCES
+        ]
+        self.order = [
+            pool[torch.randperm(len(pool), generator=self.generator)] for pool in self.pools
+        ]
+        self.cursor = [0 for _ in self.pools]
+
+    def draw(self) -> torch.Tensor:
+        out = []
+        for s, pool in enumerate(self.pools):
+            take = []
+            need = self.per_source
+            while need:
+                if self.cursor[s] == len(pool):
+                    self.order[s] = pool[torch.randperm(len(pool), generator=self.generator)]
+                    self.cursor[s] = 0
+                n = min(need, len(pool) - self.cursor[s])
+                take.append(self.order[s][self.cursor[s] : self.cursor[s] + n])
+                self.cursor[s] += n
+                need -= n
+            out.append(torch.cat(take))
+        return torch.cat(out)
+
+    def state_dict(self) -> dict:
+        return {"generator": self.generator.get_state(), "order": self.order, "cursor": self.cursor}
+
+    def load_state_dict(self, state: dict) -> None:
+        self.generator.set_state(state["generator"])
+        self.order, self.cursor = state["order"], state["cursor"]
+
+
+class Evaluator:
+    """Every conformer of every molecule of a split, in windows of K; per-molecule metrics."""
+
+    def __init__(self, store: ConformerStore, forward, molecules: int) -> None:
+        self.store = store
+        self.forward = forward
+        self.B = molecules
+
+    def run(self) -> dict[str, float]:
+        store, K, B = self.store, self.store.K, self.B
+        n = store.n_molecules
+        dev = store.device
+        energy_pred = torch.zeros(int(store.conformer_count.sum()), dtype=torch.float64, device=dev)
+        f_sq = torch.zeros_like(energy_pred)
+        f_abs = torch.zeros_like(energy_pred)
+        widest = int(store.conformer_count.max())
+        for start in range(0, n, B):
+            molecules = torch.arange(start, start + B, device=dev) % n
+            real = torch.arange(start, start + B, device=dev) < n
+            for c0 in range(0, widest, K):
+                local = c0 + torch.arange(K, device=dev)[None].expand(B, K)
+                count = store.conformer_count[molecules][:, None]
+                live = (local < count) & real[:, None]
+                local = torch.where(local < count, local, local % count)
+                batch = store.batch(molecules, local, live)
+                with torch.no_grad():
+                    out = self.forward(batch)
+                index = (store.conformer_offset[molecules][:, None] + local)[live]
+                energy_pred[index] = out["graphs", "energy"].view(B, K)[live].double()
+                mask = out["atoms", "mask"].view(B, K, -1).double()
+                err = (
+                    (out["atoms", "forces"] - out["atoms", "forces_ref"]).view(B, K, -1, 3).double()
+                )
+                n_atoms = mask.sum(-1).clamp_min(1.0)
+                f_sq[index] = ((err.square().sum(-1) * mask).sum(-1) / (3 * n_atoms))[live]
+                f_abs[index] = ((err.abs().sum(-1) * mask).sum(-1) / (3 * n_atoms))[live]
+        metrics: dict[str, float] = {}
+        per = {"e_mae": [], "e_rmse": [], "f_mae": [], "f_rmse": [], "source": []}
+        offset = store.conformer_offset.tolist()
+        count = store.conformer_count.tolist()
+        ref = store.energy
+        for m in range(n):
+            sl = slice(offset[m], offset[m] + count[m])
+            dp = energy_pred[sl] - energy_pred[sl].mean()
+            dr = ref[sl] - ref[sl].mean()
+            per["e_mae"].append(float((dp - dr).abs().mean()))
+            per["e_rmse"].append(float((dp - dr).square().mean().sqrt()))
+            per["f_mae"].append(float(f_abs[sl].mean()))
+            per["f_rmse"].append(float(f_sq[sl].mean().sqrt()))
+            per["source"].append(store.source_names[m])
+        sources = sorted(set(per["source"]))
+        for source in sources:
+            pick = [i for i, s in enumerate(per["source"]) if s == source]
+            for key in ("e_mae", "e_rmse", "f_mae", "f_rmse"):
+                metrics[f"{source}/{key}"] = float(np.mean([per[key][i] for i in pick]))
+        for key in ("e_mae", "e_rmse", "f_mae", "f_rmse"):
+            metrics[f"mean/{key}"] = float(np.mean([metrics[f"{s}/{key}"] for s in sources]))
+        return metrics
+
+
+def schedule(step: int, total: int, warmup: int) -> float:
+    if step < warmup:
+        return (step + 1) / warmup
+    progress = (step - warmup) / max(1, total - warmup)
+    return 0.5 * (1.0 + math.cos(math.pi * min(1.0, progress)))
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument("--run-dir", type=Path, required=True)
+    p.add_argument("--steps", type=int, default=100_000)
+    p.add_argument("--molecules", type=int, default=96)
+    p.add_argument("--conformers", type=int, default=8)
+    p.add_argument("--lr", type=float, default=1e-4)
+    p.add_argument("--warmup", type=float, default=0.05)
+    p.add_argument("--kT", type=float, default=2.5)
+    p.add_argument("--prior-weight", type=float, default=1e-3)
+    p.add_argument("--clip", type=float, default=1.0)
+    p.add_argument("--seed", type=int, default=20261219)
+    p.add_argument("--log-every", type=int, default=100)
+    p.add_argument("--eval-every", type=int, default=2500)
+    p.add_argument("--ckpt-every", type=int, default=1000)
+    p.add_argument("--wall-seconds", type=float, default=1e9)
+    p.add_argument(
+        "--subset", type=int, default=0, help="Overfit: train on this many molecules per source."
+    )
+    p.add_argument("--no-compile", action="store_true")
+    p.add_argument("--resume", action="store_true")
+    p.add_argument("--dtype", default="float32", choices=("float32", "float64"))
+    args = p.parse_args()
+
+    started = time.time()
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    dtype = getattr(torch, args.dtype)
+    args.run_dir.mkdir(parents=True, exist_ok=True)
+    data = PretrialData(Path(os.environ["MOLHUB_HOME"]))
+    capacity = data.capacity()
+    energy_scale, force_scale = data.scales()
+    train_arrays = data.split("train")
+    if args.subset:
+        keep = []
+        for source in TRAIN_SOURCES:
+            keep += [m for m, s in enumerate(train_arrays["source"]) if s == source][: args.subset]
+        train_arrays = _subset(train_arrays, sorted(keep))
+    train = ConformerStore(
+        train_arrays, capacity, conformers=args.conformers, device=device, dtype=dtype
+    )
+    dev = ConformerStore(
+        data.split("dev"), capacity, conformers=args.conformers, device=device, dtype=dtype
+    )
+
+    torch.manual_seed(args.seed)
+    model = Fugue(FugueSpec(), dtype=dtype).to(device)
+    objective = ConformerObjective(
+        energy_scale=energy_scale,
+        force_scale=force_scale,
+        kT=args.kT,
+        prior_weight=args.prior_weight,
+    )
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0)
+    warmup = max(1, int(args.warmup * args.steps))
+    scheduler = torch.optim.lr_scheduler.LambdaLR(
+        optimizer, lambda s: schedule(s, args.steps, warmup)
+    )
+    sampler = SourceBalancedSampler(train, args.molecules, args.seed)
+    conformer_stream = torch.Generator(device=device).manual_seed(args.seed + 1)
+
+    def body(batch):
+        out = model(batch)
+        loss, metrics = objective(out)
+        return loss, metrics
+
+    step_fn = body if args.no_compile else torch.compile(body, fullgraph=True)
+    eval_fn = model if args.no_compile else torch.compile(model, fullgraph=True)
+    evaluator = Evaluator(dev, eval_fn, args.molecules)
+
+    step, best = 0, float("inf")
+    last = args.run_dir / "last.pt"
+    if args.resume and last.exists():
+        state = torch.load(last, map_location=device, weights_only=False)
+        model.load_state_dict(state["model"])
+        optimizer.load_state_dict(state["optimizer"])
+        scheduler.load_state_dict(state["scheduler"])
+        sampler.load_state_dict(state["sampler"])
+        conformer_stream.set_state(state["conformer_stream"].cpu())
+        torch.set_rng_state(state["torch_rng"])
+        step, best = state["step"], state["best"]
+    else:
+        n_params = {
+            name: sum(p.numel() for p in mod.parameters()) for name, mod in model.named_children()
+        }
+        digest = hashlib.sha256(
+            b"".join(p.detach().double().cpu().numpy().tobytes() for p in model.parameters())
+        ).hexdigest()
+        _log(
+            args.run_dir,
+            {
+                "event": "init",
+                "args": {k: str(v) for k, v in vars(args).items()},
+                "capacity": dataclasses.asdict(capacity),
+                "energy_scale": energy_scale,
+                "force_scale": force_scale,
+                "parameters": n_params,
+                "total_parameters": sum(n_params.values()),
+                "init_sha256": digest,
+                "data": data.metadata["coordinate"],
+                "data_outputs": data.metadata["output_sha256"],
+                "device": torch.cuda.get_device_name() if device.type == "cuda" else "cpu",
+                "torch": torch.__version__,
+            },
+        )
+
+    def save(path: Path) -> None:
+        tmp = path.with_suffix(".tmp")
+        torch.save(
+            {
+                "model": model.state_dict(),
+                "optimizer": optimizer.state_dict(),
+                "scheduler": scheduler.state_dict(),
+                "sampler": sampler.state_dict(),
+                "conformer_stream": conformer_stream.get_state(),
+                "torch_rng": torch.get_rng_state(),
+                "step": step,
+                "best": best,
+                "args": vars(args),
+            },
+            tmp,
+        )
+        tmp.replace(path)
+
+    window_t, window_steps, totals = time.time(), 0, {}
+    while step < args.steps:
+        molecules = sampler.draw().to(device, non_blocking=True)
+        local, live = train.sample_conformers(molecules, conformer_stream)
+        batch = train.batch(molecules, local, live)
+        model.derivative.mark_leaves(batch)
+        loss, metrics = step_fn(batch)
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), args.clip)
+        optimizer.step()
+        scheduler.step()
+        step += 1
+        window_steps += 1
+        for k, v in metrics.items():
+            totals[k] = totals.get(k, 0.0) + v
+        totals["loss"] = totals.get("loss", 0.0) + loss.detach()
+        totals["grad_norm"] = totals.get("grad_norm", 0.0) + grad_norm.detach()
+        if step % args.log_every == 0 or step == args.steps:
+            if device.type == "cuda":
+                torch.cuda.synchronize()
+            elapsed = time.time() - window_t
+            live_conf = float(live.sum())
+            live_atoms = float(batch["atoms", "mask"].sum())
+            record = {k: float(v) / window_steps for k, v in totals.items()}
+            record.update(
+                {
+                    "step": step,
+                    "lr": scheduler.get_last_lr()[0],
+                    "steps_per_s": window_steps / elapsed,
+                    "molecules_per_s": window_steps * args.molecules / elapsed,
+                    "conformers_per_s": window_steps * live_conf / elapsed,
+                    "atoms_per_s": window_steps * live_atoms / elapsed,
+                    "peak_mem_gb": torch.cuda.max_memory_allocated() / 1e9
+                    if device.type == "cuda"
+                    else 0.0,
+                }
+            )
+            if not all(math.isfinite(v) for v in record.values() if isinstance(v, float)):
+                _log(args.run_dir, {"event": "nonfinite", **record})
+                raise FloatingPointError(f"non-finite training record at step {step}")
+            _log(args.run_dir, {"event": "train", **record})
+            window_t, window_steps, totals = time.time(), 0, {}
+        if step % args.eval_every == 0 or step == args.steps:
+            t = time.time()
+            metrics_dev = evaluator.run()
+            score = (
+                0.3 * (metrics_dev["mean/e_rmse"] / energy_scale) ** 2
+                + 0.7 * (metrics_dev["mean/f_rmse"] / force_scale) ** 2
+            )
+            improved = score < best
+            if improved:
+                best = score
+                torch.save(
+                    {
+                        "model": model.state_dict(),
+                        "step": step,
+                        "dev": metrics_dev,
+                        "spec": FugueSpec().model_dump(),
+                    },
+                    args.run_dir / "best.pt",
+                )
+            _log(
+                args.run_dir,
+                {
+                    "event": "eval",
+                    "split": "dev",
+                    "step": step,
+                    "score": score,
+                    "best": best,
+                    "improved": improved,
+                    "seconds": time.time() - t,
+                    **metrics_dev,
+                },
+            )
+            window_t = time.time()
+        if step % args.ckpt_every == 0 or step == args.steps:
+            save(last)
+        if time.time() - started > args.wall_seconds:
+            save(last)
+            _log(args.run_dir, {"event": "wall", "step": step})
+            break
+    if step >= args.steps:
+        _log(args.run_dir, {"event": "done", "step": step, "best": best})
+
+
+def _subset(arrays: dict[str, np.ndarray], molecules: list[int]) -> dict[str, np.ndarray]:
+    """The CSR arrays of *molecules* only."""
+    out: dict[str, list] = {k: [] for k in arrays}
+    ptr_of = {
+        "atom_ptr": (
+            "numbers",
+            "formal_charge",
+            "ring_connectivity",
+            "min_ring_size",
+            "equi_index",
+        ),
+        "bond_ptr": ("bonds", "bond_type", "in_ring"),
+        "angle_ptr": ("angles",),
+        "proper_ptr": ("propers", "proper_linear"),
+        "improper_ptr": ("impropers",),
+        "conf_ptr": ("energy", "dipole"),
+        "position_ptr": ("positions", "forces"),
+    }
+    result: dict[str, np.ndarray] = {}
+    for key in ("identity", "scaffold", "source"):
+        result[key] = arrays[key][molecules]
+    for ptr, columns in ptr_of.items():
+        p = arrays[ptr]
+        sizes = [p[m + 1] - p[m] for m in molecules]
+        result[ptr] = np.concatenate([[0], np.cumsum(sizes)]).astype(np.int64)
+        for column in columns:
+            result[column] = np.concatenate([arrays[column][p[m] : p[m + 1]] for m in molecules])
+    del out
+    return result
+
+
+def _log(run_dir: Path, record: dict) -> None:
+    record = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), **record}
+    with (run_dir / "log.jsonl").open("a") as handle:
+        handle.write(json.dumps(record) + "\n")
+    print(json.dumps(record), flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -71,7 +71,7 @@ from molhub import Molhub
 hub = Molhub()
 spice, scan = "dataset:molcrafts/spice@2.0.1", "dataset:themol/torsion-scan@1"
 for coordinate, role in [(spice, "main"), (scan, "shard-042"), (scan, "shard-046")]:
-    print(coordinate, hub.resolve(coordinate).artifact(role))   # resolve 不下载
+    print(coordinate, hub.resolve(coordinate).artifact(role))  # resolve 不下载
 
 spice_path = hub.fetch(spice, roles=["main"])["main"]
 train_scan = hub.fetch(scan, roles=["shard-042"])["shard-042"]
