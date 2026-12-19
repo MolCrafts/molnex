@@ -66,7 +66,15 @@ dev = [
   "pytest-benchmark>=4.0",
 ]
 # Optional solvers and readers used by the General FF research tests.
-bench = ["pytest-benchmark>=4.0", "clarabel", "h5py", "lmdb"]
+bench = [
+  "pytest-benchmark>=4.0",
+  "clarabel",
+  "h5py",
+  "lmdb",
+  # Benchmarks resolve data and register trained models by MolHub coordinate
+  # (benchmarks/fugue); pinned by commit like molpy.
+  "molhub @ git+https://github.com/MolCrafts/molhub.git@9bacd7930750425a3a4444c701f51dabf5544339",
+]
 docs = [
   "zensical>=0.0.51",
   "molcrafts-zensical-theme>=0.2.3",
