@@ -31,6 +31,7 @@ selection, so shapes stay static under ``torch.compile``.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any, ClassVar, cast
 
@@ -53,6 +54,12 @@ NAMESPACE: dict[str, str] = {
 }
 
 _INDEX_COLUMNS = ("atomi", "atomj", "atomk", "atoml")
+
+#: Å. The distance an unbounded pair style (``cutoff = inf``) gives the rows it
+#: does not price. At ``r = inf`` an exponential form's parameter gradient is
+#: ``inf · 0 = NaN``; here every closed form is zero with a zero gradient in
+#: float32, while ``r¹²`` stays finite.
+UNBOUNDED_OUTSIDE = 1.0e3
 
 
 def _graph_count(frame: TensorDictBase) -> int:
@@ -253,6 +260,7 @@ class PairPotential(Potential):
         if len(special) != 3:
             raise ValueError(f"{self.style}: special must be (w12, w13, w14), got {special}")
         self.cutoff = float(cutoff)
+        self.outside = self.cutoff if math.isfinite(self.cutoff) else UNBOUNDED_OUTSIDE
         self.register_buffer(
             "special",
             torch.tensor([1.0, *(float(w) for w in special)], dtype=torch.float64),
@@ -282,8 +290,9 @@ class PairPotential(Potential):
         """``(pair_index, r, weight)`` at the live positions.
 
         ``weight`` is the special-bonds weight on live in-range rows and ``0``
-        elsewhere; ``r`` is replaced on rows outside the range so no ``1/r``
-        there is singular.
+        elsewhere; ``r`` is replaced on rows outside the range (by the cutoff,
+        or :data:`UNBOUNDED_OUTSIDE` for an unbounded style) so no ``1/r`` there
+        is singular and no parameter gradient there is ``NaN``.
         """
         pair_index, _, r, weight = self._geometry_with_vectors(frame)
         return pair_index, r, weight
@@ -309,7 +318,7 @@ class PairPotential(Potential):
         # at full strength, a different force field computed in silence.
         relation = cast(torch.Tensor, pairs["relation"]).long()
         weight = self.special.to(pos.dtype)[relation] * inside.to(pos.dtype)
-        r = torch.where(inside, r, r.new_full((), self.cutoff))
+        r = torch.where(inside, r, r.new_full((), self.outside))
         return pair_index, vectors, r, weight
 
     def pair_energy(

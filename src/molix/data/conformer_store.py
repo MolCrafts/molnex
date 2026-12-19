@@ -110,6 +110,9 @@ class ConformerStore:
         conformers: ``K``, conformer slots per molecule in a batch.
         device: Where every tensor lives.
         dtype: Floating dtype of positions, labels and weights.
+        labels: Further per-conformer label arrays of the split (``(n_conf,)``,
+            e.g. the SAPT terms of ``fugue-dimer``), each served as
+            ``graphs.<name>_ref`` ``(B, K)``; NaN marks a missing label.
 
     Attributes:
         n_molecules: Molecules in the split.
@@ -126,6 +129,7 @@ class ConformerStore:
         conformers: int,
         device: torch.device | str,
         dtype: torch.dtype,
+        labels: tuple[str, ...] = (),
     ) -> None:
         self.capacity = capacity
         self.K = int(conformers)
@@ -247,6 +251,7 @@ class ConformerStore:
         self.source = put(np.asarray([self.sources.index(s) for s in self.source_names]))
         dipole = np.asarray(arrays["dipole"], dtype=np.float64)
         self.dipole = put(dipole, f)
+        self.labels = {name: put(np.asarray(arrays[name], dtype=np.float64), f) for name in labels}
 
     # ------------------------------------------------------------------ batches
 
@@ -396,6 +401,7 @@ class ConformerStore:
                         "mask": live,
                         "molecule": slots[:, None].expand(B, K),
                         "dipole_ref": self.dipole[index],
+                        **{f"{name}_ref": value[index] for name, value in self.labels.items()},
                     },
                     batch_size=[B, K],
                 ),

@@ -59,3 +59,18 @@ class TestConformerObjective:
         b["atoms", "forces"] = b["atoms", "forces"] + 0.5
         _, metrics = ConformerObjective(energy_scale=1.0, force_scale=1.0, kT=2.5)(b)
         assert abs(float(metrics["force_mae"]) - 0.5) < 1e-12
+
+    def test_the_prior_reads_the_columns_it_is_given(self, conformer_arrays):
+        b = _batch(conformer_arrays)
+        topo = b["topology", "atoms"]
+        topo["volume_ratio"] = torch.full_like(topo["sigma"], torch.e)
+        topo["volume_ratio_ref"] = torch.ones_like(topo["sigma"])
+        objective = ConformerObjective(
+            energy_scale=1.0,
+            force_scale=1.0,
+            kT=2.5,
+            prior_weight=1.0,
+            prior=(("volume_ratio", "volume_ratio_ref"),),
+        )
+        loss, metrics = objective(b)
+        assert abs(float(metrics["prior"]) - 1.0) < 1e-12

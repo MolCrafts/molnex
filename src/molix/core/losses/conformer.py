@@ -18,9 +18,10 @@ and then averaged over molecules (every molecule weighs the same):
   ``w = exp(−(E_ref − E_ref,min) / kT)`` normalised over the molecule's live
   slots. ``w`` reads labels only: it carries no gradient and never depends on
   the prediction;
-* ``L_prior`` — the mean over live atoms of ``log(σ/σ_ref)² + log(ε/ε_ref)²``,
-  the unconstrained coordinates of the Lennard-Jones window, pulling weakly
-  identified nonbonded parameters back to their prior.
+* ``L_prior`` — the mean over live atoms of ``Σ log(p/p_ref)²`` over the
+  prior's parameter columns (default the Lennard-Jones ``σ`` and ``ε``): the
+  unconstrained coordinates of the head windows, pulling weakly identified
+  nonbonded parameters back to their references.
 """
 
 from __future__ import annotations
@@ -43,6 +44,8 @@ class ConformerObjective(nn.Module):
         force_weight: ``w_F``.
         low_energy_weight: ``w_low``.
         prior_weight: ``λ``.
+        prior: ``(parameter, reference)`` column pairs of ``topology.atoms``
+            the prior reads.
 
     ``forward(frame)`` returns ``(loss, metrics)``; ``metrics`` are detached
     scalars in kcal/mol and kcal/(mol·Å): the per-molecule mean of the relative
@@ -59,6 +62,7 @@ class ConformerObjective(nn.Module):
         force_weight: float = 0.35,
         low_energy_weight: float = 0.35,
         prior_weight: float = 1e-3,
+        prior: tuple[tuple[str, str], ...] = (("sigma", "sigma_ref"), ("epsilon", "epsilon_ref")),
     ) -> None:
         super().__init__()
         self.energy_scale = float(energy_scale)
@@ -68,6 +72,7 @@ class ConformerObjective(nn.Module):
         self.force_weight = float(force_weight)
         self.low_energy_weight = float(low_energy_weight)
         self.prior_weight = float(prior_weight)
+        self.prior = prior
 
     def forward(self, frame: TensorDictBase) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         graphs, atoms = frame["graphs"], frame["atoms"]
@@ -102,9 +107,8 @@ class ConformerObjective(nn.Module):
 
         topo = frame["topology", "atoms"]
         topo_mask = topo["mask"].to(pred.dtype)
-        log_sigma = torch.log(topo["sigma"] / topo["sigma_ref"])
-        log_epsilon = torch.log(topo["epsilon"] / topo["epsilon_ref"])
-        prior = ((log_sigma.square() + log_epsilon.square()) * topo_mask).sum() / topo_mask.sum()
+        squared = sum(torch.log(topo[name] / topo[ref]).square() for name, ref in self.prior)
+        prior = (squared * topo_mask).sum() / topo_mask.sum()
 
         loss = (
             self.energy_weight * sq_e / self.energy_scale**2

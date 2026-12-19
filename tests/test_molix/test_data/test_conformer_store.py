@@ -78,3 +78,16 @@ class TestConformerStore:
         assert "energy" not in b["graphs"].keys() and "forces" not in b["atoms"].keys()
         assert b["graphs", "energy_ref"].dtype == torch.float64
         assert float(b["graphs", "energy_above_min"].min()) >= 0.0
+
+    def test_further_labels_follow_the_conformer_slots(self, conformer_arrays):
+        arrays = dict(conformer_arrays)
+        arrays["sapt_es"] = arrays["energy"] * 2.0 + 1.0
+        cap = StoreCapacity.covering(arrays)
+        store = ConformerStore(
+            arrays, cap, conformers=4, device="cpu", dtype=torch.float64, labels=("sapt_es",)
+        )
+        molecules = torch.tensor([0, 2])
+        local, live = store.sample_conformers(molecules, torch.Generator().manual_seed(0))
+        b = store.batch(molecules, local, live)
+        expected = b["graphs", "energy_ref"] * 2.0 + 1.0
+        assert torch.allclose(b["graphs", "sapt_es_ref"], expected)

@@ -374,6 +374,13 @@ class PolarizableHead(_Head):
 
     namespace = "atoms"
     produces = ("alpha", "c6", "r_star", "eps_rep", "lam_rep", "eps_ct", "lam_ct")
+    references = (
+        "volume_ratio_ref",
+        "eps_rep_ref",
+        "lam_rep_ref",
+        "eps_ct_ref",
+        "lam_ct_ref",
+    )
 
     def __init__(
         self,
@@ -412,8 +419,9 @@ class PolarizableHead(_Head):
             Z: ``(N,)`` atomic numbers.
 
         Returns:
-            ``volume_ratio`` and every name of :attr:`produces`, each ``(N,)``:
-            α Å³, C6 kcal mol⁻¹ Å⁶, r* Å, ε_rep kcal/mol, ε_ct kcal mol⁻¹ Å⁴.
+            ``volume_ratio``, every name of :attr:`produces` and of
+            :attr:`references` (the windows' centres), each ``(N,)``: α Å³,
+            C6 kcal mol⁻¹ Å⁶, r* Å, ε_rep kcal/mol, ε_ct kcal mol⁻¹ Å⁴.
         """
         one = torch.ones_like(features[:, 0])
         v = self.volume_map(self.raw("volume", features), one)
@@ -421,6 +429,11 @@ class PolarizableHead(_Head):
         eps_rep, lam_rep, eps_ct, lam_ct = self.refs
         return {
             "volume_ratio": v,
+            "volume_ratio_ref": one,
+            "eps_rep_ref": eps_rep * one,
+            "lam_rep_ref": lam_rep * one,
+            "eps_ct_ref": eps_ct * one,
+            "lam_ct_ref": lam_ct * one,
             "alpha": torch.exp(self.log_alpha_free[Z] + (4.0 / 3.0) * log_v),
             "c6": torch.exp(self.log_c6_free[Z] + 2.0 * log_v),
             "r_star": torch.exp(self.log_r_free[Z] + (4.0 / 21.0) * log_v),
