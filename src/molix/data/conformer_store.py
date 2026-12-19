@@ -21,7 +21,7 @@ conformer slot — a molecule with fewer than ``K`` conformers — repeats a liv
 one with ``graphs.mask = False``.
 
 The arrays :class:`ConformerStore` reads are MolHub's
-``dataset:molcrafts/fugue-pretrial@1`` split file (CSR arrays; see
+``dataset:molcrafts/fugue-pretrial@1`` / ``fugue-open@1`` split file (CSR arrays; see
 ``molhub.scripts.build_fugue_pretrial.NPZ_LAYOUT``).
 """
 
@@ -40,7 +40,6 @@ __all__ = ["N_GHOSTS", "ConformerStore", "StoreCapacity"]
 N_GHOSTS = 4
 #: Ghost positions, Å: a unit staircase far from any molecule.
 _GHOST_POSITIONS = ((100.0, 0.0, 0.0), (101.0, 0.0, 0.0), (101.0, 1.0, 0.0), (101.0, 1.0, 1.0))
-_SOURCES = ("pubchem", "themol-042", "themol-046", "dipeptides")
 
 
 @dataclass(frozen=True)
@@ -114,7 +113,8 @@ class ConformerStore:
 
     Attributes:
         n_molecules: Molecules in the split.
-        source: ``(n_molecules,)`` index into :data:`_SOURCES`.
+        sources: The split's source names, sorted.
+        source: ``(n_molecules,)`` index into :attr:`sources`.
         conformer_count: ``(n_molecules,)`` conformers per molecule.
     """
 
@@ -243,7 +243,8 @@ class ConformerStore:
         self.conformer_offset = put(conf_ptr[:-1])
         self.conformer_count = put(conf_count)
         self.n_atoms = put(n_atoms)
-        self.source = put(np.asarray([_SOURCES.index(s) for s in self.source_names]))
+        self.sources = tuple(sorted(set(self.source_names)))
+        self.source = put(np.asarray([self.sources.index(s) for s in self.source_names]))
         dipole = np.asarray(arrays["dipole"], dtype=np.float64)
         self.dipole = put(dipole, f)
 

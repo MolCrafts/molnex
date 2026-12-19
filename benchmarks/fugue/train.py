@@ -1,17 +1,19 @@
-"""Fugue pre-trial training on GH200: from-scratch joint training, resumable, with dev evaluation.
+"""Fugue training on GH200: from-scratch joint training, resumable, with dev evaluation.
 
-    python benchmarks/fugue/train.py --run-dir runs/fugue/<name> --steps 100000 [--resume]
+    python benchmarks/fugue/train.py --run-dir runs/fugue/<name> --data fugue-open@1 [--resume]
 
-Data: MolHub ``dataset:molcrafts/fugue-pretrial@1`` under ``$MOLHUB_HOME``
-(``derived/molcrafts/fugue-pretrial/1``); every split file is checked against
+Data: a MolHub Fugue derivation under ``$MOLHUB_HOME``
+(``derived/molcrafts/<name>/<version>``: ``fugue-open@1`` for training,
+``fugue-pretrial@1`` for the pre-trial); every split file is checked against
 the SHA-256 its producer recorded. Only ``train`` is sampled; ``dev`` is
-evaluated; the holdouts are never opened here.
+evaluated; the holdouts are never opened here (only their topology sizes enter
+the shared batch capacity).
 
-A step draws ``--molecules`` molecules (half from each training source,
-cycling a per-source permutation) and ``--conformers`` conformers of each,
+A step draws ``--molecules`` molecules (uniformly: one shuffled permutation of
+the training molecules per epoch) and ``--conformers`` conformers of each,
 runs the compiled forward + objective, one backward and one AdamW update.
 Every ``--log-every`` steps a JSON line goes to ``<run-dir>/log.jsonl`` with
-the loss terms, learning rate, gradient norm and compiled throughput
+the loss terms (errors in meV and meV/Å), learning rate, gradient norm and compiled throughput
 (molecules, conformers, atoms and steps per second, synchronised). Every
 ``--eval-every`` steps the dev split is evaluated at all its conformers and
 the checkpoint with the lowest dev objective is kept as ``best.pt``.
@@ -37,18 +39,30 @@ import torch
 from molix.compile import Compiler
 from molix.core.losses.conformer import ConformerObjective
 from molix.data.conformer_store import ConformerStore, StoreCapacity
+from molix.units import units
 from molzoo.fugue import Fugue, FugueSpec
 
-SPLITS = ("train", "dev", "holdout-pubchem", "holdout-themol-046", "holdout-dipeptides")
-TRAIN_SOURCES = ("pubchem", "themol-042")
+#: Reporting unit: the data are kcal/mol and kcal/(mol·Å); every logged or reported
+#: error is multiplied by this to read meV and meV/Å.
+MEV_PER_KCAL_MOL = (1.0 * units.kilocalorie_per_mole).to("meV").value
+#: Error columns of the objective's metrics, converted to meV / meV·Å⁻¹ when logged.
+ERROR_KEYS = ("energy_mae", "energy_rmse", "force_mae", "force_rmse", "low_energy_force_rmse")
 
 
-class PretrialData:
-    """The MolHub ``fugue-pretrial@1`` derivation, verified against its own record."""
+class FugueData:
+    """A MolHub Fugue derivation (``<name>@<version>``), verified against its own record.
 
-    def __init__(self, home: Path) -> None:
-        self.root = home / "derived" / "molcrafts" / "fugue-pretrial" / "1"
+    Attributes:
+        splits: Every split the derivation wrote, ``train`` and ``dev`` first.
+        holdouts: The splits that are neither ``train`` nor ``dev``.
+    """
+
+    def __init__(self, home: Path, coordinate: str) -> None:
+        name, version = coordinate.split("@")
+        self.root = home / "derived" / "molcrafts" / name / version
         self.metadata = json.loads((self.root / "metadata.json").read_text())
+        self.splits = tuple(self.metadata["molecule_counts"])
+        self.holdouts = tuple(s for s in self.splits if s not in ("train", "dev"))
         self._cache: dict[str, dict[str, np.ndarray]] = {}
 
     def split(self, name: str) -> dict[str, np.ndarray]:
@@ -68,7 +82,7 @@ class PretrialData:
         Only the topology counts of the holdouts are read (their atom, bond and
         pair capacities); no holdout label enters training or selection.
         """
-        return StoreCapacity.covering(*(self.split(s) for s in SPLITS))
+        return StoreCapacity.covering(*(self.split(s) for s in self.splits))
 
     def scales(self) -> tuple[float, float]:
         """``(energy, force)`` scales from the training split only, kcal/mol and kcal/(mol·Å)."""
@@ -80,45 +94,40 @@ class PretrialData:
         return float(np.sqrt(np.mean(relative**2))), float(np.sqrt(np.mean(train["forces"] ** 2)))
 
 
-class SourceBalancedSampler:
-    """Half of every batch from each training source; each source cycles its own permutation."""
+class MoleculeSampler:
+    """Uniform over molecules: each epoch is one shuffled permutation of the training split."""
 
-    def __init__(self, store: ConformerStore, molecules: int, seed: int) -> None:
-        if molecules % len(TRAIN_SOURCES):
-            raise ValueError(f"--molecules must split evenly over {TRAIN_SOURCES}")
-        self.per_source = molecules // len(TRAIN_SOURCES)
+    def __init__(self, n_molecules: int, molecules: int, seed: int) -> None:
+        self.n, self.B = n_molecules, molecules
         self.generator = torch.Generator().manual_seed(seed)
-        self.pools = [
-            torch.tensor([m for m, s in enumerate(store.source_names) if s == source])
-            for source in TRAIN_SOURCES
-        ]
-        self.order = [
-            pool[torch.randperm(len(pool), generator=self.generator)] for pool in self.pools
-        ]
-        self.cursor = [0 for _ in self.pools]
+        self.order = torch.randperm(self.n, generator=self.generator)
+        self.cursor = 0
+        self.epoch = 0
 
     def draw(self) -> torch.Tensor:
-        out = []
-        for s, pool in enumerate(self.pools):
-            take = []
-            need = self.per_source
-            while need:
-                if self.cursor[s] == len(pool):
-                    self.order[s] = pool[torch.randperm(len(pool), generator=self.generator)]
-                    self.cursor[s] = 0
-                n = min(need, len(pool) - self.cursor[s])
-                take.append(self.order[s][self.cursor[s] : self.cursor[s] + n])
-                self.cursor[s] += n
-                need -= n
-            out.append(torch.cat(take))
-        return torch.cat(out)
+        take, need = [], self.B
+        while need:
+            if self.cursor == self.n:
+                self.order = torch.randperm(self.n, generator=self.generator)
+                self.cursor = 0
+                self.epoch += 1
+            k = min(need, self.n - self.cursor)
+            take.append(self.order[self.cursor : self.cursor + k])
+            self.cursor += k
+            need -= k
+        return torch.cat(take)
 
     def state_dict(self) -> dict:
-        return {"generator": self.generator.get_state(), "order": self.order, "cursor": self.cursor}
+        return {
+            "generator": self.generator.get_state(),
+            "order": self.order,
+            "cursor": self.cursor,
+            "epoch": self.epoch,
+        }
 
     def load_state_dict(self, state: dict) -> None:
         self.generator.set_state(state["generator"])
-        self.order, self.cursor = state["order"], state["cursor"]
+        self.order, self.cursor, self.epoch = state["order"], state["cursor"], state["epoch"]
 
 
 class Evaluator:
@@ -130,7 +139,7 @@ class Evaluator:
         self.B = molecules
 
     def rows(self) -> list[dict]:
-        """Per molecule: relative-energy MAE/RMSE, force MAE/RMSE, source, scaffold, identity."""
+        """Per molecule: relative-energy MAE / RMSE (meV) and force MAE / RMSE (meV/Å), source."""
         store, K, B = self.store, self.store.K, self.B
         n = store.n_molecules
         dev = store.device
@@ -171,17 +180,17 @@ class Evaluator:
                     "molecule": m,
                     "source": store.source_names[m],
                     "conformers": count[m],
-                    "e_mae": float((dp - dr).abs().mean()),
-                    "e_rmse": float((dp - dr).square().mean().sqrt()),
-                    "f_mae": float(f_abs[sl].mean()),
-                    "f_rmse": float(f_sq[sl].mean().sqrt()),
+                    "e_mae": MEV_PER_KCAL_MOL * float((dp - dr).abs().mean()),
+                    "e_rmse": MEV_PER_KCAL_MOL * float((dp - dr).square().mean().sqrt()),
+                    "f_mae": MEV_PER_KCAL_MOL * float(f_abs[sl].mean()),
+                    "f_rmse": MEV_PER_KCAL_MOL * float(f_sq[sl].mean().sqrt()),
                 }
             )
         return rows
 
     @staticmethod
     def aggregate(rows: list[dict], group: str = "source") -> dict[str, float]:
-        """Mean over molecules per *group* value, then the mean over groups."""
+        """Per-*group* means over molecules, their mean (``mean/``), the pooled mean (``all/``)."""
         metrics: dict[str, float] = {}
         groups = sorted({r[group] for r in rows})
         for g in groups:
@@ -191,6 +200,7 @@ class Evaluator:
             metrics[f"{g}/molecules"] = float(len(pick))
         for key in ("e_mae", "e_rmse", "f_mae", "f_rmse"):
             metrics[f"mean/{key}"] = float(np.mean([metrics[f"{g}/{key}"] for g in groups]))
+            metrics[f"all/{key}"] = float(np.mean([r[key] for r in rows]))
         return metrics
 
     def run(self) -> dict[str, float]:
@@ -209,6 +219,7 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     p.add_argument("--run-dir", type=Path, required=True)
+    p.add_argument("--data", default="fugue-open@1", help="MolHub derivation <name>@<version>")
     p.add_argument("--steps", type=int, default=100_000)
     p.add_argument("--molecules", type=int, default=96)
     p.add_argument("--conformers", type=int, default=8)
@@ -237,13 +248,13 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dtype = getattr(torch, args.dtype)
     args.run_dir.mkdir(parents=True, exist_ok=True)
-    data = PretrialData(Path(os.environ["MOLHUB_HOME"]))
+    data = FugueData(Path(os.environ["MOLHUB_HOME"]), args.data)
     capacity = data.capacity()
     energy_scale, force_scale = data.scales()
     train_arrays = data.split("train")
     if args.subset:
         keep = []
-        for source in TRAIN_SOURCES:
+        for source in sorted(set(train_arrays["source"])):
             keep += [m for m, s in enumerate(train_arrays["source"]) if s == source][: args.subset]
         train_arrays = _subset(train_arrays, sorted(keep))
     train = ConformerStore(
@@ -266,7 +277,7 @@ def main() -> None:
     scheduler = torch.optim.lr_scheduler.LambdaLR(
         optimizer, lambda s: schedule(s, args.steps, warmup)
     )
-    sampler = SourceBalancedSampler(train, args.molecules, args.seed)
+    sampler = MoleculeSampler(train.n_molecules, args.molecules, args.seed)
     conformer_stream = torch.Generator(device=device).manual_seed(args.seed + 1)
 
     def body(batch):
@@ -308,6 +319,9 @@ def main() -> None:
                 "event": "init",
                 "args": {k: str(v) for k, v in vars(args).items()},
                 "capacity": dataclasses.asdict(capacity),
+                "units": "errors meV (relative energy per molecule), meV/Å; scales kcal/mol",
+                "train_molecules": train.n_molecules,
+                "setup_seconds": time.time() - started,
                 "energy_scale": energy_scale,
                 "force_scale": force_scale,
                 "parameters": n_params,
@@ -363,6 +377,9 @@ def main() -> None:
             live_conf = float(live.sum())
             live_atoms = float(batch["atoms", "mask"].sum())
             record = {k: float(v) / window_steps for k, v in totals.items()}
+            for key in ERROR_KEYS:
+                record[key] *= MEV_PER_KCAL_MOL
+            record["epoch"] = sampler.epoch
             record.update(
                 {
                     "step": step,
@@ -385,8 +402,8 @@ def main() -> None:
             t = time.time()
             metrics_dev = evaluator.run()
             score = (
-                0.3 * (metrics_dev["mean/e_rmse"] / energy_scale) ** 2
-                + 0.7 * (metrics_dev["mean/f_rmse"] / force_scale) ** 2
+                0.3 * (metrics_dev["all/e_rmse"] / (MEV_PER_KCAL_MOL * energy_scale)) ** 2
+                + 0.7 * (metrics_dev["all/f_rmse"] / (MEV_PER_KCAL_MOL * force_scale)) ** 2
             )
             improved = score < best
             if improved:

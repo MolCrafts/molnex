@@ -8,14 +8,15 @@ so each holdout is scored exactly once.
 Reported, per split: per-molecule relative-energy MAE / RMSE (each molecule's
 conformer energies centred on their own mean, label and prediction alike) and
 per-atom force-component MAE / RMSE, averaged over molecules within a source.
-THEMol 046 is also split by whether a molecule's scaffold occurs in training.
+An external holdout is also split by whether a molecule's scaffold occurs in
+training. Energies are reported in meV, forces in meV/Å.
 The same metrics for the untrained model (every head on its physical
 reference) give the scale of what training bought. Compiled inference speed on
 the accelerator is measured at the training batch shape and at one molecule.
 
 Usage::
 
-    python benchmarks/fugue/evaluate.py --run-dir runs/fugue/pretrial-100k-lr3e-4
+    python benchmarks/fugue/evaluate.py --run-dir runs/fugue/<run>
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from train import SPLITS, Evaluator, PretrialData  # noqa: E402
+from train import Evaluator, FugueData  # noqa: E402
 
 from molix.compile import Compiler  # noqa: E402
 from molix.data.conformer_store import ConformerStore  # noqa: E402
@@ -89,7 +90,7 @@ def evaluate(model, data, capacity, splits, K, B, train_scaffolds, device) -> di
             row["scaffold_seen"] = "seen" if scaffold in train_scaffolds else "unseen"
             row["identity"] = str(arrays["identity"][row["molecule"]])
         results[split] = {"by_source": Evaluator.aggregate(rows, "source"), "rows": rows}
-        if split == "holdout-themol-046":
+        if split.startswith("holdout-"):
             results[split]["by_scaffold"] = Evaluator.aggregate(rows, "scaffold_seen")
     return results
 
@@ -101,21 +102,23 @@ def main() -> None:
     p.add_argument("--conformers", type=int, default=16)
     p.add_argument("--repeats", type=int, default=50)
     p.add_argument("--device", default="cuda", help="cpu only for a dry run of the script")
-    p.add_argument("--splits", nargs="+", default=list(SPLITS), help="a dry run passes dev only")
+    p.add_argument(
+        "--splits", nargs="+", default=None, help="default every split; a dry run passes dev"
+    )
     args = p.parse_args()
     out = args.run_dir / "evaluation.json"
     if out.exists():
         raise SystemExit(f"{out} exists: the holdouts were scored already; they are scored once.")
     device = torch.device(args.device)
 
-    data = PretrialData(Path(os.environ["MOLHUB_HOME"]))
+    log0 = json.loads((args.run_dir / "log.jsonl").open().readline())
+    data = FugueData(Path(os.environ["MOLHUB_HOME"]), log0["args"]["data"])
+    args.splits = args.splits or list(data.splits)
     capacity = data.capacity()
     train_scaffolds = {str(s) for s in data.split("train")["scaffold"]}
     checkpoint = torch.load(args.run_dir / "best.pt", map_location="cpu", weights_only=True)
     model = Fugue.load(args.run_dir / "best.pt", dtype=torch.float32).to(device)
-    torch.manual_seed(
-        int(json.loads((args.run_dir / "log.jsonl").open().readline())["args"]["seed"])
-    )
+    torch.manual_seed(int(log0["args"]["seed"]))
     reference = Fugue(FugueSpec.model_validate(checkpoint["spec"]), dtype=torch.float32).to(device)
 
     started = time.time()
@@ -167,8 +170,8 @@ def main() -> None:
         m = report["trained"][split]["by_source"]
         r = report["untrained_reference"][split]["by_source"]
         print(
-            f"{split:20s} E RMSE {m['mean/e_rmse']:6.2f} (ref {r['mean/e_rmse']:6.2f}) kcal/mol"
-            f"   F RMSE {m['mean/f_rmse']:6.2f} (ref {r['mean/f_rmse']:6.2f}) kcal/(mol·Å)"
+            f"{split:20s} E RMSE {m['all/e_rmse']:6.2f} (ref {r['all/e_rmse']:6.2f}) meV"
+            f"   F RMSE {m['all/f_rmse']:6.2f} (ref {r['all/f_rmse']:6.2f}) meV/Å"
         )
     print(json.dumps(report["speed"], indent=1))
 

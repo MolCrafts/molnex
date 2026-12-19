@@ -1,4 +1,4 @@
-"""Fugue numerics gate on real pre-trial batches (checklist items 06 and 08).
+"""Fugue numerics gate on real training batches (checklist items 06 and 08).
 
 Runs on one machine and writes one JSON report:
 
@@ -31,7 +31,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from train import PretrialData  # noqa: E402
+from train import FugueData  # noqa: E402
 
 from molix.compile import Compiler  # noqa: E402
 from molix.core.losses.conformer import ConformerObjective  # noqa: E402
@@ -109,13 +109,14 @@ def perturb(model: Fugue, scale: float, seed: int) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--data", default="fugue-open@1")
     p.add_argument("--molecules", type=int, nargs="+", default=[0, 1, 2, 3, 200, 201])
     p.add_argument("--conformers", type=int, default=4)
     p.add_argument("--perturb", type=float, default=0.02)
     args = p.parse_args()
     torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", "4")))
 
-    data = PretrialData(Path(os.environ["MOLHUB_HOME"]))
+    data = FugueData(Path(os.environ["MOLHUB_HOME"]), args.data)
     arrays = data.split("dev")
     gate = Gate()
     report: dict = {"molecules": args.molecules, "conformers": args.conformers}

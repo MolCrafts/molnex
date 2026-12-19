@@ -16,7 +16,8 @@ reproduce those recorded at evaluation.
 
 Usage::
 
-    python benchmarks/fugue/release.py --run-dir runs/fugue/pretrial-100k-lr3e-4
+    python benchmarks/fugue/release.py --run-dir runs/fugue/<run> \\
+        --coordinate model:molcrafts/fugue@0.1.0 --title ...
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ from molhub.molhub import Molhub  # noqa: E402
 from molhub.release import LocalRelease  # noqa: E402
 from molhub.sources.blobs import BlobStore  # noqa: E402
 from molhub.sources.fetcher import Fetcher  # noqa: E402
-from train import Evaluator, PretrialData  # noqa: E402
+from train import Evaluator, FugueData  # noqa: E402
 
 from molix.compile import Compiler  # noqa: E402
 from molix.data.conformer_store import ConformerStore  # noqa: E402
@@ -48,7 +49,8 @@ from molzoo.fugue import Fugue  # noqa: E402
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--run-dir", type=Path, required=True)
-    p.add_argument("--coordinate", default="model:molcrafts/fugue@0.0.1-pretrial")
+    p.add_argument("--coordinate", required=True, help="e.g. model:molcrafts/fugue@0.1.0")
+    p.add_argument("--title", required=True)
     p.add_argument("--registry", type=Path, default=None, help="default $MOLHUB_HOME/registry")
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
@@ -104,7 +106,7 @@ def main() -> None:
         manifest = LocalRelease(registry, blobs).publish(
             args.coordinate,
             {"weights": weights, "card": card},
-            title="Fugue pre-trial (from scratch, SPICE PubChem + THEMol 042)",
+            title=args.title,
             description=(
                 "Learnable Class-I force field trained from scratch on "
                 f"{init['data']}; selected by the dev score at step {best['step']}. "
@@ -117,7 +119,7 @@ def main() -> None:
     # Acceptance: back by coordinate alone, and the dev predictions reproduce.
     fetched = Molhub(registry, fetcher=Fetcher(blobs=BlobStore(home))).fetch(args.coordinate)
     model = Fugue.load(fetched["weights"], dtype=torch.float32).to(device)
-    data = PretrialData(home)
+    data = FugueData(home, init["args"]["data"])
     capacity = data.capacity()
     K, B = 16, 96
     store = ConformerStore(
