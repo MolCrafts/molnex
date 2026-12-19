@@ -8,9 +8,11 @@ this level; import a network from its subpackage, eagerly::
     from molzoo.mace import MaceMatpes, MACEMatpesSpec
     from molzoo.allegro import AllegroPotential, AllegroSpec
     from molzoo.pinet import PiNetPotential, PiNetSpec
+    from molzoo.fugue import Fugue, FugueSpec
 
 * :mod:`molzoo.mace` — MACE (MatPES, OMol, OFF, LES, polar products)
 * :mod:`molzoo.allegro` — Allegro (``.nequip.zip`` official packages)
 * :mod:`molzoo.pinet` — PiNet2 (energy, dipole, polarizability products)
-* :mod:`molzoo.general_ff` — General FF (being rewritten as the trainable MolFF)
+* :mod:`molzoo.general_ff` — General FF (frozen tables; Fugue replaces it once it exports)
+* :mod:`molzoo.fugue` — Fugue (learnable Class-I force field, parameters once per molecule)
 """
