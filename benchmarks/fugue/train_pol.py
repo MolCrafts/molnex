@@ -204,7 +204,9 @@ def main() -> None:
     torch.manual_seed(args.seed)
     coul = Fugue(SPEC, dtype=dtype, terms=0)
     init_report = None
-    if args.init is not None and not args.resume:
+    last = args.run_dir / "last.pt"
+    resuming = args.resume and last.exists()
+    if args.init is not None and not resuming:
         state = torch.load(args.init, map_location="cpu", weights_only=False)["model"]
         missing, unexpected = coul.load_state_dict(state, strict=False)
         stray = [k for k in missing if not k.startswith(NEW_MODULES)]
@@ -272,8 +274,7 @@ def main() -> None:
     }
 
     step, best = 0, float("inf")
-    last = args.run_dir / "last.pt"
-    if args.resume and last.exists():
+    if resuming:
         state = torch.load(last, map_location="cpu", weights_only=False)
         coul.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
