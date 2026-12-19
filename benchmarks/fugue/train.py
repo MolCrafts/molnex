@@ -129,7 +129,8 @@ class Evaluator:
         self.forward = forward
         self.B = molecules
 
-    def run(self) -> dict[str, float]:
+    def rows(self) -> list[dict]:
+        """Per molecule: relative-energy MAE/RMSE, force MAE/RMSE, source, scaffold, identity."""
         store, K, B = self.store, self.store.K, self.B
         n = store.n_molecules
         dev = store.device
@@ -157,28 +158,43 @@ class Evaluator:
                 n_atoms = mask.sum(-1).clamp_min(1.0)
                 f_sq[index] = ((err.square().sum(-1) * mask).sum(-1) / (3 * n_atoms))[live]
                 f_abs[index] = ((err.abs().sum(-1) * mask).sum(-1) / (3 * n_atoms))[live]
-        metrics: dict[str, float] = {}
-        per = {"e_mae": [], "e_rmse": [], "f_mae": [], "f_rmse": [], "source": []}
         offset = store.conformer_offset.tolist()
         count = store.conformer_count.tolist()
         ref = store.energy
+        rows = []
         for m in range(n):
             sl = slice(offset[m], offset[m] + count[m])
             dp = energy_pred[sl] - energy_pred[sl].mean()
             dr = ref[sl] - ref[sl].mean()
-            per["e_mae"].append(float((dp - dr).abs().mean()))
-            per["e_rmse"].append(float((dp - dr).square().mean().sqrt()))
-            per["f_mae"].append(float(f_abs[sl].mean()))
-            per["f_rmse"].append(float(f_sq[sl].mean().sqrt()))
-            per["source"].append(store.source_names[m])
-        sources = sorted(set(per["source"]))
-        for source in sources:
-            pick = [i for i, s in enumerate(per["source"]) if s == source]
+            rows.append(
+                {
+                    "molecule": m,
+                    "source": store.source_names[m],
+                    "conformers": count[m],
+                    "e_mae": float((dp - dr).abs().mean()),
+                    "e_rmse": float((dp - dr).square().mean().sqrt()),
+                    "f_mae": float(f_abs[sl].mean()),
+                    "f_rmse": float(f_sq[sl].mean().sqrt()),
+                }
+            )
+        return rows
+
+    @staticmethod
+    def aggregate(rows: list[dict], group: str = "source") -> dict[str, float]:
+        """Mean over molecules per *group* value, then the mean over groups."""
+        metrics: dict[str, float] = {}
+        groups = sorted({r[group] for r in rows})
+        for g in groups:
+            pick = [r for r in rows if r[group] == g]
             for key in ("e_mae", "e_rmse", "f_mae", "f_rmse"):
-                metrics[f"{source}/{key}"] = float(np.mean([per[key][i] for i in pick]))
+                metrics[f"{g}/{key}"] = float(np.mean([r[key] for r in pick]))
+            metrics[f"{g}/molecules"] = float(len(pick))
         for key in ("e_mae", "e_rmse", "f_mae", "f_rmse"):
-            metrics[f"mean/{key}"] = float(np.mean([metrics[f"{s}/{key}"] for s in sources]))
+            metrics[f"mean/{key}"] = float(np.mean([metrics[f"{g}/{key}"] for g in groups]))
         return metrics
+
+    def run(self) -> dict[str, float]:
+        return self.aggregate(self.rows())
 
 
 def schedule(step: int, total: int, warmup: int) -> float:
