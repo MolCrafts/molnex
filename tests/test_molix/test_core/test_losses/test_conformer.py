@@ -80,7 +80,11 @@ class TestConformerObjective:
         b["atoms", "forces"] = b["atoms", "forces"] + 0.5
         b["topology", "graphs", "source"] = torch.tensor([0, 1])
         kwargs = dict(
-            energy_scale=1.0, kT=2.5, energy_weight=0.0, force_weight=1.0, low_energy_weight=0.0
+            energy_scale=(1.0, 1.0),
+            kT=2.5,
+            energy_weight=0.0,
+            force_weight=1.0,
+            low_energy_weight=0.0,
         )
         one, _ = ConformerObjective(force_scale=(1.0, 1.0), **kwargs)(b)
         split, _ = ConformerObjective(force_scale=(1.0, 2.0), **kwargs)(b)
