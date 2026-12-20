@@ -198,18 +198,32 @@ def main() -> None:
     live_rows = batch["atoms", "mask"].nonzero()[:, 0]
     g = torch.Generator().manual_seed(2)
     picks = live_rows[torch.randperm(len(live_rows), generator=g)[:12].to(dev)]
-    h, worst = 1e-5, 0.0
+    # Central differences of the energy of the moved atom's own graph (a batch sum
+    # adds every graph's absolute energy to the rounding error). A component's error
+    # is its smallest over the steps: truncation falls as h², rounding as 1/h, and a
+    # wrong derivative stays at any step. Off-equilibrium conformers (SPICE) carry
+    # large third derivatives, so one fixed step is not enough.
+    steps = (1e-4, 1e-5, 1e-6)
+    by_step, worst = dict.fromkeys(steps, 0.0), 0.0
+    graph_of = batch["atoms", "batch"]
     for row in picks.tolist():
+        owner = graph_of[row]
         for axis in range(3):
-            plus, minus = batch.clone(), batch.clone()
-            plus["atoms", "pos"][row, axis] += h
-            minus["atoms", "pos"][row, axis] -= h
-            with torch.no_grad():
-                ep = ref.model.energy(plus)["graphs", "energy"].sum()
-                em = ref.model.energy(minus)["graphs", "energy"].sum()
-            fd = -(ep - em) / (2 * h)
             scale = max(1.0, float(forces[row, axis].abs()))
-            worst = max(worst, float((forces[row, axis] - fd).abs()) / scale)
+            errors = []
+            for h in steps:
+                plus, minus = batch.clone(), batch.clone()
+                plus["atoms", "pos"][row, axis] += h
+                minus["atoms", "pos"][row, axis] -= h
+                with torch.no_grad():
+                    ep = ref.model.energy(plus)["graphs", "energy"][owner]
+                    em = ref.model.energy(minus)["graphs", "energy"][owner]
+                fd = -(ep - em) / (2 * h)
+                errors.append(float((forces[row, axis] - fd).abs()) / scale)
+                by_step[h] = max(by_step[h], errors[-1])
+            worst = max(worst, min(errors))
+    report["fd_forces_rel_by_step"] = {f"{h:g}": e for h, e in by_step.items()}
+    print("fd_forces_rel worst per step:", report["fd_forces_rel_by_step"], flush=True)
     gate.record("fp64/fd_forces_rel", worst, 1e-6)
 
     params = [q for q in ref.model.parameters() if q.requires_grad]
