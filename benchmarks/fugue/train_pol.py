@@ -189,7 +189,7 @@ def main() -> None:
     home = Path(os.environ["MOLHUB_HOME"])
     data, dimers = FugueData(home, args.data), FugueData(home, args.dimers)
     capacity = data.capacity()
-    energy_scale, force_scale = data.scales()
+    scales = data.scales()
     dimer_files = [f"{s}{x}" for s in dimers.splits for x in ("", "-mono0", "-mono1")]
     dimer_capacity = StoreCapacity.covering(*(dimers.split(f) for f in dimer_files))
     dimer_train = dimers.split("train")
@@ -224,18 +224,18 @@ def main() -> None:
     models = {"coul": coul.to(device), "pol": pol.to(device)}
     monomer_objective = {
         "coul": ConformerObjective(
-            energy_scale=energy_scale,
-            force_scale=force_scale,
+            energy_scale=[scales[s][0] for s in train.sources],
+            force_scale=[scales[s][1] for s in train.sources],
             kT=args.kT,
             prior_weight=args.prior_weight,
-        ),
+        ).to(device),
         "pol": ConformerObjective(
-            energy_scale=energy_scale,
-            force_scale=force_scale,
+            energy_scale=[scales[s][0] for s in train.sources],
+            force_scale=[scales[s][1] for s in train.sources],
             kT=args.kT,
             prior_weight=args.prior_weight,
             prior=POLAR_PRIOR,
-        ),
+        ).to(device),
     }
     dimer_objective = {
         "coul": InteractionObjective(
@@ -309,8 +309,7 @@ def main() -> None:
                 "train_molecules": train.n_molecules,
                 "train_dimers": d_train.pair.n_molecules,
                 "setup_seconds": time.time() - started,
-                "energy_scale": energy_scale,
-                "force_scale": force_scale,
+                "scales": scales,
                 "dimer_scale": dimer_scale,
                 "parameters": n_params,
                 "total_parameters": sum(n_params.values()),
@@ -407,8 +406,7 @@ def main() -> None:
                 mono = evaluators[m].run()
                 inter = dimer_evaluators[m].run(components[m])
                 score += (
-                    0.3 * (mono["all/e_rmse"] / (MEV_PER_KCAL_MOL * energy_scale)) ** 2
-                    + 0.7 * (mono["all/f_rmse"] / (MEV_PER_KCAL_MOL * force_scale)) ** 2
+                    FugueData.score(mono, scales)
                     + (inter["dimer/weighted_rmse"] / (MEV_PER_KCAL_MOL * dimer_scale)) ** 2
                 )
                 metrics_dev.update({f"{m}/{k}": v for k, v in {**mono, **inter}.items()})

@@ -11,20 +11,27 @@ and then averaged over molecules (every molecule weighs the same):
 
 * ``L_E`` — the squared error of the relative energy: prediction and label
   each minus their mean over the molecule's live conformer slots, divided by
-  ``energy_scale²``;
+  the square of the energy scale of the molecule's source;
 * ``L_F`` — the mean squared force-component error over the molecule's live
-  atoms and conformers, divided by ``force_scale²``;
+  atoms and conformers, divided by the square of its source's force scale;
 * ``L_low`` — the same per-conformer force error, weighted by
   ``w = exp(−(E_ref − E_ref,min) / kT)`` normalised over the molecule's live
-  slots. ``w`` reads labels only: it carries no gradient and never depends on
-  the prediction;
+  slots and divided like ``L_F``. ``w`` reads labels only: it carries no
+  gradient and never depends on the prediction;
 * ``L_prior`` — the mean over live atoms of ``Σ log(p/p_ref)²`` over the
   prior's parameter columns (default the Lennard-Jones ``σ`` and ``ε``): the
   unconstrained coordinates of the head windows, pulling weakly identified
   nonbonded parameters back to their references.
+
+The scales are per source (``topology.graphs.source``, the index into the
+store's sorted source names), so sources whose labels differ in spread — near-
+equilibrium torsion scans beside high-temperature conformers — each enter at
+their own relative error; one value serves a single-source store.
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 import torch
 from tensordict import TensorDictBase
@@ -37,8 +44,10 @@ class ConformerObjective(nn.Module):
     """Relative-energy, force and low-energy-force loss with a Lennard-Jones prior.
 
     Args:
-        energy_scale: kcal/mol, the training split's relative-energy spread.
-        force_scale: kcal/(mol·Å), the training split's force-component RMS.
+        energy_scale: kcal/mol, the relative-energy spread of each source of
+            the training store, in its ``sources`` order (one value for a
+            single-source store).
+        force_scale: kcal/(mol·Å), each source's force-component RMS, likewise.
         kT: kcal/mol, the temperature of the low-energy weight.
         energy_weight: ``w_E``.
         force_weight: ``w_F``.
@@ -55,8 +64,8 @@ class ConformerObjective(nn.Module):
     def __init__(
         self,
         *,
-        energy_scale: float,
-        force_scale: float,
+        energy_scale: float | Sequence[float],
+        force_scale: float | Sequence[float],
         kT: float,
         energy_weight: float = 0.30,
         force_weight: float = 0.35,
@@ -65,8 +74,16 @@ class ConformerObjective(nn.Module):
         prior: tuple[tuple[str, str], ...] = (("sigma", "sigma_ref"), ("epsilon", "epsilon_ref")),
     ) -> None:
         super().__init__()
-        self.energy_scale = float(energy_scale)
-        self.force_scale = float(force_scale)
+        self.register_buffer(
+            "energy_scale",
+            torch.as_tensor(energy_scale, dtype=torch.float64).reshape(-1),
+            persistent=False,
+        )
+        self.register_buffer(
+            "force_scale",
+            torch.as_tensor(force_scale, dtype=torch.float64).reshape(-1),
+            persistent=False,
+        )
         self.kT = float(kT)
         self.energy_weight = float(energy_weight)
         self.force_weight = float(force_weight)
@@ -91,19 +108,25 @@ class ConformerObjective(nn.Module):
         # the relative label is formed in float64, then cast.
         ref = centred(graphs["energy_ref"]).to(pred.dtype)
         e_err = (centred(pred) - ref) * slot
-        sq_e = (e_err.square().sum(1) / count).mean()
+        source = frame["topology", "graphs", "source"]
+        e_scale = self.energy_scale.to(pred.dtype)[source]  # (B,)
+        f_scale = self.force_scale.to(pred.dtype)[source]  # (B,)
+        sq_e_mol = e_err.square().sum(1) / count  # (B,)
+        sq_e = sq_e_mol.mean()
 
         atom_mask = atoms["mask"].to(pred.dtype).view(n_molecules, n_conformers, -1)
         f_err = (atoms["forces"] - atoms["forces_ref"]).view(n_molecules, n_conformers, -1, 3)
         per_atom = f_err.square().sum(-1) * atom_mask  # (B, K, A)
         atoms_per_slot = atom_mask.sum(-1).clamp_min(1.0)  # (B, K)
         per_conf = per_atom.sum(-1) / (3.0 * atoms_per_slot)  # (B, K)
-        sq_f = ((per_conf * slot).sum(1) / count).mean()
+        sq_f_mol = (per_conf * slot).sum(1) / count  # (B,)
+        sq_f = sq_f_mol.mean()
 
         above = graphs["energy_above_min"].view(n_molecules, n_conformers).to(pred.dtype)
         weight = torch.exp(-above / self.kT) * slot
         weight = weight / weight.sum(1, keepdim=True).clamp_min(1e-30)
-        sq_low = (weight * per_conf).sum(1).mean()
+        sq_low_mol = (weight * per_conf).sum(1)  # (B,)
+        sq_low = sq_low_mol.mean()
 
         topo = frame["topology", "atoms"]
         topo_mask = topo["mask"].to(pred.dtype)
@@ -111,9 +134,9 @@ class ConformerObjective(nn.Module):
         prior = (squared * topo_mask).sum() / topo_mask.sum()
 
         loss = (
-            self.energy_weight * sq_e / self.energy_scale**2
-            + self.force_weight * sq_f / self.force_scale**2
-            + self.low_energy_weight * sq_low / self.force_scale**2
+            self.energy_weight * (sq_e_mol / e_scale.square()).mean()
+            + self.force_weight * (sq_f_mol / f_scale.square()).mean()
+            + self.low_energy_weight * (sq_low_mol / f_scale.square()).mean()
             + self.prior_weight * prior
         )
         f_abs = (f_err.abs().sum(-1) * atom_mask).sum(-1) / (3.0 * atoms_per_slot)

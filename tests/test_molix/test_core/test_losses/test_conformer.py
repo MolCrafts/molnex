@@ -74,3 +74,16 @@ class TestConformerObjective:
         )
         loss, metrics = objective(b)
         assert abs(float(metrics["prior"]) - 1.0) < 1e-12
+
+    def test_each_molecule_is_divided_by_its_own_source_scale(self, conformer_arrays):
+        b = _batch(conformer_arrays)
+        b["atoms", "forces"] = b["atoms", "forces"] + 0.5
+        b["topology", "graphs", "source"] = torch.tensor([0, 1])
+        kwargs = dict(
+            energy_scale=1.0, kT=2.5, energy_weight=0.0, force_weight=1.0, low_energy_weight=0.0
+        )
+        one, _ = ConformerObjective(force_scale=(1.0, 1.0), **kwargs)(b)
+        split, _ = ConformerObjective(force_scale=(1.0, 2.0), **kwargs)(b)
+        # Every molecule carries the same 0.5 error: halving one of two
+        # molecules' weight to a quarter leaves (1 + 1/4) / 2 of the loss.
+        assert torch.isclose(split, one * 0.625)

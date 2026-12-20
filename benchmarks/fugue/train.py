@@ -104,14 +104,40 @@ class FugueData:
         """
         return StoreCapacity.covering(*(self.split(s) for s in self.splits))
 
-    def scales(self) -> tuple[float, float]:
-        """``(energy, force)`` scales from the training split only, kcal/mol and kcal/(mol·Å)."""
+    def scales(self) -> dict[str, tuple[float, float]]:
+        """Per training source, ``(energy, force)`` scales from the training split only.
+
+        The relative-energy RMS (each molecule centred on its mean) in kcal/mol
+        and the force-component RMS in kcal/(mol·Å) of that source's molecules.
+        """
         train = self.split("train")
-        energy, ptr = train["energy"], train["conf_ptr"]
-        relative = np.concatenate(
-            [energy[a:b] - energy[a:b].mean() for a, b in zip(ptr[:-1], ptr[1:])]
+        energy, source = train["energy"], train["source"]
+        per_conf = np.diff(train["conf_ptr"])
+        molecule = np.repeat(np.arange(len(per_conf)), per_conf)  # per conformer
+        mean = np.bincount(molecule, weights=energy) / per_conf
+        relative_sq = (energy - mean[molecule]) ** 2
+        rows = np.repeat(np.arange(len(per_conf)), np.diff(train["position_ptr"]))  # per force row
+        force_sq = (train["forces"] ** 2).sum(1)
+        out = {}
+        for name in sorted(set(source.tolist())):
+            hit = source == name
+            e = np.sqrt(relative_sq[hit[molecule]].mean())
+            f = np.sqrt(force_sq[hit[rows]].mean() / 3.0)
+            out[str(name)] = (float(e), float(f))
+        return out
+
+    @staticmethod
+    def score(metrics: dict[str, float], scales: dict[str, tuple[float, float]]) -> float:
+        """Mean over the training sources of ``0.3 (e/E_s)² + 0.7 (f/F_s)²`` on dev RMSEs."""
+        return float(
+            np.mean(
+                [
+                    0.3 * (metrics[f"{s}/e_rmse"] / (MEV_PER_KCAL_MOL * e)) ** 2
+                    + 0.7 * (metrics[f"{s}/f_rmse"] / (MEV_PER_KCAL_MOL * f)) ** 2
+                    for s, (e, f) in scales.items()
+                ]
+            )
         )
-        return float(np.sqrt(np.mean(relative**2))), float(np.sqrt(np.mean(train["forces"] ** 2)))
 
 
 class MoleculeSampler:
@@ -148,6 +174,55 @@ class MoleculeSampler:
     def load_state_dict(self, state: dict) -> None:
         self.generator.set_state(state["generator"])
         self.order, self.cursor, self.epoch = state["order"], state["cursor"], state["epoch"]
+
+
+class MixSampler:
+    """Fixed per-step quotas per source: each step draws ``quota_s`` molecules of source ``s``.
+
+    The quotas are ``B · ratio_s`` rounded by largest remainder (each source at
+    least one); every source walks its own shuffled permutation
+    (:class:`MoleculeSampler`), so a small source repeats sooner than a large one.
+    """
+
+    def __init__(
+        self, source: np.ndarray, ratios: dict[str, float], molecules: int, seed: int
+    ) -> None:
+        names = sorted(ratios)
+        missing = [n for n in names if not (source == n).any()]
+        if missing or set(source.tolist()) - set(names):
+            raise ValueError(
+                f"--mix must name every training source exactly: missing in data {missing}, "
+                f"unnamed {sorted(set(source.tolist()) - set(names))}"
+            )
+        total = sum(ratios.values())
+        exact = {n: molecules * ratios[n] / total for n in names}
+        quota = {n: max(1, int(exact[n])) for n in names}
+        for n in sorted(names, key=lambda n: exact[n] - int(exact[n]), reverse=True):
+            if sum(quota.values()) >= molecules:
+                break
+            quota[n] += 1
+        if sum(quota.values()) != molecules:
+            raise ValueError(f"quotas {quota} do not sum to {molecules}")
+        self.quota = quota
+        self.members = {n: torch.as_tensor(np.flatnonzero(source == n)) for n in names}
+        self.samplers = {
+            n: MoleculeSampler(len(self.members[n]), quota[n], seed + i)
+            for i, n in enumerate(names)
+        }
+
+    @property
+    def epoch(self) -> dict[str, int]:
+        return {n: s.epoch for n, s in self.samplers.items()}
+
+    def draw(self) -> torch.Tensor:
+        return torch.cat([self.members[n][s.draw()] for n, s in self.samplers.items()])
+
+    def state_dict(self) -> dict:
+        return {n: s.state_dict() for n, s in self.samplers.items()}
+
+    def load_state_dict(self, state: dict) -> None:
+        for n, s in self.samplers.items():
+            s.load_state_dict(state[n])
 
 
 class Evaluator:
@@ -259,6 +334,13 @@ def main() -> None:
     p.add_argument(
         "--subset", type=int, default=0, help="Overfit: train on this many molecules per source."
     )
+    p.add_argument(
+        "--mix",
+        default="",
+        help="Per-step source ratios, e.g. themol=0.6,spice-pubchem=0.3,...; default uniform "
+        "over molecules.",
+    )
+    p.add_argument("--init", type=Path, default=None, help="Warm start: a checkpoint's model.")
     p.add_argument("--no-compile", action="store_true")
     p.add_argument("--resume", action="store_true")
     p.add_argument("--dtype", default="float32", choices=("float32", "float64"))
@@ -270,7 +352,7 @@ def main() -> None:
     args.run_dir.mkdir(parents=True, exist_ok=True)
     data = FugueData(Path(os.environ["MOLHUB_HOME"]), args.data)
     capacity = data.capacity()
-    energy_scale, force_scale = data.scales()
+    scales = data.scales()
     train_arrays = data.split("train")
     if args.subset:
         keep = []
@@ -287,17 +369,21 @@ def main() -> None:
     torch.manual_seed(args.seed)
     model = Fugue(FugueSpec(), dtype=dtype).to(device)
     objective = ConformerObjective(
-        energy_scale=energy_scale,
-        force_scale=force_scale,
+        energy_scale=[scales[s][0] for s in train.sources],
+        force_scale=[scales[s][1] for s in train.sources],
         kT=args.kT,
         prior_weight=args.prior_weight,
-    )
+    ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0)
     warmup = max(1, int(args.warmup * args.steps))
     scheduler = torch.optim.lr_scheduler.LambdaLR(
         optimizer, lambda s: schedule(s, args.steps, warmup)
     )
-    sampler = MoleculeSampler(train.n_molecules, args.molecules, args.seed)
+    if args.mix:
+        ratios = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
+        sampler = MixSampler(np.asarray(train.source_names), ratios, args.molecules, args.seed)
+    else:
+        sampler = MoleculeSampler(train.n_molecules, args.molecules, args.seed)
     conformer_stream = torch.Generator(device=device).manual_seed(args.seed + 1)
 
     def body(batch):
@@ -327,6 +413,10 @@ def main() -> None:
         torch.set_rng_state(state["torch_rng"])
         step, best = state["step"], state["best"]
     else:
+        if args.init is not None:
+            model.load_state_dict(
+                torch.load(args.init, map_location=device, weights_only=True)["model"]
+            )
         n_params = {
             name: sum(p.numel() for p in mod.parameters()) for name, mod in model.named_children()
         }
@@ -342,8 +432,9 @@ def main() -> None:
                 "units": "errors meV (relative energy per molecule), meV/Å; scales kcal/mol",
                 "train_molecules": train.n_molecules,
                 "setup_seconds": time.time() - started,
-                "energy_scale": energy_scale,
-                "force_scale": force_scale,
+                "scales": scales,
+                "quota": sampler.quota if args.mix else None,
+                "init": str(args.init) if args.init else None,
                 "parameters": n_params,
                 "total_parameters": sum(n_params.values()),
                 "init_sha256": digest,
@@ -421,10 +512,7 @@ def main() -> None:
         if step % args.eval_every == 0 or step == args.steps:
             t = time.time()
             metrics_dev = evaluator.run()
-            score = (
-                0.3 * (metrics_dev["all/e_rmse"] / (MEV_PER_KCAL_MOL * energy_scale)) ** 2
-                + 0.7 * (metrics_dev["all/f_rmse"] / (MEV_PER_KCAL_MOL * force_scale)) ** 2
-            )
+            score = FugueData.score(metrics_dev, scales)
             improved = score < best
             if improved:
                 best = score

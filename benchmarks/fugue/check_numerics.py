@@ -82,7 +82,7 @@ class Setup:
         self.store = ConformerStore(
             arrays, data.capacity(), conformers=K, device=device, dtype=dtype
         )
-        energy_scale, force_scale = data.scales()
+        scales = data.scales()
         torch.manual_seed(20261219)
         spec, terms = (FugueSpec(), 0) if mode == "single" else (SPEC, ("coul", "pol").index(mode))
         self.model = Fugue(spec, dtype=dtype, terms=terms).to(device)
@@ -92,8 +92,11 @@ class Setup:
             POLAR_PRIOR if mode == "pol" else (("sigma", "sigma_ref"), ("epsilon", "epsilon_ref"))
         )
         self.objective = ConformerObjective(
-            energy_scale=energy_scale, force_scale=force_scale, kT=2.5, prior=prior
-        )
+            energy_scale=[scales[s][0] for s in self.store.sources],
+            force_scale=[scales[s][1] for s in self.store.sources],
+            kT=2.5,
+            prior=prior,
+        ).to(device)
         self.molecules = torch.as_tensor(molecules, device=device)
         self.B, self.K = len(molecules), K
         local = torch.arange(K, device=device)[None].expand(self.B, K)
