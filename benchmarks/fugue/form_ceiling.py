@@ -215,6 +215,7 @@ def main() -> None:
         force_scale=[scales[s][1] for s in store.sources],
         kT=2.5,
         prior_weight=0.0,
+        prior=(),
     ).to(device)
 
     sums: dict[str, dict[str, float]] = {}
