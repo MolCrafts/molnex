@@ -108,8 +108,16 @@ def main() -> None:
         default=None,
         help="default dev and every holdout (train is not scored); a dry run passes dev",
     )
+    p.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="default <run-dir>/evaluation.json; another name for a dev-only scoring",
+    )
     args = p.parse_args()
-    out = args.run_dir / "evaluation.json"
+    out = args.out or args.run_dir / "evaluation.json"
+    if args.out is not None and args.splits != ["dev"]:
+        raise SystemExit("--out is for a dev-only scoring; holdouts go to evaluation.json, once.")
     if out.exists():
         raise SystemExit(f"{out} exists: the holdouts were scored already; they are scored once.")
     device = torch.device(args.device)

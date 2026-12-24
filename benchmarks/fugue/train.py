@@ -126,6 +126,22 @@ class FugueData:
             out[str(name)] = (float(e), float(f))
         return out
 
+    def shared_scales(self) -> dict[str, tuple[float, float]]:
+        """One ``(energy, force)`` scale for every training source: the RMS over all of train.
+
+        With these, a meV of error weighs the same in every source; with
+        :meth:`scales`, each source's errors are measured against its own spread
+        (SPICE forces, RMS ~1000 meV/Å, then weigh ~1/128 of THEMol's per meV²).
+        """
+        train = self.split("train")
+        energy = train["energy"]
+        per_conf = np.diff(train["conf_ptr"])
+        molecule = np.repeat(np.arange(len(per_conf)), per_conf)
+        mean = np.bincount(molecule, weights=energy) / per_conf
+        e = float(np.sqrt(((energy - mean[molecule]) ** 2).mean()))
+        f = float(np.sqrt((train["forces"] ** 2).sum(1).mean() / 3.0))
+        return {str(name): (e, f) for name in sorted(set(train["source"].tolist()))}
+
     @staticmethod
     def score(metrics: dict[str, float], scales: dict[str, tuple[float, float]]) -> float:
         """Mean over the training sources of ``0.3 (e/E_s)² + 0.7 (f/F_s)²`` on dev RMSEs."""
@@ -179,9 +195,10 @@ class MoleculeSampler:
 class MixSampler:
     """Fixed per-step quotas per source: each step draws ``quota_s`` molecules of source ``s``.
 
-    The quotas are ``B · ratio_s`` rounded by largest remainder (each source at
-    least one); every source walks its own shuffled permutation
-    (:class:`MoleculeSampler`), so a small source repeats sooner than a large one.
+    The quotas are ``B · ratio_s`` rounded by largest remainder (each source with a
+    positive ratio at least one, a zero ratio drawing none); every source walks its
+    own shuffled permutation (:class:`MoleculeSampler`), so a small source repeats
+    sooner than a large one.
     """
 
     def __init__(
@@ -194,7 +211,8 @@ class MixSampler:
                 f"--mix must name every training source exactly: missing in data {missing}, "
                 f"unnamed {sorted(set(source.tolist()) - set(names))}"
             )
-        total = sum(ratios.values())
+        names = [n for n in names if ratios[n] > 0.0]  # a zero ratio leaves a source out
+        total = sum(ratios[n] for n in names)
         exact = {n: molecules * ratios[n] / total for n in names}
         quota = {n: max(1, int(exact[n])) for n in names}
         for n in sorted(names, key=lambda n: exact[n] - int(exact[n]), reverse=True):
@@ -285,17 +303,27 @@ class Evaluator:
 
     @staticmethod
     def aggregate(rows: list[dict], group: str = "source") -> dict[str, float]:
-        """Per-*group* means over molecules, their mean (``mean/``), the pooled mean (``all/``)."""
+        """Per-*group* means over molecules, their mean (``mean/``), the pooled mean (``all/``).
+
+        ``<key>`` is the mean of the per-molecule RMSEs. ``<key>_pooled`` is
+        ``sqrt(mean of per-molecule MSE)``, the definition the training metrics
+        use (:class:`molix.core.losses.ConformerObjective`), so train and dev
+        compare only through the ``_pooled`` columns.
+        """
         metrics: dict[str, float] = {}
         groups = sorted({r[group] for r in rows})
         for g in groups:
             pick = [r for r in rows if r[group] == g]
             for key in ("e_mae", "e_rmse", "f_mae", "f_rmse"):
                 metrics[f"{g}/{key}"] = float(np.mean([r[key] for r in pick]))
+            for key in ("e_rmse", "f_rmse"):
+                metrics[f"{g}/{key}_pooled"] = float(np.sqrt(np.mean([r[key] ** 2 for r in pick])))
             metrics[f"{g}/molecules"] = float(len(pick))
         for key in ("e_mae", "e_rmse", "f_mae", "f_rmse"):
             metrics[f"mean/{key}"] = float(np.mean([metrics[f"{g}/{key}"] for g in groups]))
             metrics[f"all/{key}"] = float(np.mean([r[key] for r in rows]))
+        for key in ("e_rmse", "f_rmse"):
+            metrics[f"all/{key}_pooled"] = float(np.sqrt(np.mean([r[key] ** 2 for r in rows])))
         return metrics
 
     def run(self) -> dict[str, float]:
@@ -341,6 +369,12 @@ def main() -> None:
         "over molecules.",
     )
     p.add_argument("--init", type=Path, default=None, help="Warm start: a checkpoint's model.")
+    p.add_argument(
+        "--scale",
+        default="per-source",
+        choices=("per-source", "shared"),
+        help="Loss and selection scales: each source's own spread, or one RMS over all of train.",
+    )
     p.add_argument("--no-compile", action="store_true")
     p.add_argument("--resume", action="store_true")
     p.add_argument("--dtype", default="float32", choices=("float32", "float64"))
@@ -352,7 +386,7 @@ def main() -> None:
     args.run_dir.mkdir(parents=True, exist_ok=True)
     data = FugueData(Path(os.environ["MOLHUB_HOME"]), args.data)
     capacity = data.capacity()
-    scales = data.scales()
+    scales = data.scales() if args.scale == "per-source" else data.shared_scales()
     train_arrays = data.split("train")
     if args.subset:
         keep = []
