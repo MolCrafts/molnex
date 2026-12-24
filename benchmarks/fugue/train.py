@@ -372,8 +372,9 @@ def main() -> None:
     p.add_argument(
         "--scale",
         default="per-source",
-        choices=("per-source", "shared"),
-        help="Loss and selection scales: each source's own spread, or one RMS over all of train.",
+        choices=("per-source", "shared", "geometric"),
+        help="Loss and selection scales: each source's own spread, one RMS over all of train, "
+        "or their geometric mean per source.",
     )
     p.add_argument("--no-compile", action="store_true")
     p.add_argument("--resume", action="store_true")
@@ -386,7 +387,15 @@ def main() -> None:
     args.run_dir.mkdir(parents=True, exist_ok=True)
     data = FugueData(Path(os.environ["MOLHUB_HOME"]), args.data)
     capacity = data.capacity()
-    scales = data.scales() if args.scale == "per-source" else data.shared_scales()
+    own, shared = data.scales(), data.shared_scales()
+    scales = {
+        "per-source": own,
+        "shared": shared,
+        "geometric": {
+            s: (math.sqrt(own[s][0] * shared[s][0]), math.sqrt(own[s][1] * shared[s][1]))
+            for s in own
+        },
+    }[args.scale]
     train_arrays = data.split("train")
     if args.subset:
         keep = []
