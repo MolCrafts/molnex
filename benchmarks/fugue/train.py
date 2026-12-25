@@ -280,6 +280,7 @@ class Evaluator:
                 n_atoms = mask.sum(-1).clamp_min(1.0)
                 f_sq[index] = ((err.square().sum(-1) * mask).sum(-1) / (3 * n_atoms))[live]
                 f_abs[index] = ((err.abs().sum(-1) * mask).sum(-1) / (3 * n_atoms))[live]
+        self.energy_pred = energy_pred  # per conformer, kcal/mol; read by diagnostics
         offset = store.conformer_offset.tolist()
         count = store.conformer_count.tolist()
         ref = store.energy

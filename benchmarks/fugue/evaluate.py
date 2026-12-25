@@ -32,7 +32,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from train import Evaluator, FugueData  # noqa: E402
+from train import MEV_PER_KCAL_MOL, Evaluator, FugueData, _subset  # noqa: E402
 
 from molix.compile import Compiler  # noqa: E402
 from molix.data.conformer_store import ConformerStore  # noqa: E402
@@ -77,15 +77,38 @@ def _sync(device: torch.device) -> None:
         torch.cuda.synchronize()
 
 
-def evaluate(model, data, capacity, splits, K, B, train_scaffolds, device) -> dict:
+def pick(arrays: dict, sources: list[str] | None, per_source: int) -> dict:
+    """The molecules of *sources* (all when None), at most *per_source* each (all when 0)."""
+    if sources is None and per_source == 0:
+        return arrays
+    keep, seen = [], {}
+    for m, s in enumerate(arrays["source"]):
+        s = str(s)
+        seen[s] = seen.get(s, 0) + 1
+        if (sources is None or s in sources) and (per_source == 0 or seen[s] <= per_source):
+            keep.append(m)
+    return _subset(arrays, keep)
+
+
+def evaluate(
+    model, data, capacity, splits, K, B, train_scaffolds, device, sources=None, per_source=0
+) -> dict:
     """Every split's per-source metrics, THEMol 046 also by scaffold seen in training."""
     forward = Compiler(fullgraph=True, dynamic=False)(model)
     results: dict = {}
     for split in splits:
-        arrays = data.split(split)
+        arrays = pick(data.split(split), sources, per_source)
         store = ConformerStore(arrays, capacity, conformers=K, device=device, dtype=torch.float32)
-        rows = Evaluator(store, forward, B).rows()
+        evaluator = Evaluator(store, forward, B)
+        rows = evaluator.rows()
         for row in rows:
+            if sources is not None or per_source > 0:
+                # Diagnostic: each conformer's centred energy residual (meV), in stored order.
+                o = int(store.conformer_offset[row["molecule"]])
+                sl = slice(o, o + row["conformers"])
+                dp = evaluator.energy_pred[sl] - evaluator.energy_pred[sl].mean()
+                dr = store.energy[sl] - store.energy[sl].mean()
+                row["e_residual"] = (MEV_PER_KCAL_MOL * (dp - dr)).tolist()
             scaffold = str(arrays["scaffold"][row["molecule"]])
             row["scaffold_seen"] = "seen" if scaffold in train_scaffolds else "unseen"
             row["identity"] = str(arrays["identity"][row["molecule"]])
@@ -112,12 +135,21 @@ def main() -> None:
         "--out",
         type=Path,
         default=None,
-        help="default <run-dir>/evaluation.json; another name for a dev-only scoring",
+        help="default <run-dir>/evaluation.json; another name for a dev or train diagnostic",
+    )
+    p.add_argument("--sources", nargs="+", default=None, help="diagnostic: these sources only")
+    p.add_argument(
+        "--per-source", type=int, default=0, help="diagnostic: at most N molecules per source"
     )
     args = p.parse_args()
     out = args.out or args.run_dir / "evaluation.json"
-    if args.out is not None and args.splits != ["dev"]:
-        raise SystemExit("--out is for a dev-only scoring; holdouts go to evaluation.json, once.")
+    diagnostic = args.sources is not None or args.per_source > 0 or "train" in (args.splits or [])
+    if args.out is not None and not set(args.splits or ["holdouts"]) <= {"dev", "train"}:
+        raise SystemExit(
+            "--out is for dev / train diagnostics; holdouts go to evaluation.json once."
+        )
+    if diagnostic and args.out is None:
+        raise SystemExit("--sources, --per-source and the train split are diagnostics: give --out.")
     if out.exists():
         raise SystemExit(f"{out} exists: the holdouts were scored already; they are scored once.")
     device = torch.device(args.device)
@@ -150,6 +182,8 @@ def main() -> None:
             args.molecules,
             train_scaffolds,
             device,
+            args.sources,
+            args.per_source,
         ),
         "untrained_reference": evaluate(
             reference,
@@ -160,6 +194,8 @@ def main() -> None:
             args.molecules,
             train_scaffolds,
             device,
+            args.sources,
+            args.per_source,
         ),
     }
     forward = Compiler(fullgraph=True, dynamic=False)(model)
