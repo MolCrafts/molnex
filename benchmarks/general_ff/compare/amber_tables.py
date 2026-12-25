@@ -17,7 +17,7 @@ from nonbonded.identity import adj
 @cache
 def pair_parameters():
     """Read the compiled nonbonded rows without requiring bonded estimates."""
-    field = mp.ff.typifier.GaffTypifier(parameter_set="gaff2").source_forcefield()
+    field = mp.ff.typifier.Gaff2Typifier().source_forcefield()
     pairs = field.get_types("pair")
     data = {p.name: (p.params["sigma"], p.params["epsilon"]) for p in pairs}
     if len(data) != len(pairs) or not data or not np.isfinite(list(data.values())).all():
