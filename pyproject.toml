@@ -30,7 +30,7 @@ dependencies = [
   # TypedTensorDict backs molix.TensorFrame.
   "tensordict>=0.14",
   # General FF uses native preprocessing and LAMMPS APIs added after the PyPI
-  # release; [tool.uv.sources] builds molpy from ../molpy at MOLPY_REF.
+  # release; [tool.uv.sources] builds molpy from ../molpy.
   "molcrafts-molpy>=0.20.1",
   "python-multipart",
   "molcrafts-mollog>=1.3.0",
@@ -79,7 +79,7 @@ molnex = "molix.cli:app"
 molnex-ff = "molzoo.general_ff.cli:main"
 
 # molpy comes from the sibling checkout CI places at ../molpy, at the commit
-# .github/partners.env pins (MOLPY_REF) -- never from PyPI.
+# .github/ci.toml pins -- never from PyPI.
 [tool.uv.sources]
 molcrafts-molpy = { path = "../molpy/molpy", editable = true }
 

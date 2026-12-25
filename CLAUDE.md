@@ -347,7 +347,7 @@ shadows the installed copies. The crate registry is molnex's own
 ```bash
 # Install (editable, with C++ extensions via scikit-build-core + CMake >=4.0).
 # molpy builds from ../molpy/molpy ([tool.uv.sources]); check ../molpy out at
-# MOLPY_REF in .github/partners.env, the commit CI uses.
+# the commit .github/ci.toml pins, the one CI uses (`molci partners` clones it).
 uv pip install -e ".[dev]"
 
 # Run unit tests (default fast tier; slow-marked compile tests: -m slow)

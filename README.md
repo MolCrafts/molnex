@@ -89,17 +89,16 @@ MolNex is installed from a source checkout. Requirements:
 - [molpy](https://github.com/MolCrafts/molpy) (`molcrafts-molpy` ≥ 0.20.0),
   which provides the `Frame`, the force-field model and the unit registry. It
   is built from a sibling checkout at `../molpy`, at the commit
-  [`.github/partners.env`](.github/partners.env) pins, which needs the Rust
+  [`.github/ci.toml`](.github/ci.toml) pins, which needs the Rust
   toolchain that molpy's `rust-toolchain.toml` names
 - [mollog](https://github.com/MolCrafts/mollog) (`molcrafts-mollog` ≥ 1.3),
   installed from PyPI as a dependency
 - the CUDA toolkit for the CUDA kernels (optional)
 
 ```bash
-git clone https://github.com/MolCrafts/molpy.git
-git -C molpy checkout <MOLPY_REF from molnex/.github/partners.env>
 git clone https://github.com/MolCrafts/molnex.git
 cd molnex
+uvx --from "molcrafts-ci @ git+https://github.com/MolCrafts/molcrafts-ci@v1" molci partners  # ../molpy
 uv pip install -e ".[dev]"
 pytest tests/
 ```
@@ -150,9 +149,17 @@ LAMMPS source build, as described in the
 ## Contributing
 
 Changes are submitted as pull requests against the `dev` branch of
-<https://github.com/MolCrafts/molnex>. The hooks in
-`.pre-commit-config.yaml` run the same lint and test commands as the CI
-workflow, whose required check is `test / result`.
+<https://github.com/MolCrafts/molnex>. The checks are
+listed in `.github/ci.toml`. Install the hooks, which run the quick ones, once
+per clone; `master` runs all of them:
+
+```bash
+uv tool install "molcrafts-ci @ git+https://github.com/MolCrafts/molcrafts-ci@v1"
+uvx pre-commit install
+```
+
+The checks use the `.venv` as it is. `.github/ci-setup.sh` makes the one that CI
+uses, with CPU PyTorch.
 
 ## License
 

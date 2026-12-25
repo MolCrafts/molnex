@@ -1,6 +1,5 @@
-# Managed by prek: `prek install`
-# CI parity: same shell commands as .github/workflows/test.yml (no tox wrapper).
-# tox remains in [project.optional-dependencies] dev for optional local isolation.
+# On commit: the staged files. On push: the pushed files, then the checks of
+# .github/ci.toml that the push affects. master tests everything.
 
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit, pre-push]
@@ -20,25 +19,19 @@ repos:
       - id: check-toml
       - id: check-json
 
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.0
+    hooks:
+      - id: ruff-check
+        files: ^(src|tests)/
+
   - repo: local
     hooks:
-      - id: ci-lint
-        name: "CI lint (same as test.yml)"
-        entry: uv
-        args: [run, --no-sync, ruff, check, src/, tests/]
+      - id: molci
+        name: molci push
+        entry: molci push
         language: system
         pass_filenames: false
         always_run: true
-        stages: [pre-commit, pre-push]
-
-      - id: ci-test
-        name: "CI test (same as test.yml)"
-        # The project's .venv, whatever the hook's PATH is: `bash -c` sources
-        # a startup file that replaces PATH, and a bare `pytest` is found only
-        # in a shell that activated the venv.
-        entry: uv
-        args: [run, --no-sync, pytest, tests/, -q, -p, no:cacheprovider, -n, auto, --dist, worksteal]
-        language: system
-        pass_filenames: false
-        always_run: true
+        verbose: true
         stages: [pre-push]
