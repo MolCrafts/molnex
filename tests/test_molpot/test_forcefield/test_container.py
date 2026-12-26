@@ -309,6 +309,7 @@ class TestForceField:
             "proper_labels",
             "improper_type",
             "improper_labels",
+            "improper_atoms",
         )
 
     def test_nonbonded_scaling_is_mirrored_into_molpy_special_bonds(self):
@@ -744,3 +745,62 @@ class TestForceFieldManifest:
         assert manifest.profile == "A0"
         assert manifest.representation is None
         assert manifest.provenance is None
+
+
+class TestImproperExportOrder:
+    """The improper rows a file lists price the dihedral molnex prices."""
+
+    #: A pyramidal centre (atom 0) with three neighbours, so every order differs.
+    POS = torch.tensor(
+        [[0.0, 0.0, 0.3], [1.2, 0.0, 0.0], [-0.6, 1.1, -0.1], [-0.7, -1.0, 0.2]],
+        dtype=torch.float64,
+    )
+
+    def _field(self, style: str, table: dict) -> tuple[ForceField, TensorDict]:
+        ff = ForceField(name="imp").def_atomstyle("full").def_improperstyle(style)
+        ff = ff.with_params(impropers=table)
+        system = TensorDict(
+            {
+                "atoms": TensorDict({"pos": self.POS, "Z": torch.tensor([6, 8, 7, 6])}, [4]),
+                "impropers": TensorDict(
+                    {
+                        k: torch.tensor([v])
+                        for k, v in zip("atomi atomj atomk atoml".split(), range(4))
+                    },
+                    [1],
+                ),
+            },
+            [],
+        )
+        return ff, system
+
+    def test_periodic_rows_are_amber_ordered_with_molnex_s_dihedral(self):
+        from molpot.potentials.dihedral import dihedral_angle
+        from molpot.potentials.impropers import ImproperPeriodic
+
+        table = {
+            "k": torch.tensor([[2.5]], dtype=torch.float64),
+            "periodicity": torch.tensor([[2]]),
+            "phase": torch.tensor([[math.pi]], dtype=torch.float64),
+        }
+        ff, system = self._field("periodic", table)
+        types = ff.assign_types(system)
+        assert types.improper_atoms == ((3, 2, 0, 1),)  # centre third
+        molnex = ImproperPeriodic(**table)(
+            pos=self.POS, improper_index=torch.arange(4)[:, None], num_graphs=1
+        )
+        phi = dihedral_angle(self.POS[list(types.improper_atoms[0])][None])
+        molrs = 2.5 * (1.0 + torch.cos(2.0 * phi - math.pi))
+        assert torch.allclose(molnex.sum(), molrs.sum(), atol=1e-12)
+
+    def test_cvff_rows_pass_through_centre_first(self):
+        table = {
+            "k": torch.tensor([1.1], dtype=torch.float64),
+            "sign": torch.tensor([-1.0], dtype=torch.float64),
+            "periodicity": torch.tensor([2.0], dtype=torch.float64),
+        }
+        ff, system = self._field("cvff", table)
+        types = ff.assign_types(system)
+        assert types.improper_atoms == ((0, 1, 2, 3),)
+        realized = ff.clone().realize(system, types=types)
+        assert len(realized.get_style("improper", "cvff").get_types()) == 1

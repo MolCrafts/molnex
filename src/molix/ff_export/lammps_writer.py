@@ -299,7 +299,9 @@ class LammpsWriter:
         params = forcefield.params("impropers")
         if params is None or "k" not in params:
             return
-        if forcefield.improper_style() == "periodic" and "periodicity" in params:
+        if forcefield.improper_style() == "periodic" and "phase" in params:
+            return
+        if forcefield.improper_style() == "cvff" and "sign" in params:
             return
         if not bool(torch.any(torch.as_tensor(params["k"]) != 0)):
             return
@@ -528,9 +530,9 @@ class LammpsWriter:
         """Build a molpy ``Frame`` (Atomistic → ``to_frame``) from ``system``.
 
         Bonds, angles, proper dihedrals and impropers are written, each
-        labelled with its class name from ``types``; an improper keeps its
-        stored atom order (the centre first), which is the order its periodic
-        term is priced in.
+        labelled with its class name from ``types``; an improper is listed in
+        ``types.improper_atoms`` order, molrs's stored order for the field's
+        improper form, whose dihedral is the one molnex prices.
 
         The **box** is the periodic/open switch of the whole export, so it is
         read from the system rather than assumed: ``system["graphs", "cell"]``
@@ -641,7 +643,10 @@ class LammpsWriter:
                 type=types.proper_labels[types.proper_type[n]],
             )
         if types.improper_labels:
-            for n, (i, j, k, l) in enumerate(ForceField._arity(frame_view, "impropers", 4)):
+            # In molrs's stored order for the field's improper form, which is
+            # not molnex's centre-first one for a periodic improper
+            # (ForceField._molrs_impropers).
+            for n, (i, j, k, l) in enumerate(types.improper_atoms):
                 world.add_improper(
                     handles[i],
                     handles[j],

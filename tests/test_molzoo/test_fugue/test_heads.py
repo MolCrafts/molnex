@@ -47,4 +47,16 @@ class TestHeadsAtInit:
         proper = model.proper_head.predict(features, topo, model.proper)
         assert float(proper["k"].abs().max()) == 0.0
         charge = model.charge_head.predict(features, topo, model.coulomb)["charge"]
-        assert float(charge.abs().max()) == 0.0
+        # Small but not zero: q = 0 is a stationary point of the Coulomb energy.
+        assert 0.0 < float(charge.abs().max()) < 0.2
+
+    def test_the_coulomb_energy_reaches_the_charge_head_at_start(self, small_spec, batch):
+        from molzoo.fugue import Fugue
+
+        torch.manual_seed(0)
+        model = Fugue(small_spec, dtype=torch.float64)
+        out = model.energy(batch.clone())
+        (grad,) = torch.autograd.grad(
+            out["graphs", "energy_coulomb"].sum(), model.charge_head.out[-1].weight
+        )
+        assert float(grad.abs().max()) > 0.0

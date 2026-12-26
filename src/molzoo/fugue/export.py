@@ -7,7 +7,7 @@ Lorentz-Berthelot mixing and Coulomb, with 1-4 pairs scaled by ``spec.lj_14``
 and ``spec.coulomb_14``. :class:`FugueExport` reads the parameters a forward
 pass writes into the batch's ``topology`` namespaces
 (:meth:`~molzoo.fugue.potential.Fugue.energy`) and hands one molecule's rows to
-:class:`~molpot.forcefield.ClassIForceField` — a molpy ``ForceField`` — whose
+:class:`~molpot.forcefield.ForceField` — a molpy ``ForceField`` — whose
 :meth:`~molpot.forcefield.ForceField.realize` registers the types that
 :mod:`molpy.io` writes:
 
@@ -20,8 +20,8 @@ pass writes into the batch's ``topology`` namespaces
 
 Conversions (Fugue term → container table): bond and angle ``k`` double (Fugue
 prices LAMMPS's ``K``, no ½; the container stores the ½-convention ``k``),
-``θ₀`` and every phase go from degrees to radians, and an improper's ``sign``
-becomes the phase of one periodic term (``+1`` → 0, ``−1`` → π).
+``θ₀`` and every phase go from degrees to radians; impropers stay
+``improper:cvff`` (``k``, ``sign``, ``n``, centre first).
 
 Fugue is a gas-phase model: every pair is summed. LAMMPS has no untruncated
 Coulomb style, so the deck declares ``cutoff`` (default 100 Å) on both pair
@@ -36,7 +36,6 @@ The exp6 / polarizable modes have no standard engine form and are not exported.
 from __future__ import annotations
 
 import dataclasses
-import math
 from pathlib import Path
 
 import torch
@@ -44,7 +43,7 @@ from molpy import Element
 from tensordict import TensorDict, TensorDictBase
 
 from molix.ff_export import LammpsAdapter, LammpsWriter
-from molpot.forcefield import ClassIForceField, ForceField
+from molpot.forcefield import ForceField
 from molpot.ir.scaling import ExclusionScales, NonbondedScaling
 
 from .potential import Fugue
@@ -157,24 +156,40 @@ class FugueExport:
                 "phase": torch.deg2rad(propers["phase"].double()),
             },
             impropers={
-                "k": impropers["k"].double()[:, None],
-                "periodicity": impropers["periodicity"].round().long()[:, None],
-                "phase": torch.where(sign > 0, 0.0, math.pi)[:, None],
+                "k": impropers["k"].double(),
+                "sign": sign,
+                "periodicity": impropers["periodicity"].double(),
             },
         )
 
-    def forcefield(self) -> ClassIForceField:
-        """The molecule's :class:`~molpot.forcefield.ClassIForceField`, one row per term.
+    def _field(self, coulomb: str, *, impropers: bool = True) -> ForceField:
+        """The molecule's field: Fugue's styles, ``coulomb`` the Coulomb style's name.
+
+        Impropers are ``improper:cvff`` — Fugue's own form, centre first, the
+        dihedral ``(c, i, j, k)`` — which molrs states for LAMMPS (``cvff``)
+        and OpenMM (a ``charmm``-ordered custom torsion). The container's
+        ``improper:periodic`` would be another dihedral (``(i, c, j, k)``).
+        """
+        field = ForceField(name="fugue", nonbonded_scaling=self._scaling())
+        field.def_atomstyle("full")
+        field.def_bondstyle("harmonic")
+        field.def_anglestyle("harmonic")
+        field.def_dihedralstyle("periodic")
+        field.def_improperstyle("cvff")
+        field.def_pairstyle("lj/cut", cutoff=self.cutoff, mixing="lorentz-berthelot")
+        field.def_pairstyle(coulomb, cutoff=self.cutoff)
+        tables = self._tables()
+        if not impropers:
+            del tables["impropers"]
+        return field.with_params(**tables)
+
+    def forcefield(self) -> ForceField:
+        """The molecule's molpot :class:`~molpot.forcefield.ForceField`, one row per term.
 
         Both pair styles carry :attr:`cutoff`, which is what the LAMMPS adapter
         spells as ``lj/cut/coul/cut``.
         """
-        field = ClassIForceField(
-            name="fugue", nonbonded_scaling=self._scaling(), mixing="lorentz-berthelot"
-        )
-        field.def_pairstyle("lj/cut", cutoff=self.cutoff)
-        field.def_pairstyle("coulomb", cutoff=self.cutoff)
-        return field.with_params(**self._tables())
+        return self._field("coulomb")
 
     def system(self) -> TensorDict:
         """The molecule's system: ``atoms`` (``Z``, ``pos`` Å) and its bonded topology."""
@@ -228,7 +243,10 @@ class FugueExport:
             out / "bonded.in", field, system, types=types, masses=masses, skip_pair_style=True
         )
         writer.write_pair_block(
-            out / "pair.in", LammpsAdapter(pbc=False).translate(field.to_ir()), types=types
+            out / "pair.in",
+            # The pair block reads the nonbonded IR; cvff impropers have no IR bag.
+            LammpsAdapter(pbc=False).translate(self._field("coulomb", impropers=False).to_ir()),
+            types=types,
         )
         deck = out / "in.lammps"
         deck.write_text(
@@ -282,15 +300,7 @@ class FugueExport:
         """
         from molpy.io.openmm_xml import OpenmmXmlWriter
 
-        field = ForceField(name="fugue", nonbonded_scaling=self._scaling())
-        field.def_atomstyle("full")
-        field.def_bondstyle("harmonic")
-        field.def_anglestyle("harmonic")
-        field.def_dihedralstyle("periodic")
-        field.def_improperstyle("periodic")
-        field.def_pairstyle("lj/cut", cutoff=self.cutoff, mixing="lorentz-berthelot")
-        field.def_pairstyle("coul/cut", cutoff=self.cutoff)
-        field = field.with_params(**self._tables())
+        field = self._field("coul/cut")
         system, masses = self.system(), self.masses()
         types = field.assign_types(system, masses=masses)
 

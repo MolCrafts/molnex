@@ -195,11 +195,16 @@ class TypeAssignment:
         proper_labels: Label of every proper type (``d1``…, for *dihedral*).
         improper_type: Class of every improper of ``system["impropers"]``.
         improper_labels: Label of every improper type (``i1``…).
+        improper_atoms: Every improper's four atoms **in molrs's stored order**
+            for the field's improper style — the order the data file lists and
+            ``realize`` types them in (see :meth:`ForceField._molrs_impropers`).
 
-    Impropers came back on 2026-12-26 with the form that states them: molpy
-    registers ``improper:periodic`` (one cosine term per type, centre first),
-    so :meth:`ForceField.realize` registers improper types and the exporters
-    write them (ledger debt F25, closed).
+    Impropers came back on 2026-12-26 with the forms that state them (ledger
+    debt F25, closed): molrs's ``improper:cvff`` (centre first) and
+    ``improper:periodic`` (AMBER's order, centre third). molnex stores an
+    improper centre first and its own periodic kernel prices the dihedral
+    ``(i, centre, j, k)``, so the two orders differ and the stored rows are not
+    what a file may list — hence ``improper_atoms``.
     """
 
     atom_type: tuple[int, ...]
@@ -213,6 +218,7 @@ class TypeAssignment:
     proper_labels: tuple[str, ...] = ()
     improper_type: tuple[int, ...] = ()
     improper_labels: tuple[str, ...] = ()
+    improper_atoms: tuple[tuple[int, int, int, int], ...] = ()
 
 
 def _optional_float(value: float | str | None) -> float | None:
@@ -827,11 +833,13 @@ class ForceField(MolpyForceField):
 
         **Impropers** are keyed like the other bonded classes — their ordered
         atom types plus :meth:`_improper_params` — and labelled ``i1``… They
-        carry parameters only under ``improper:periodic`` with one cosine term
-        per row, the form molpy registers and its LAMMPS and OpenMM writers
-        state (ledger debt **F25**, closed 2026-12-26); any other improper
-        table is typed by atom types alone, realized as nothing, and refused by
-        :class:`~molix.ff_export.LammpsWriter` when it carries energy.
+        carry parameters under ``improper:periodic`` (one cosine term per row)
+        and ``improper:cvff``, the forms molpy registers and its LAMMPS and
+        OpenMM writers state (ledger debt **F25**, closed 2026-12-26), keyed on
+        their atoms in molrs's order (:meth:`_molrs_impropers`); any other
+        improper table is typed by atom types alone, realized as nothing, and
+        refused by :class:`~molix.ff_export.LammpsWriter` when it carries
+        energy.
 
         Args:
             system: Post-collate nested batch, read through its typed view
@@ -888,7 +896,7 @@ class ForceField(MolpyForceField):
         proper_type, n_proper_types = _condense(
             _bonded_keys(atom_type, propers, self._proper_params(len(propers)))
         )
-        impropers = self._arity(frame, "impropers", 4)
+        impropers = self._molrs_impropers(self._arity(frame, "impropers", 4))
         improper_type, n_improper_types = _condense(
             _bonded_keys(atom_type, impropers, self._improper_params(len(impropers)))
         )
@@ -904,6 +912,7 @@ class ForceField(MolpyForceField):
             proper_labels=_type_labels("d", n_proper_types),
             improper_type=improper_type,
             improper_labels=_type_labels("i", n_improper_types),
+            improper_atoms=tuple(impropers),
         )
 
     def realize(
@@ -1015,6 +1024,11 @@ class ForceField(MolpyForceField):
         impropers_harmonic = None
         ip = self.params("impropers")
         if ip is not None:
+            if "sign" in ip:
+                raise ValueError(
+                    "improper:cvff has no PotentialIR bag (its dihedral is (c, i, j, k), not "
+                    "the periodic bag's (i, c, j, k)); the molpy writers state it"
+                )
             if "chi0" in ip:
                 impropers_harmonic = ImproperHarmonicBag(k=ip["k"], chi0=ip["chi0"])
             elif "periodicity" in ip:
@@ -1371,16 +1385,47 @@ class ForceField(MolpyForceField):
             out.append(terms)
         return out
 
+    def _improper_form(self) -> str | None:
+        """``"periodic"`` / ``"cvff"`` when the declared style has its table, else ``None``."""
+        ip = self.params("impropers")
+        style = self.improper_style()
+        if ip is None:
+            return None
+        if style == "periodic" and "phase" in ip:
+            return "periodic"
+        if style == "cvff" and "sign" in ip:
+            return "cvff"
+        return None
+
+    def _molrs_impropers(self, impropers: list[tuple[int, ...]]) -> list[tuple[int, int, int, int]]:
+        """molnex's centre-first improper rows in the stored order molrs prices.
+
+        Both molrs forms price the dihedral of the stored order. ``cvff`` is
+        stored centre first, as molnex stores it, and molnex's cvff kernel
+        (:class:`~molpot.potentials.improper.ImproperCvff`) prices the same
+        dihedral ``(c, i, j, k)``: the rows pass through. molnex's *periodic*
+        kernel (:class:`~molpot.potentials.impropers.ImproperPeriodic`) prices
+        ``(i, c, j, k)``, which is no centre-first dihedral; molrs's
+        ``improper:periodic`` is AMBER's order, centre third, and ``(k, j, c,
+        i)`` — the same dihedral read backwards, which has the same angle — is
+        that order. Writing the stored ``(c, i, j, k)`` there, as the exporters
+        did until 2026-12-26, priced another angle in LAMMPS and made OpenMM
+        take ``j`` for the centre.
+        """
+        if self._improper_form() == "periodic":
+            return [(k, j, c, i) for c, i, j, k in impropers]
+        return [(c, i, j, k) for c, i, j, k in impropers]
+
     def _improper_params(self, count: int) -> list[dict[str, float]]:
         """``ImproperStyle.def_type`` parameters of every improper.
 
-        ``improper:periodic`` in molrs's spelling: ``k`` (kcal/mol),
+        In molrs's spelling: ``improper:periodic`` ``k`` (kcal/mol),
         ``periodicity`` and ``phase`` in **degrees** (the table holds radians),
-        one cosine term per improper — the form molpy registers. Empty mappings
-        (nothing realized, as for the other bonded classes) when the field
-        declares no periodic improper style or carries no periodic ``impropers``
-        table; :class:`~molix.ff_export.LammpsWriter` refuses such a field when
-        its impropers carry energy.
+        one cosine term per improper; ``improper:cvff`` ``k`` (kcal/mol),
+        ``sign`` (±1) and ``periodicity``. Empty mappings (nothing realized, as
+        for the other bonded classes) when the field declares neither form with
+        its table; :class:`~molix.ff_export.LammpsWriter` refuses such a field
+        when its impropers carry energy.
 
         Raises:
             ValueError: A periodic table with more than one cosine term per row:
@@ -1388,8 +1433,18 @@ class ForceField(MolpyForceField):
                 the others would be a deck without their energy.
         """
         ip = self.params("impropers")
-        if self.improper_style() != "periodic" or ip is None or "periodicity" not in ip:
+        form = self._improper_form()
+        if form is None or ip is None:
             return [{} for _ in range(count)]
+        if form == "cvff":
+            return [
+                {
+                    "k": float(ip["k"][n].item()),
+                    "sign": float(ip["sign"][n].item()),
+                    "periodicity": float(ip["periodicity"][n].item()),
+                }
+                for n in range(count)
+            ]
         bag = ImproperPeriodicBag(k=ip["k"], periodicity=ip["periodicity"], phase=ip["phase"])
         if bag.k.shape[1] != 1:
             raise ValueError(
@@ -1484,13 +1539,11 @@ class ForceField(MolpyForceField):
     def _realize_impropers(
         self, frame: TensorFrame, atom_types: list[Any], types: TypeAssignment
     ) -> None:
-        ip = self.params("impropers")
-        impropers = self._arity(frame, "impropers", 4)
-        if self.improper_style() != "periodic" or ip is None or "periodicity" not in ip:
+        form = self._improper_form()
+        impropers = types.improper_atoms
+        if form is None or not impropers:
             return
-        if not impropers:
-            return
-        istyle = self.get_style("improper", "periodic")
+        istyle = self.get_style("improper", form)
         params = self._improper_params(len(impropers))
         for label, rep in zip(
             types.improper_labels,

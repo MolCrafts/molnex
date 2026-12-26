@@ -264,7 +264,18 @@ class ImproperHead(ImproperCvff):
 
 
 class ChargeHead(BondChargeCorrection):
-    """Bond charge transfer bounded by ``charge_transfer_max``, starting at zero transfer."""
+    """Bond charge transfer bounded by ``charge_transfer_max``, starting near zero transfer.
+
+    **Not at zero.** The other heads zero their output layer and start at their
+    references, but zero transfer is a stationary point of every energy the
+    charges enter: the Coulomb energy is quadratic in ``q``, so ``∂E/∂q = 0``
+    at ``q = 0`` and a zeroed output layer receives no gradient from energies
+    or forces at all. Until 2026-12-26 it was zeroed, and every Fugue trained
+    on energies and forces alone kept ``q ≡ 0`` (no electrostatics; only a
+    term linear in ``q`` — a dipole or charge anchor — ever moved it). The
+    output layer now keeps PyTorch's initialisation scaled by 0.1: charges of
+    order 10⁻² e, off the saddle, from which the Coulomb gradient grows.
+    """
 
     def __init__(
         self, atom_dim: int, bond_dim: int, spec: FugueHeadsSpec, *, dtype: torch.dtype
@@ -283,4 +294,7 @@ class ChargeHead(BondChargeCorrection):
         # The transfer reads pre(i→j) − pre(j→i): the output bias of ``pre``
         # cancels exactly and would be a parameter without a gradient.
         self.pre[-1].register_parameter("bias", None)
-        _zero_output(self.out)
+        with torch.no_grad():
+            self.out[-1].weight.mul_(0.1)
+            if self.out[-1].bias is not None:
+                self.out[-1].bias.zero_()

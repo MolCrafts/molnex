@@ -40,7 +40,7 @@ class TestFugueExport:
         theta0 = ff.params("angles")["theta0"]
         assert float(theta0.max()) <= math.pi + 1e-12
         imp = ff.params("impropers")
-        assert torch.allclose(imp["phase"], torch.full_like(imp["phase"], math.pi))  # sign -1
+        assert torch.equal(imp["sign"], torch.full_like(imp["sign"], -1.0))
         assert ff.nonbonded_scaling.lj.s14 == model.fugue_spec.lj_14
         assert ff.nonbonded_scaling.charge.s14 == model.fugue_spec.coulomb_14
 

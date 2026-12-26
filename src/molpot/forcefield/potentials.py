@@ -451,6 +451,11 @@ class Potentials(Potential):
         else:
             self.proper = None
         ip = ff.params("impropers")
+        if ip is not None and "sign" in ip:
+            # An improper:cvff table is an export container (FugueExport); the
+            # assembled Potentials has no cvff kernel, and pricing it as the
+            # periodic one would read another dihedral.
+            raise ValueError("Potentials has no improper:cvff term; the table is for export")
         if ip is not None and "chi0" in ip:
             self.improper = ImproperHarmonic(k=ip["k"], chi0=ip["chi0"])
         elif ip is not None and "periodicity" in ip:
