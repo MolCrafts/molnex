@@ -63,11 +63,14 @@ class AtomLabels:
     def __init__(self, paths: list[Path]) -> None:
         self.rows: dict[str, dict[str, np.ndarray]] = {}
         for path in paths:
+            # Each ``z[k]`` reads the whole member again, and a slice of it is a
+            # view that keeps that copy alive: read every member once, copy rows.
             with np.load(path) as z:
-                ptr = z["atom_ptr"]
-                for m, identity in enumerate(z["identity"]):
-                    a0, a1 = ptr[m], ptr[m + 1]
-                    self.rows[str(identity)] = {k: z[k][a0:a1] for k in self.COLUMNS}
+                ptr, identities = z["atom_ptr"], z["identity"]
+                columns = {k: z[k] for k in self.COLUMNS}
+            for m, identity in enumerate(identities):
+                a0, a1 = ptr[m], ptr[m + 1]
+                self.rows[str(identity)] = {k: v[a0:a1].copy() for k, v in columns.items()}
 
     def attach(self, arrays: dict[str, np.ndarray]) -> tuple[dict[str, np.ndarray], float]:
         """*arrays* with the three per-atom columns, NaN where a molecule has no labels.
