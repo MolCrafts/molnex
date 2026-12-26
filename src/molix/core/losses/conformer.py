@@ -6,7 +6,7 @@ labels ``graphs.energy_ref`` / ``atoms.forces_ref``, the live masks, and
 ``graphs.energy_above_min`` (the label energy above the molecule's lowest
 conformer, from labels only).
 
-``L = w_E · L_E + w_F · L_F + w_low · L_low + λ · L_prior + w_μ · L_μ`` with,
+``L = w_E · L_E + w_F · L_F + w_low · L_low + λ · L_prior + w_μ · L_μ + w_q · L_q`` with,
 per molecule and then averaged over molecules (every molecule weighs the same):
 
 * ``L_E`` — the squared error of the relative energy: prediction and label
@@ -21,14 +21,20 @@ per molecule and then averaged over molecules (every molecule weighs the same):
 * ``L_prior`` — the mean over live atoms of ``Σ log(p/p_ref)²`` over the
   prior's parameter columns (default the Lennard-Jones ``σ`` and ``ε``): the
   unconstrained coordinates of the head windows, pulling weakly identified
-  nonbonded parameters back to their references;
+  nonbonded parameters back to their references. A reference column may be a
+  per-atom label (GAFF2 ``σ`` / ``ε`` of a pretraining stage) with NaN where
+  an atom has none; those atoms add nothing;
 * ``L_μ`` — the mean over a molecule's live conformers of ``|μ − μ_ref|²``,
   ``μ = Σᵢ qᵢ rᵢ`` from the predicted ``topology.atoms.charge`` and each
   conformer's positions, divided by the square of the dipole scale and
   averaged over the molecules that carry it: neutral ones (the dipole of an
   ion depends on the origin) whose reference ``graphs.dipole_ref`` is finite.
   A molecular dipole is an observable, so it constrains the latent charges
-  without per-atom charge labels.
+  without per-atom charge labels;
+* ``L_q`` — the mean over live atoms with a finite anchor of
+  ``((q − q_anchor) / s_q)²``: an initial-guess charge set (AM1-BCC) a
+  pretraining stage starts the latent charges from. It is a stage's term, not a
+  label: the stage after it drops it (``w_q = 0``) and the charges are free.
 
 The scales are per source (``topology.graphs.source``, the index into the
 store's sorted source names), so sources whose labels differ in spread — near-
@@ -64,6 +70,9 @@ class ConformerObjective(nn.Module):
             the prior reads.
         dipole_weight: ``w_μ``; at 0 the term is not built.
         dipole_scale: e·Å, the dipole error that weighs one.
+        charge_anchor_weight: ``w_q``; at 0 the term is not built.
+        charge_anchor: ``(parameter, anchor)`` columns of ``topology.atoms``.
+        charge_anchor_scale: e, the charge error that weighs one.
 
     ``forward(frame)`` returns ``(loss, metrics)``; ``metrics`` are detached
     scalars in kcal/mol and kcal/(mol·Å): the per-molecule mean of the relative
@@ -83,6 +92,9 @@ class ConformerObjective(nn.Module):
         prior: tuple[tuple[str, str], ...] = (("sigma", "sigma_ref"), ("epsilon", "epsilon_ref")),
         dipole_weight: float = 0.0,
         dipole_scale: float = 1.0,
+        charge_anchor_weight: float = 0.0,
+        charge_anchor: tuple[str, str] = ("charge", "am1bcc_charge"),
+        charge_anchor_scale: float = 0.1,
     ) -> None:
         super().__init__()
         self.register_buffer(
@@ -103,6 +115,9 @@ class ConformerObjective(nn.Module):
         self.prior = prior
         self.dipole_weight = float(dipole_weight)
         self.dipole_scale = float(dipole_scale)
+        self.charge_anchor_weight = float(charge_anchor_weight)
+        self.charge_anchor = charge_anchor
+        self.charge_anchor_scale = float(charge_anchor_scale)
 
     def forward(self, frame: TensorDictBase) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         graphs, atoms = frame["graphs"], frame["atoms"]
@@ -143,7 +158,7 @@ class ConformerObjective(nn.Module):
 
         topo = frame["topology", "atoms"]
         topo_mask = topo["mask"].to(pred.dtype)
-        squared = sum(torch.log(topo[name] / topo[ref]).square() for name, ref in self.prior)
+        squared = sum(self._log_ratio(topo[name], topo[ref]) for name, ref in self.prior)
         prior = (squared * topo_mask).sum() / topo_mask.sum()
 
         loss = (
@@ -157,6 +172,14 @@ class ConformerObjective(nn.Module):
             sq_mu, rmse_mu = self._dipole(frame, n_molecules, n_conformers, live)
             loss = loss + self.dipole_weight * sq_mu / self.dipole_scale**2
             dipole_metrics["dipole_rmse"] = rmse_mu
+        if self.charge_anchor_weight > 0.0:  # construction-time choice
+            name, anchor = self.charge_anchor
+            q, q_ref = topo[name], topo[anchor].to(topo[name].dtype)
+            valid = topo["mask"] & torch.isfinite(q_ref)
+            diff = torch.where(valid, q - torch.where(valid, q_ref, q), 0.0)
+            sq_q = diff.square().sum() / valid.sum().clamp_min(1)
+            loss = loss + self.charge_anchor_weight * sq_q / self.charge_anchor_scale**2
+            dipole_metrics["charge_anchor_rmse"] = sq_q.sqrt().detach()
         f_abs = (f_err.abs().sum(-1) * atom_mask).sum(-1) / (3.0 * atoms_per_slot)
         metrics = {
             "energy_mae": ((e_err.abs().sum(1) / count).mean()).detach(),
@@ -168,6 +191,15 @@ class ConformerObjective(nn.Module):
             **dipole_metrics,
         }
         return loss, metrics
+
+    @staticmethod
+    def _log_ratio(value: torch.Tensor, reference: torch.Tensor) -> torch.Tensor:
+        """``log(p/p_ref)²`` per atom, 0 where the reference is NaN (no label)."""
+        reference = reference.to(value.dtype)
+        known = torch.isfinite(reference)
+        return torch.where(
+            known, torch.log(value / torch.where(known, reference, value)), 0.0
+        ).square()
 
     @staticmethod
     def _dipole(

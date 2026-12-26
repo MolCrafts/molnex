@@ -113,6 +113,10 @@ class ConformerStore:
         labels: Further per-conformer label arrays of the split (``(n_conf,)``,
             e.g. the SAPT terms of ``fugue-dimer``), each served as
             ``graphs.<name>_ref`` ``(B, K)``; NaN marks a missing label.
+        atom_labels: Further per-atom arrays of the split (``(n_atoms,)``, in
+            ``atom_ptr`` order, e.g. AM1-BCC charges or GAFF2 ``σ`` / ``ε`` a
+            pretraining stage anchors to), each served as ``topology.atoms.<name>``
+            ``(B·A,)``; NaN marks a missing label and every padding row.
 
     Attributes:
         n_molecules: Molecules in the split.
@@ -130,6 +134,7 @@ class ConformerStore:
         device: torch.device | str,
         dtype: torch.dtype,
         labels: tuple[str, ...] = (),
+        atom_labels: tuple[str, ...] = (),
     ) -> None:
         self.capacity = capacity
         self.K = int(conformers)
@@ -252,6 +257,14 @@ class ConformerStore:
         dipole = np.asarray(arrays["dipole"], dtype=np.float64)
         self.dipole = put(dipole, f)
         self.labels = {name: put(np.asarray(arrays[name], dtype=np.float64), f) for name in labels}
+        self.atom_labels = {}
+        for name in atom_labels:
+            padded = np.full((n_mol, A), np.nan, dtype=np.float64)
+            values = np.asarray(arrays[name], dtype=np.float64)
+            for m in range(n_mol):
+                a0, a1 = arrays["atom_ptr"][m], arrays["atom_ptr"][m + 1]
+                padded[m, : a1 - a0] = values[a0:a1]
+            self.atom_labels[name] = put(padded, f)
 
     # ------------------------------------------------------------------ batches
 
@@ -323,6 +336,7 @@ class ConformerStore:
                         "equi_index": equi.reshape(-1),
                         "batch": slots.repeat_interleave(A),
                         "mask": flat(self.atom_mask),
+                        **{name: flat(value) for name, value in self.atom_labels.items()},
                     },
                     batch_size=[B * A],
                 ),

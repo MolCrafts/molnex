@@ -49,6 +49,57 @@ MEV_PER_KCAL_MOL = (1.0 * units.kilocalorie_per_mole).to("meV").value
 ERROR_KEYS = ("energy_mae", "energy_rmse", "force_mae", "force_rmse", "low_energy_force_rmse")
 
 
+class AtomLabels:
+    """Per-atom initial-guess parameters (AM1-BCC charges, GAFF2 σ / ε) keyed by molecule identity.
+
+    Read from the ``--labels`` npz files of the third-party GAFF baseline
+    (``identity``, ``atom_ptr``, ``charge`` e, ``sigma`` Å, ``epsilon``
+    kcal/mol, in the dataset's atom order). A pretraining stage anchors to them;
+    they are never a training label of the final model.
+    """
+
+    COLUMNS = {"charge": "am1bcc_charge", "sigma": "gaff2_sigma", "epsilon": "gaff2_epsilon"}
+
+    def __init__(self, paths: list[Path]) -> None:
+        self.rows: dict[str, dict[str, np.ndarray]] = {}
+        for path in paths:
+            with np.load(path) as z:
+                ptr = z["atom_ptr"]
+                for m, identity in enumerate(z["identity"]):
+                    a0, a1 = ptr[m], ptr[m + 1]
+                    self.rows[str(identity)] = {k: z[k][a0:a1] for k in self.COLUMNS}
+
+    def attach(self, arrays: dict[str, np.ndarray]) -> tuple[dict[str, np.ndarray], float]:
+        """*arrays* with the three per-atom columns, NaN where a molecule has no labels.
+
+        A non-positive σ or ε (GAFF2's bare polar hydrogens) is no reference for
+        a log-ratio prior and is NaN too. Returns the arrays and the fraction of
+        their atoms with a finite charge.
+
+        Raises:
+            ValueError: A labelled molecule's atom count differs from the
+                dataset's (the labels would be misaligned).
+        """
+        ptr = arrays["atom_ptr"]
+        n = int(ptr[-1])
+        out = {name: np.full(n, np.nan) for name in self.COLUMNS.values()}
+        for m, identity in enumerate(arrays["identity"]):
+            row = self.rows.get(str(identity))
+            if row is None:
+                continue
+            a0, a1 = ptr[m], ptr[m + 1]
+            if len(row["charge"]) != a1 - a0:
+                raise ValueError(
+                    f"{identity}: {len(row['charge'])} labelled atoms, {a1 - a0} in the data"
+                )
+            for key, name in self.COLUMNS.items():
+                out[name][a0:a1] = row[key]
+        for name in ("gaff2_sigma", "gaff2_epsilon"):
+            out[name][~(out[name] > 0)] = np.nan
+        coverage = float(np.isfinite(out["am1bcc_charge"]).mean()) if n else 0.0
+        return {**arrays, **out}, coverage
+
+
 class FugueData:
     """A MolHub Fugue derivation (``<name>@<version>``), verified against its own record.
 
@@ -370,6 +421,22 @@ def main() -> None:
         "--dipole-weight", type=float, default=0.0, help="weight of the dipole term; 0 = off"
     )
     p.add_argument("--dipole-scale", type=float, default=0.1, help="e·Å that weighs one")
+    p.add_argument(
+        "--atom-labels",
+        type=Path,
+        nargs="*",
+        default=[],
+        help="Initial-guess npz files (AM1-BCC q, GAFF2 σ/ε) a pretraining stage anchors to.",
+    )
+    p.add_argument(
+        "--charge-anchor-weight", type=float, default=0.0, help="weight of q→AM1-BCC; 0 = off"
+    )
+    p.add_argument("--charge-anchor-scale", type=float, default=0.1, help="e that weighs one")
+    p.add_argument(
+        "--lj-anchor",
+        action="store_true",
+        help="The σ/ε prior pulls to each atom's GAFF2 values instead of the element references.",
+    )
     p.add_argument("--clip", type=float, default=1.0)
     p.add_argument("--seed", type=int, default=20261219)
     p.add_argument("--log-every", type=int, default=100)
@@ -422,8 +489,20 @@ def main() -> None:
         for source in sorted(set(train_arrays["source"])):
             keep += [m for m, s in enumerate(train_arrays["source"]) if s == source][: args.subset]
         train_arrays = _subset(train_arrays, sorted(keep))
+    atom_labels: tuple[str, ...] = ()
+    if args.atom_labels:
+        train_arrays, coverage = AtomLabels(args.atom_labels).attach(train_arrays)
+        atom_labels = tuple(AtomLabels.COLUMNS.values())
+        _log(args.run_dir, {"atom_label_coverage": coverage})
+    elif args.charge_anchor_weight > 0 or args.lj_anchor:
+        raise SystemExit("--charge-anchor-weight / --lj-anchor need --atom-labels")
     train = ConformerStore(
-        train_arrays, capacity, conformers=args.conformers, device=device, dtype=dtype
+        train_arrays,
+        capacity,
+        conformers=args.conformers,
+        device=device,
+        dtype=dtype,
+        atom_labels=atom_labels,
     )
     dev = ConformerStore(
         data.split("dev"), capacity, conformers=args.conformers, device=device, dtype=dtype
@@ -436,8 +515,13 @@ def main() -> None:
         force_scale=[scales[s][1] for s in train.sources],
         kT=args.kT,
         prior_weight=args.prior_weight,
+        prior=(("sigma", "gaff2_sigma"), ("epsilon", "gaff2_epsilon"))
+        if args.lj_anchor
+        else (("sigma", "sigma_ref"), ("epsilon", "epsilon_ref")),
         dipole_weight=args.dipole_weight,
         dipole_scale=args.dipole_scale,
+        charge_anchor_weight=args.charge_anchor_weight,
+        charge_anchor_scale=args.charge_anchor_scale,
     ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0)
     warmup = max(1, int(args.warmup * args.steps))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import torch
 
 from molix.data.conformer_store import N_GHOSTS, ConformerStore, StoreCapacity
@@ -91,3 +92,17 @@ class TestConformerStore:
         b = store.batch(molecules, local, live)
         expected = b["graphs", "energy_ref"] * 2.0 + 1.0
         assert torch.allclose(b["graphs", "sapt_es_ref"], expected)
+
+    def test_atom_labels_follow_the_atom_rows_and_pad_with_nan(self, conformer_arrays):
+        arrays = dict(conformer_arrays)
+        arrays["prior_q"] = arrays["numbers"].astype(np.float64) * 0.1
+        cap = StoreCapacity.covering(arrays)
+        store = ConformerStore(
+            arrays, cap, conformers=2, device="cpu", dtype=torch.float64, atom_labels=("prior_q",)
+        )
+        molecules = torch.tensor([2, 0])
+        local, live = store.sample_conformers(molecules, torch.Generator().manual_seed(0))
+        atoms = store.batch(molecules, local, live)["topology", "atoms"]
+        mask = atoms["mask"]
+        assert torch.equal(atoms["prior_q"][mask], atoms["Z"][mask].double() * 0.1)
+        assert bool(atoms["prior_q"][~mask].isnan().all())

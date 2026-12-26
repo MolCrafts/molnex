@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import math
+
+import pytest
 import torch
 
 from molix.core.losses.conformer import ConformerObjective
@@ -146,3 +149,39 @@ class TestConformerObjectiveDipole:
             _batch(conformer_arrays)
         )
         assert "dipole_rmse" not in metrics
+
+
+class TestConformerObjectiveAnchors:
+    kwargs = dict(energy_scale=1.0, force_scale=1.0, kT=2.5, prior_weight=0.0)
+
+    def test_charge_anchor_is_the_error_over_the_scale_and_skips_missing(self, conformer_arrays):
+        b = _with_charges(_batch(conformer_arrays))
+        topo = b["topology", "atoms"]
+        live = topo["mask"]
+        anchor = topo["charge"] + 0.05
+        anchor[live.nonzero()[0, 0]] = float("nan")  # one atom without a label
+        topo["am1bcc_charge"] = torch.where(live, anchor, torch.nan)
+        objective = ConformerObjective(**self.kwargs, charge_anchor_weight=2.0)
+        loss, metrics = objective(b)
+        assert float(metrics["charge_anchor_rmse"]) == pytest.approx(0.05, rel=1e-9)
+        assert float(loss) == pytest.approx(2.0 * (0.05 / 0.1) ** 2, rel=1e-9)
+
+    def test_charge_anchor_off_by_default(self, conformer_arrays):
+        _, metrics = ConformerObjective(**self.kwargs)(_with_charges(_batch(conformer_arrays)))
+        assert "charge_anchor_rmse" not in metrics
+
+    def test_prior_reads_a_per_atom_reference_and_ignores_nan(self, conformer_arrays):
+        b = _batch(conformer_arrays)
+        topo = b["topology", "atoms"]
+        e = torch.full_like(topo["sigma"], math.e)
+        topo["gaff2_sigma"] = torch.where(topo["mask"], e, torch.nan)
+        objective = ConformerObjective(
+            energy_scale=1.0,
+            force_scale=1.0,
+            kT=2.5,
+            prior_weight=1.0,
+            prior=(("sigma", "gaff2_sigma"),),
+        )
+        loss, metrics = objective(b)
+        assert float(metrics["prior"]) == pytest.approx(1.0, rel=1e-12)  # log(1/e)² on live atoms
+        assert torch.isfinite(loss)
