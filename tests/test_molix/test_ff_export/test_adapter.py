@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import torch
+
 from molix.ff_export.adapter import BackendAdapter
 from molpot.ir import NonbondedScaling
 
 
 class TestBackendAdapter:
+    def test_int_rows_keep_rows_and_accept_an_empty_table(self):
+        assert BackendAdapter.as_int_rows(torch.tensor([[1, 2], [3, 4]])) == [[1, 2], [3, 4]]
+        assert BackendAdapter.as_int_rows(torch.zeros((0, 1), dtype=torch.long)) == []
+
     def test_scaling_dict_keys_follow_declared_kinds(self):
         """One ``scale_<kind>_<12|13|14>`` key per declared interaction class.
 

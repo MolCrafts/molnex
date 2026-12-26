@@ -85,7 +85,10 @@ class BackendAdapter(ABC):
         The per-type-per-term tables (``periodicity``) keep their rows: a
         flattened list cannot say which multiplicity belongs to which type.
         """
-        return [[int(x) for x in row] for row in t.detach().cpu().reshape(t.shape[0], -1).tolist()]
+        rows = t.detach().cpu()
+        # ``reshape(n, -1)`` cannot size an empty table; a 0-row table is no rows.
+        rows = rows.reshape(rows.shape[0], rows.shape[-1] if rows.ndim > 1 else 1)
+        return [[int(x) for x in row] for row in rows.tolist()]
 
     @staticmethod
     def scaling_dict(scaling: NonbondedScaling | None) -> dict[str, float] | None:
