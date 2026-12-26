@@ -221,6 +221,16 @@ class TestOpenMMAdapterTranslate:
         assert nb["useSwitchingFunction"] is True
         assert nb["switchingDistance"] == pytest.approx(1.0)  # 10 Å
 
+    def test_an_open_system_does_not_run_pme(self):
+        """A record describes both Coulomb terms; ``pbc=False`` picks the open one."""
+        adapter = OpenMMAdapter(pbc=False)
+        nb = next(
+            f
+            for f in adapter.translate(_nonbonded_ir(PME_SWITCHED_METHOD)).forces
+            if f["type"] == "NonbondedForce"
+        )
+        assert nb["nonbondedMethod"] == "CutoffNonPeriodic"
+
     def test_nonbonded_record_states_the_lorentz_berthelot_rule_it_can_spell(self):
         """OpenMM's ``NonbondedForce`` mixes Lorentz–Berthelot, so this is a direct map.
 

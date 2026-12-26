@@ -85,6 +85,9 @@ class OpenMMAdapter(BackendAdapter):
             default is ``5e-4``, tightened here so the exported system
             reproduces the molnex reciprocal-space term rather than merely a
             converged-looking one.
+        pbc: Whether the system is periodic: picks ``PME`` over
+            ``CutoffNonPeriodic`` / ``NoCutoff`` for a declared Coulomb style,
+            whose record describes both (see :class:`~molix.ff_export.LammpsAdapter`).
     """
 
     name = "openmm"
@@ -93,11 +96,14 @@ class OpenMMAdapter(BackendAdapter):
         self,
         conventions: ConventionTable | None = None,
         ewald_error_tolerance: float = 1e-6,
+        *,
+        pbc: bool = True,
     ) -> None:
         if conventions is None:
             conventions = ConventionTable.default_openmm()
         self.conventions = conventions
         self.ewald_error_tolerance = ewald_error_tolerance
+        self.pbc = pbc
 
     def translate(
         self,
@@ -342,7 +348,8 @@ class OpenMMAdapter(BackendAdapter):
             charges = self.as_floats(ir.charges.charge)
 
         method = ir.nonbonded_method
-        if method.is_lattice_sum:
+        lattice = self.pbc and method.is_lattice_sum
+        if lattice:
             nonbonded_method = "PME"
         elif method.coulomb_cutoff is not None or method.lj_cutoff is not None:
             nonbonded_method = "CutoffNonPeriodic"
@@ -351,7 +358,7 @@ class OpenMMAdapter(BackendAdapter):
 
         if ir.lj is not None and method.lj_cutoff is not None:
             cutoff_A = method.lj_cutoff
-        elif method.is_lattice_sum:
+        elif lattice:
             cutoff_A = method.real_space_cutoff
         else:
             cutoff_A = method.coulomb_cutoff

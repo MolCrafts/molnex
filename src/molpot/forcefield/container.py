@@ -193,16 +193,13 @@ class TypeAssignment:
         angle_labels: Label of every angle type (``a1``…).
         proper_type: Class of every proper torsion of ``system["propers"]``.
         proper_labels: Label of every proper type (``d1``…, for *dihedral*).
+        improper_type: Class of every improper of ``system["impropers"]``.
+        improper_labels: Label of every improper type (``i1``…).
 
-    Impropers have no fields here. They were typed and labelled (``i1``…) until
-    2026-09-08 with nothing on either side of the seam reading either one —
-    :meth:`ForceField.realize` registers no improper type and
-    :class:`~molix.ff_export.LammpsWriter` writes no improper section, both
-    because molpy's LAMMPS include writer takes the harmonic form only. A
-    numbering no file states is not a smaller version of the gap, it is a
-    second thing to keep in step with the first; the day the form is
-    registered, the fields come back beside their writer (see
-    :meth:`ForceField.assign_types` for the limitation itself).
+    Impropers came back on 2026-12-26 with the form that states them: molpy
+    registers ``improper:periodic`` (one cosine term per type, centre first),
+    so :meth:`ForceField.realize` registers improper types and the exporters
+    write them (ledger debt F25, closed).
     """
 
     atom_type: tuple[int, ...]
@@ -214,6 +211,8 @@ class TypeAssignment:
     angle_labels: tuple[str, ...] = ()
     proper_type: tuple[int, ...] = ()
     proper_labels: tuple[str, ...] = ()
+    improper_type: tuple[int, ...] = ()
+    improper_labels: tuple[str, ...] = ()
 
 
 def _optional_float(value: float | str | None) -> float | None:
@@ -826,19 +825,13 @@ class ForceField(MolpyForceField):
         assignment (:attr:`TypeAssignment.atom_charges`), because the data file
         has to state the same ones it typed the atoms by — see that attribute.
 
-        **Impropers are not typed at all.** :meth:`realize` registers no
-        improper type — molpy's LAMMPS include writer takes the harmonic form
-        only, and ``improper:periodic``, the form :class:`OPLSAAForceField`
-        declares, has no spelling to be registered under — and
-        :class:`~molix.ff_export.LammpsWriter` writes no improper section, so a
-        field whose impropers carry energy exports a deck that omits that term
-        (ledger debt **F25**). They *were* keyed here, by their atom types
-        alone, and labelled ``i1``… for a writer that has never read either;
-        that numbering was deleted on 2026-09-08 rather than kept warm, since
-        an unread class map is one more thing to keep in step with the file it
-        does not appear in. It returns when the form does — with parameters in
-        :meth:`_proper_params`' shape, so the types split by force constant
-        like every other bonded class.
+        **Impropers** are keyed like the other bonded classes — their ordered
+        atom types plus :meth:`_improper_params` — and labelled ``i1``… They
+        carry parameters only under ``improper:periodic`` with one cosine term
+        per row, the form molpy registers and its LAMMPS and OpenMM writers
+        state (ledger debt **F25**, closed 2026-12-26); any other improper
+        table is typed by atom types alone, realized as nothing, and refused by
+        :class:`~molix.ff_export.LammpsWriter` when it carries energy.
 
         Args:
             system: Post-collate nested batch, read through its typed view
@@ -850,8 +843,8 @@ class ForceField(MolpyForceField):
                 table is filled, and the bonded namespaces ``bonds`` /
                 ``angles`` / ``propers`` (:meth:`_arity`, which takes the
                 collate's ``bonds.bond_index`` COO as readily as ``atomi`` …
-                ``atoml`` columns). An ``impropers`` namespace is not read
-                (above).
+                ``atoml`` columns), and ``impropers`` (``atomi`` … ``atoml``,
+                the centre first).
             masses: Per-atom mass in amu ``(N,)``. Default: ``12.011`` amu — the
                 mass of carbon — for every atom. Mass is part of the atom key, so
                 the default collapses a mixed system onto fewer types than it
@@ -895,6 +888,10 @@ class ForceField(MolpyForceField):
         proper_type, n_proper_types = _condense(
             _bonded_keys(atom_type, propers, self._proper_params(len(propers)))
         )
+        impropers = self._arity(frame, "impropers", 4)
+        improper_type, n_improper_types = _condense(
+            _bonded_keys(atom_type, impropers, self._improper_params(len(impropers)))
+        )
         return TypeAssignment(
             atom_type=atom_type,
             atom_labels=_type_labels("t", n_atom_types),
@@ -905,6 +902,8 @@ class ForceField(MolpyForceField):
             angle_labels=_type_labels("a", n_angle_types),
             proper_type=proper_type,
             proper_labels=_type_labels("d", n_proper_types),
+            improper_type=improper_type,
+            improper_labels=_type_labels("i", n_improper_types),
         )
 
     def realize(
@@ -990,6 +989,7 @@ class ForceField(MolpyForceField):
         self._realize_bonds(frame, atom_types, types)
         self._realize_angles(frame, atom_types, types)
         self._realize_propers(frame, atom_types, types)
+        self._realize_impropers(frame, atom_types, types)
         if pairs:
             self._realize_pairs(atom_types, atom_reps)
         return self
@@ -1371,6 +1371,40 @@ class ForceField(MolpyForceField):
             out.append(terms)
         return out
 
+    def _improper_params(self, count: int) -> list[dict[str, float]]:
+        """``ImproperStyle.def_type`` parameters of every improper.
+
+        ``improper:periodic`` in molrs's spelling: ``k`` (kcal/mol),
+        ``periodicity`` and ``phase`` in **degrees** (the table holds radians),
+        one cosine term per improper — the form molpy registers. Empty mappings
+        (nothing realized, as for the other bonded classes) when the field
+        declares no periodic improper style or carries no periodic ``impropers``
+        table; :class:`~molix.ff_export.LammpsWriter` refuses such a field when
+        its impropers carry energy.
+
+        Raises:
+            ValueError: A periodic table with more than one cosine term per row:
+                molpy's ``improper:periodic`` is one term per type, and dropping
+                the others would be a deck without their energy.
+        """
+        ip = self.params("impropers")
+        if self.improper_style() != "periodic" or ip is None or "periodicity" not in ip:
+            return [{} for _ in range(count)]
+        bag = ImproperPeriodicBag(k=ip["k"], periodicity=ip["periodicity"], phase=ip["phase"])
+        if bag.k.shape[1] != 1:
+            raise ValueError(
+                f"improper:periodic carries {bag.k.shape[1]} cosine terms per row; "
+                "molpy's improper:periodic is one term per type"
+            )
+        return [
+            {
+                "k": float(bag.k[n, 0].item()),
+                "periodicity": float(bag.periodicity[n, 0].item()),
+                "phase": math.degrees(float(bag.phase[n, 0].item())),
+            }
+            for n in range(count)
+        ]
+
     def _realize_bonds(
         self, frame: TensorFrame, atom_types: list[Any], types: TypeAssignment
     ) -> None:
@@ -1447,6 +1481,32 @@ class ForceField(MolpyForceField):
                 **params[rep],
             )
 
+    def _realize_impropers(
+        self, frame: TensorFrame, atom_types: list[Any], types: TypeAssignment
+    ) -> None:
+        ip = self.params("impropers")
+        impropers = self._arity(frame, "impropers", 4)
+        if self.improper_style() != "periodic" or ip is None or "periodicity" not in ip:
+            return
+        if not impropers:
+            return
+        istyle = self.get_style("improper", "periodic")
+        params = self._improper_params(len(impropers))
+        for label, rep in zip(
+            types.improper_labels,
+            _representatives(types.improper_type, len(types.improper_labels)),
+            strict=True,
+        ):
+            i, j, k, l = impropers[rep]
+            istyle.def_type(
+                label,
+                atom_types[types.atom_type[i]],
+                atom_types[types.atom_type[j]],
+                atom_types[types.atom_type[k]],
+                atom_types[types.atom_type[l]],
+                **params[rep],
+            )
+
     def _realize_pairs(self, atom_types: list[Any], atom_reps: Sequence[int]) -> None:
         if "lj/cut" not in self.pair_styles():
             return
@@ -1499,7 +1559,7 @@ class ForceField(MolpyForceField):
 
         Args:
             frame: The batch's typed view.
-            ns: The namespace — ``"bonds"``, ``"angles"`` or ``"propers"``.
+            ns: The namespace — ``"bonds"``, ``"angles"``, ``"propers"`` or ``"impropers"``.
             arity: How many atoms one interaction of that namespace spans.
 
         Returns:

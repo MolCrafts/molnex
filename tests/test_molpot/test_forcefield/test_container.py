@@ -291,21 +291,11 @@ class TestForceField:
         assert [t.name for t in ff.get_types(AngleType)] == ["a1"]
 
     def test_the_assignment_declares_exactly_the_types_it_can_realize(self):
-        """Its fields are the atom / bond / angle / proper typings, plus charges.
+        """Its fields are the atom / bond / angle / proper / improper typings, plus charges.
 
-        An improper typing lived here as two more fields that nothing ever
-        wrote a coefficient from: :meth:`realize` registers no improper type
-        (molpy's include writer takes the harmonic form only), so the labels
-        were a numbering with no coefficients behind it — a data file that can
-        state ``i1`` on an improper the include never defines, which is the
-        shape of a silent zero term. A declaration you cannot realize does not
-        belong on the type that *is* the realization's contract; when the
-        improper form lands, the fields come back with the coefficients that
-        justify them.
-
-        The whole field set is pinned rather than the absence of one name: a
-        ``not hasattr`` assertion says nothing about what the type does carry,
-        and it is the carried set the writer and molpy both read.
+        The whole field set is pinned rather than the presence of one name: it
+        is the carried set the writer and molpy both read. Impropers rejoined
+        it with ``improper:periodic`` (ledger F25, closed 2026-12-26).
         """
         assert tuple(f.name for f in dataclasses.fields(TypeAssignment)) == (
             "atom_type",
@@ -317,6 +307,8 @@ class TestForceField:
             "angle_labels",
             "proper_type",
             "proper_labels",
+            "improper_type",
+            "improper_labels",
         )
 
     def test_nonbonded_scaling_is_mirrored_into_molpy_special_bonds(self):

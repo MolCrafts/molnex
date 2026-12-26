@@ -111,12 +111,24 @@ class LammpsAdapter(BackendAdapter):
             Dimensionless; LAMMPS's own default is ``1e-4``, tightened here so
             the exported deck reproduces the molnex reciprocal-space term
             rather than merely a converged-looking one.
+        pbc: Whether the deck's system is periodic. A declared
+            ``pair:coulomb`` is priced as a lattice sum under a cell and as the
+            open sum without one (:meth:`Potentials._assemble_pair_potentials
+            <molpot.forcefield.potentials.Potentials._assemble_pair_potentials>`
+            builds both), and the record describes both at once — its
+            ``is_lattice_sum`` holds for every declared Coulomb style — so, as
+            for :meth:`ForceField.neighbor_list
+            <molpot.forcefield.ForceField.neighbor_list>`, the system's
+            periodicity is what picks ``coul/long`` + ``kspace_style`` or
+            ``coul/cut``. Until 2026-12-26 there was no such switch and every
+            open-boundary export was written as a lattice sum.
     """
 
     name = "lammps"
 
-    def __init__(self, kspace_accuracy: float = 1e-6) -> None:
+    def __init__(self, kspace_accuracy: float = 1e-6, *, pbc: bool = True) -> None:
         self.kspace_accuracy = kspace_accuracy
+        self.pbc = pbc
 
     def translate(
         self,
@@ -537,7 +549,7 @@ class LammpsAdapter(BackendAdapter):
         """
         if ir.charges is None:
             return None
-        if method.is_lattice_sum:
+        if self.pbc and method.is_lattice_sum:
             if method.real_space_cutoff is None:
                 raise UnsupportedTermError(
                     "coulomb",

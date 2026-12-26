@@ -49,6 +49,39 @@ class TestFugue:
         )
         assert torch.allclose(_energy(model, moved), e0, atol=1e-9)
 
+    def test_written_bonded_parameters_reprice_the_bonded_energy(self, model, batch):
+        out = model.energy(batch.clone())
+        topo = out["topology"]
+        B = topo["graphs"].batch_size[0]
+        K = out["graphs"].batch_size[0] // B
+
+        def spread(value):
+            rows = value.shape[0] // B
+            shaped = value.reshape(B, 1, rows, *value.shape[1:])
+            return shaped.expand(B, K, rows, *value.shape[1:]).reshape(-1, *value.shape[1:])
+
+        t = {ns: topo[ns] for ns in ("bonds", "angles", "propers", "impropers")}
+        bonded = (
+            model.bond.graph_energy(out, k=spread(t["bonds"]["k"]), r0=spread(t["bonds"]["r0"]))
+            + model.angle.graph_energy(
+                out, k=spread(t["angles"]["k"]), theta0=spread(t["angles"]["theta0"])
+            )
+            + model.proper.graph_energy(
+                out,
+                k=spread(t["propers"]["k"]),
+                periodicity=spread(t["propers"]["periodicity"]),
+                phase=spread(t["propers"]["phase"]),
+            )
+            + model.improper.graph_energy(
+                out,
+                k=spread(t["impropers"]["k"]),
+                sign=spread(t["impropers"]["sign"]),
+                periodicity=spread(t["impropers"]["periodicity"]),
+            )
+        )
+        nonbonded = out["graphs", "energy_coulomb"] + out["graphs", "energy_lj"]
+        assert torch.allclose(bonded + nonbonded, out["graphs", "energy"], rtol=1e-12, atol=1e-9)
+
     def test_charge_is_conserved(self, model, batch):
         out = model.energy(batch.clone())
         q = out["topology", "atoms", "charge"].view(3, -1).sum(1)

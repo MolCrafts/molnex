@@ -44,18 +44,12 @@ The bonded include is molpy's; the *pair* section is molnex's
 (:meth:`LammpsWriter.write_pair_block`), because a periodic Class-I model has
 no faithful spelling on the molrs side — see that method for the two defects.
 
-Impropers are a **known gap**: they are neither written into the data file nor
-registered by :meth:`~molpot.forcefield.ForceField.realize`, because molpy's
-LAMMPS include writer takes the harmonic improper form only and
-``improper:periodic`` — the form :class:`~molpot.forcefield.OPLSAAForceField`
-declares — has no spelling to be registered under. A field whose impropers carry
-energy on a system that has impropers is therefore **refused**
+Impropers under ``improper:periodic`` (one cosine term per row, the centre
+first) are typed, realized and written like the other bonded classes (ledger
+debt ``F25``, closed 2026-12-26). A field whose impropers carry energy in any
+other form, on a system that has impropers, is **refused**
 (:class:`~molix.ff_export.exceptions.UnsupportedTermError` from
-:meth:`LammpsWriter.write_settings`); it used to export a deck that silently
-omitted them (ledger debt ``F25``). They are not typed either:
-:class:`~molpot.forcefield.TypeAssignment` carried an ``improper_type`` /
-``improper_labels`` pair that no file ever read, and it was deleted on
-2026-09-08 rather than kept in step with a section nothing writes.
+:meth:`LammpsWriter.write_settings`) rather than exported without them.
 
 References:
     LAMMPS docs: pair_style lj/mdf, pair_style lj/cut/coul/long, pair_style
@@ -209,8 +203,8 @@ class LammpsWriter:
             ValueError: ``masses`` has a different length than ``atoms.pos``
                 (raised through :meth:`to_frame`).
             UnsupportedTermError: ``forcefield`` gives an improper a non-zero
-                force constant and ``system`` has impropers — the deck would
-                omit their energy (ledger debt ``F25``).
+                force constant in a form other than ``improper:periodic`` and
+                ``system`` has impropers — the deck would omit their energy.
         """
         from molpy.io.lammps import LammpsForcefieldWriter
 
@@ -241,12 +235,14 @@ class LammpsWriter:
     def _refuse_omitted_impropers(forcefield: ForceField, system: TensorDict) -> None:
         """Raise when the deck would drop improper energy.
 
-        Impropers are neither registered by ``realize`` nor written to the data
-        file, so a field with a non-zero improper force constant on a system
-        with live improper rows has energy the deck cannot state.
+        Only ``improper:periodic`` tables are realized and written; a field
+        with non-zero improper force constants in any other form, on a system
+        with live improper rows, has energy the deck cannot state.
         """
         params = forcefield.params("impropers")
         if params is None or "k" not in params:
+            return
+        if forcefield.improper_style() == "periodic" and "periodicity" in params:
             return
         if not bool(torch.any(torch.as_tensor(params["k"]) != 0)):
             return
@@ -260,8 +256,8 @@ class LammpsWriter:
             return
         raise UnsupportedTermError(
             "improper",
-            f"{rows} improper rows with non-zero force constants; the LAMMPS deck "
-            "writes no improper section (ledger F25), so their energy would be lost",
+            f"{rows} improper rows with non-zero force constants in a form other than "
+            "improper:periodic; the LAMMPS deck cannot state them, so their energy would be lost",
         )
 
     def write_pair_block(
@@ -474,15 +470,10 @@ class LammpsWriter:
     ) -> Any:
         """Build a molpy ``Frame`` (Atomistic → ``to_frame``) from ``system``.
 
-        Bonds, angles and proper dihedrals are written, each labelled with its
-        class name from ``types``. **Impropers are not** — neither here nor in
-        the include :meth:`write_settings` realizes, because molpy's LAMMPS
-        writer takes the harmonic improper form only and OPLS-AA's
-        ``improper:periodic`` has no spelling to be registered under. A field
-        whose impropers carry energy is refused by :meth:`write_settings`
-        rather than exported without them (ledger debt ``F25``); ``types``
-        carries no improper class map either, since nothing on this side would
-        read one.
+        Bonds, angles, proper dihedrals and impropers are written, each
+        labelled with its class name from ``types``; an improper keeps its
+        stored atom order (the centre first), which is the order its periodic
+        term is priced in.
 
         The **box** is the periodic/open switch of the whole export, so it is
         read from the system rather than assumed: ``system["graphs", "cell"]``
@@ -592,6 +583,15 @@ class LammpsWriter:
                 handles[l],
                 type=types.proper_labels[types.proper_type[n]],
             )
+        if types.improper_labels:
+            for n, (i, j, k, l) in enumerate(ForceField._arity(frame_view, "impropers", 4)):
+                world.add_improper(
+                    handles[i],
+                    handles[j],
+                    handles[k],
+                    handles[l],
+                    type=types.improper_labels[types.improper_type[n]],
+                )
         frame = world.to_frame()
         cell = self._cell(frame_view)
         # ``graphs.cell`` holds the lattice vectors as rows; a molpy ``Box`` takes

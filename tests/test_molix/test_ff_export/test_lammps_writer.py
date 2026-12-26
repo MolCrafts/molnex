@@ -196,10 +196,31 @@ def _improper_system(k: float) -> tuple[ForceField, TensorDict]:
 
 
 class TestLammpsWriter:
-    def test_write_settings_refuses_impropers_the_deck_would_omit(self, tmp_path):
-        """No improper section is written, so a field whose impropers carry energy
-        is refused; it used to export a deck without them (ledger F25)."""
+    def test_periodic_impropers_are_written_to_both_files(self, tmp_path):
+        """``improper:periodic`` is typed, realized and written (ledger F25, closed)."""
         ff, system = _improper_system(k=2.5)
+        types = ff.assign_types(system)
+        assert types.improper_labels == ("i1",) and types.improper_type == (0,)
+        writer = LammpsWriter()
+        settings = writer.write_settings(tmp_path / "s.ff", ff, system, types=types).read_text()
+        # LAMMPS has no periodic improper; molpy writes cvff, K [1 + d cos(n chi)],
+        # where phase 180 is d = -1.
+        assert "improper_style cvff" in settings
+        line = next(x for x in settings.splitlines() if x.startswith("improper_coeff"))
+        assert [float(v) for v in line.split()[2:5]] == [2.5, -1.0, 2.0]
+        data = writer.write_data(tmp_path / "d.data", system, types=types).read_text()
+        assert "1 impropers" in data and "Impropers" in data
+
+    def test_write_settings_refuses_impropers_the_deck_would_omit(self, tmp_path):
+        """An improper form other than periodic cannot be stated, so a field whose
+        impropers carry energy in it is refused rather than exported without them."""
+        ff, system = _improper_system(k=2.5)
+        ff = ff.def_improperstyle("harmonic").with_params(
+            impropers={
+                "k": torch.tensor([2.5], dtype=torch.float64),
+                "chi0": torch.tensor([0.0], dtype=torch.float64),
+            }
+        )
         with pytest.raises(UnsupportedTermError, match="improper"):
             LammpsWriter().write_settings(
                 tmp_path / "s.ff", ff, system, types=ff.assign_types(system)

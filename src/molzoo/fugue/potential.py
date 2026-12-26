@@ -199,7 +199,14 @@ class Fugue(Potential, CovalentGraphEncoder):
         return model
 
     def energy(self, frame: TensorDictBase) -> TensorDictBase:
-        """Write ``graphs.energy`` ``(B·K,)`` and the predicted per-atom parameters.
+        """Write ``graphs.energy`` ``(B·K,)`` and every predicted parameter.
+
+        Per-atom parameters go to ``topology.atoms`` (``charge`` and the
+        non-bonded ones), per-term ones to ``topology.bonds`` (``k``, ``r0``),
+        ``topology.angles`` (``k``, ``theta0`` in degrees), ``topology.propers``
+        (``k``, ``periodicity``, ``phase`` in degrees, one column per cosine
+        term) and ``topology.impropers`` (``k``, ``sign``, ``periodicity``), in
+        the conventions of the molpot terms that price them.
 
         Args:
             frame: A :class:`~molix.data.conformer_store.ConformerStore` batch.
@@ -289,4 +296,16 @@ class Fugue(Potential, CovalentGraphEncoder):
         atoms = topology["atoms"]
         for name, value in atom_params.items():
             atoms[name] = value
+        # Every bonded parameter beside its terms, in the units the terms price
+        # them in: what an exporter reads (molzoo.fugue.export).
+        topology["bonds", "k"], topology["bonds", "r0"] = bond["k"], bond["r0"]
+        topology["angles", "k"], topology["angles", "theta0"] = angle["k"], angle["theta0"]
+        topology["propers", "k"] = proper["k"]
+        topology["propers", "periodicity"] = self.proper_head.periodicity.expand_as(proper["k"])
+        topology["propers", "phase"] = self.proper_head.phase.expand_as(proper["k"])
+        topology["impropers", "k"] = improper["k"]
+        topology["impropers", "sign"] = self.improper_head.sign.expand_as(improper["k"])
+        topology["impropers", "periodicity"] = self.improper_head.periodicity.expand_as(
+            improper["k"]
+        )
         return frame

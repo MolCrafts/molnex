@@ -249,6 +249,14 @@ class TestLammpsAdapter:
         assert pair["type"] == "pair_style lj/cut/coul/cut 12 12"
         assert not [f for f in spec.forces if f["category"].startswith("kspace")]
 
+    def test_an_open_system_truncates_a_declared_lattice_solver(self):
+        """A record describes both Coulomb terms; ``pbc=False`` picks the open one."""
+        record = replace(PME_SWITCHED_METHOD, lj_switch_start=None, coulomb_cutoff=40.0)
+        spec = LammpsAdapter(pbc=False).translate(_pair_ir(record))
+        pair = next(f for f in spec.forces if f["category"] == "pair")
+        assert pair["type"] == "pair_style lj/cut/coul/cut 12 40"
+        assert not [f for f in spec.forces if f["category"].startswith("kspace")]
+
     def test_lj_only_switched_emits_no_coulomb_records(self):
         """Without charges there is no Coulomb sub-style and no exclusion policy."""
         record = replace(_NO_SOLVER, lj_switch_start=10.0)
