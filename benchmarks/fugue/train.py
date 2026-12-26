@@ -259,6 +259,7 @@ class Evaluator:
         energy_pred = torch.zeros(int(store.conformer_count.sum()), dtype=torch.float64, device=dev)
         f_sq = torch.zeros_like(energy_pred)
         f_abs = torch.zeros_like(energy_pred)
+        mu_sq = torch.full_like(energy_pred, float("nan"))  # NaN: no label or an ion
         widest = int(store.conformer_count.max())
         for start in range(0, n, B):
             molecules = torch.arange(start, start + B, device=dev) % n
@@ -280,7 +281,16 @@ class Evaluator:
                 n_atoms = mask.sum(-1).clamp_min(1.0)
                 f_sq[index] = ((err.square().sum(-1) * mask).sum(-1) / (3 * n_atoms))[live]
                 f_abs[index] = ((err.abs().sum(-1) * mask).sum(-1) / (3 * n_atoms))[live]
+                q = out["topology", "atoms", "charge"].view(B, -1).double()
+                q = q * out["topology", "atoms", "mask"].view(B, -1).double()
+                pos = out["atoms", "pos"].view(B, K, -1, 3).double()
+                mu = torch.einsum("ba,bkax->bkx", q, pos)
+                mu_ref = out["graphs", "dipole_ref"].view(B, K, 3).double()
+                mu_err = (mu - mu_ref).square().sum(-1)
+                ion = (q.sum(1).abs() >= 1e-3)[:, None].expand(B, K)
+                mu_sq[index] = torch.where(ion, float("nan"), mu_err)[live]
         self.energy_pred = energy_pred  # per conformer, kcal/mol; read by diagnostics
+        mu_sq = mu_sq.cpu().numpy()
         offset = store.conformer_offset.tolist()
         count = store.conformer_count.tolist()
         ref = store.energy
@@ -298,6 +308,8 @@ class Evaluator:
                     "e_rmse": MEV_PER_KCAL_MOL * float((dp - dr).square().mean().sqrt()),
                     "f_mae": MEV_PER_KCAL_MOL * float(f_abs[sl].mean()),
                     "f_rmse": MEV_PER_KCAL_MOL * float(f_sq[sl].mean().sqrt()),
+                    # e·Å; NaN for a molecule without dipole labels or with a net charge.
+                    "mu_rmse": float(np.sqrt(mu_sq[sl].mean())),
                 }
             )
         return rows
@@ -320,6 +332,9 @@ class Evaluator:
             for key in ("e_rmse", "f_rmse"):
                 metrics[f"{g}/{key}_pooled"] = float(np.sqrt(np.mean([r[key] ** 2 for r in pick])))
             metrics[f"{g}/molecules"] = float(len(pick))
+            mu = [r["mu_rmse"] for r in pick if "mu_rmse" in r and math.isfinite(r["mu_rmse"])]
+            if mu:
+                metrics[f"{g}/mu_rmse"] = float(np.mean(mu))
         for key in ("e_mae", "e_rmse", "f_mae", "f_rmse"):
             metrics[f"mean/{key}"] = float(np.mean([metrics[f"{g}/{key}"] for g in groups]))
             metrics[f"all/{key}"] = float(np.mean([r[key] for r in rows]))
@@ -351,6 +366,10 @@ def main() -> None:
     p.add_argument("--warmup", type=float, default=0.05)
     p.add_argument("--kT", type=float, default=2.5)
     p.add_argument("--prior-weight", type=float, default=1e-3)
+    p.add_argument(
+        "--dipole-weight", type=float, default=0.0, help="weight of the dipole term; 0 = off"
+    )
+    p.add_argument("--dipole-scale", type=float, default=0.1, help="e·Å that weighs one")
     p.add_argument("--clip", type=float, default=1.0)
     p.add_argument("--seed", type=int, default=20261219)
     p.add_argument("--log-every", type=int, default=100)
@@ -417,6 +436,8 @@ def main() -> None:
         force_scale=[scales[s][1] for s in train.sources],
         kT=args.kT,
         prior_weight=args.prior_weight,
+        dipole_weight=args.dipole_weight,
+        dipole_scale=args.dipole_scale,
     ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0)
     warmup = max(1, int(args.warmup * args.steps))

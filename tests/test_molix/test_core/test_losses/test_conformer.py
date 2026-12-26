@@ -91,3 +91,58 @@ class TestConformerObjective:
         # Every molecule carries the same 0.5 error: halving one of two
         # molecules' weight to a quarter leaves (1 + 1/4) / 2 of the loss.
         assert torch.isclose(split, one * 0.625)
+
+
+def _with_charges(b, seed=0):
+    """Neutral random charges per molecule and every live conformer's exact dipole as the label."""
+    topo = b["topology", "atoms"]
+    B = b["topology", "graphs"].batch_size[0]
+    mask = topo["mask"].to(torch.float64).view(B, -1)
+    q = torch.randn(mask.shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
+    q = (q - (q * mask).sum(1, keepdim=True) / mask.sum(1, keepdim=True)) * mask
+    topo["charge"] = q.reshape(-1)
+    K = b["graphs"].batch_size[0] // B
+    pos = b["atoms", "pos"].view(B, K, -1, 3)
+    b["graphs", "dipole_ref"] = torch.einsum("ba,bkax->bkx", q, pos).reshape(B * K, 3)
+    return b
+
+
+class TestConformerObjectiveDipole:
+    kwargs = dict(energy_scale=1.0, force_scale=1.0, kT=2.5, dipole_weight=1.0)
+
+    def test_zero_when_charges_give_the_label(self, conformer_arrays):
+        b = _with_charges(_batch(conformer_arrays))
+        loss, metrics = ConformerObjective(**self.kwargs)(b)
+        assert float(metrics["dipole_rmse"]) < 1e-10 and float(loss) < 1e-18
+
+    def test_error_is_the_dipole_difference_over_the_scale(self, conformer_arrays):
+        b = _with_charges(_batch(conformer_arrays))
+        b["graphs", "dipole_ref"] = b["graphs", "dipole_ref"] + torch.tensor(
+            [0.3, 0.0, 0.4], dtype=torch.float64
+        )
+        loss, metrics = ConformerObjective(**(self.kwargs | {"dipole_scale": 0.5}))(b)
+        assert abs(float(metrics["dipole_rmse"]) - 0.5) < 1e-12
+        assert abs(float(loss) - 1.0) < 1e-12
+
+    def test_missing_labels_and_ions_carry_no_loss_and_no_nan(self, conformer_arrays):
+        b = _with_charges(_batch(conformer_arrays))
+        B = b["topology", "graphs"].batch_size[0]
+        ref = b["graphs", "dipole_ref"].view(B, -1, 3).clone()
+        ref[0] = float("nan")  # molecule 0: no label
+        b["graphs", "dipole_ref"] = ref.reshape(-1, 3) + 1.0  # every label off by 1 in x, y, z
+        q = b["topology", "atoms", "charge"].view(B, -1).clone()
+        q[1] = q[1] + b["topology", "atoms", "mask"].view(B, -1)[1].to(
+            q.dtype
+        )  # molecule 1: an ion
+        charge = q.reshape(-1).requires_grad_(True)
+        b["topology", "atoms", "charge"] = charge
+        loss, metrics = ConformerObjective(**self.kwargs)(b)
+        loss.backward()
+        assert float(loss) < 1e-20 and float(metrics["dipole_rmse"]) == 0.0
+        assert torch.isfinite(charge.grad).all()
+
+    def test_off_by_default(self, conformer_arrays):
+        _, metrics = ConformerObjective(energy_scale=1.0, force_scale=1.0, kT=2.5)(
+            _batch(conformer_arrays)
+        )
+        assert "dipole_rmse" not in metrics
