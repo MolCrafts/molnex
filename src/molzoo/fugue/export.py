@@ -221,7 +221,8 @@ class FugueExport:
         out.mkdir(parents=True, exist_ok=True)
         field, system, masses = self.forcefield(), self.system(), self.masses()
         types = field.assign_types(system, masses=masses)
-        writer = LammpsWriter()
+        # Plain type numbers: the KOKKOS (GPU) package refuses label maps.
+        writer = LammpsWriter(numeric_types=True)
         writer.write_data(out / "molecule.data", system, types=types, masses=masses)
         writer.write_settings(
             out / "bonded.in", field, system, types=types, masses=masses, skip_pair_style=True

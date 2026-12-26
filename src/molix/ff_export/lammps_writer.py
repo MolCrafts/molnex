@@ -102,7 +102,19 @@ class LammpsWriter:
     ``pair_style`` / ``pair_coeff`` / ``special_bonds`` lines, and a deck that
     sources both files states its nonbonded model twice. A **bonded-only** field
     is the one case that omits the flag and the third call together.
+
+    Args:
+        numeric_types: Write plain type numbers instead of molpy's type labels:
+            no ``* Type Labels`` sections in the data file, and every
+            ``*_coeff`` / ``pair_coeff`` line of the include addressed by
+            number. LAMMPS's KOKKOS package (the GPU path) refuses label maps
+            outright, so a deck meant for it needs this. The mapping is exact:
+            label ``types.<kind>_labels[t]`` is type ``t + 1``, the numbering
+            :meth:`write_pair_block` already writes.
     """
+
+    def __init__(self, *, numeric_types: bool = False) -> None:
+        self.numeric_types = numeric_types
 
     def write_data(
         self,
@@ -147,7 +159,50 @@ class LammpsWriter:
             dest,
             self.to_frame(system, types=types, masses=masses, charges=charges, box_pad_A=box_pad_A),
         )
+        if self.numeric_types:
+            dest.write_text(self._drop_label_sections(dest.read_text()))
         return dest
+
+    @staticmethod
+    def _drop_label_sections(text: str) -> str:
+        """The data file without its ``<Kind> Type Labels`` sections."""
+        out: list[str] = []
+        skipping = False
+        for line in text.splitlines():
+            if line.strip().endswith("Type Labels"):
+                skipping = True
+                continue
+            if skipping:
+                # A section is its header, one blank line, its numbered rows.
+                if line.strip() and not line.split()[0].isdigit():
+                    skipping = False
+                else:
+                    continue
+            out.append(line)
+        return "\n".join(out) + "\n"
+
+    @staticmethod
+    def _numbered(text: str, types: TypeAssignment) -> str:
+        """The include with every type label replaced by its type number."""
+        maps = {
+            "bond_coeff": types.bond_labels,
+            "angle_coeff": types.angle_labels,
+            "dihedral_coeff": types.proper_labels,
+            "improper_coeff": types.improper_labels,
+        }
+        atoms = {label: str(i + 1) for i, label in enumerate(types.atom_labels)}
+        out = []
+        for line in text.splitlines():
+            words = line.split()
+            if words and words[0] in maps:
+                number = {label: str(i + 1) for i, label in enumerate(maps[words[0]])}
+                words[1] = number[words[1]]
+                line = " ".join(words)
+            elif words and words[0] == "pair_coeff":
+                words[1:3] = [atoms[w] if w in atoms else w for w in words[1:3]]
+                line = " ".join(words)
+            out.append(line)
+        return "\n".join(out) + "\n"
 
     def write_settings(
         self,
@@ -229,6 +284,8 @@ class LammpsWriter:
             skip_special_bonds=skip_pair_style,
             skip_units=True,
         ).write(dest, ff)
+        if self.numeric_types:
+            dest.write_text(self._numbered(dest.read_text(), types))
         return dest
 
     @staticmethod

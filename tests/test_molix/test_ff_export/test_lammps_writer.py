@@ -211,6 +211,18 @@ class TestLammpsWriter:
         data = writer.write_data(tmp_path / "d.data", system, types=types).read_text()
         assert "1 impropers" in data and "Impropers" in data
 
+    def test_numeric_types_write_no_label_maps(self, tmp_path):
+        """KOKKOS refuses label maps: numbered decks carry none, and type i is label i."""
+        ff, system = _improper_system(k=2.5)
+        types = ff.assign_types(system)
+        writer = LammpsWriter(numeric_types=True)
+        data = writer.write_data(tmp_path / "d.data", system, types=types).read_text()
+        assert "Type Labels" not in data and "Impropers" in data and "Masses" in data
+        settings = writer.write_settings(tmp_path / "s.ff", ff, system, types=types).read_text()
+        coeffs = [x.split() for x in settings.splitlines() if x.split()[:1] == ["bond_coeff"]]
+        assert [c[1] for c in coeffs] == [str(i + 1) for i in range(len(types.bond_labels))]
+        assert "improper_coeff 1 2.5" in settings
+
     def test_write_settings_refuses_impropers_the_deck_would_omit(self, tmp_path):
         """An improper form other than periodic cannot be stated, so a field whose
         impropers carry energy in it is refused rather than exported without them."""
