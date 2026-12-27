@@ -210,7 +210,7 @@ records and maps them into MolNex's generic sample schema.
 ### Supersedes
 
 Composer façade / IR bags as user path; glue free functions; `model.fill`;
-`ForceField.to_molpy()` (the container **is** molpy.ForceField);
+force-field conversion wrappers (the container inherits MolPy's ForceField);
 `ForceField.class_i()` / `ForceField.opls()` (use `OPLSAAForceField` or
 `ForceField` + `def_*style`);
 `Parameterizer.project` / continuous→OPLS projection as a public API;

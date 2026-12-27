@@ -26,7 +26,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import torch
-from molpy.ff.forcefield import ForceField
+from molpy.protocols import ForceFieldLike
 
 from molpot.classical import BondChargeCorrection, LJCutDirect, Term
 from molzoo.byteff.checkpoint import ByteFFKeys
@@ -84,7 +84,7 @@ class ByteFF(Rondo):
 
     @classmethod
     def load(
-        cls, path: str | Path, forcefield: ForceField, *, dtype: torch.dtype, **settings: object
+        cls, path: str | Path, forcefield: ForceFieldLike, *, dtype: torch.dtype, **settings: object
     ) -> ByteFF:
         """A ByteFF whose every head is one ByteFF-26 member.
 

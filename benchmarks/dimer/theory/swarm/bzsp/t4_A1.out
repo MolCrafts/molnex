@@ -1,0 +1,41 @@
+== A. smoothness: fine scans at fixed mu; a kink shows as d3 ~ d2/h, a jump as d1 ~ dE/h ==
+
+ethylene twist -20..20 deg through the planar symmetric geometry, mu = -9   (41 points, h = 1)
+   exact E range 0.1371; finite differences of exact: max|d1| 0.01332  max|d2| 0.0006886  max|d3| 1.59e-06
+   level   max|E_T-E_ex|   finite differences of E_T: max|d2|, max|d3|    of (E_T-E_ex): max|d1|, max|d2|, max|d3|
+   T=0        0.011026      0.0006925     1.63e-06         7.536e-05    3.936e-06    1.068e-07
+   T=1        0.000001      0.0006886    1.609e-06         5.169e-08     6.96e-08    1.105e-07
+   T=2        0.000001      0.0006886    1.609e-06         5.169e-08     6.96e-08    1.105e-07
+   T=fp       0.000001      0.0006886    1.609e-06         5.169e-08     6.96e-08    1.105e-07
+
+ethylene twist 70..110 deg through the perpendicular geometry (exact HOMO/LUMO crossing: exact itself has a kink), mu = -9   (41 points, h = 1)
+   exact E range 0.5906; finite differences of exact: max|d1| 0.04784  max|d2| 0.04582  max|d3| 0.04626
+   level   max|E_T-E_ex|   finite differences of E_T: max|d2|, max|d3|    of (E_T-E_ex): max|d1|, max|d2|, max|d3|
+   T=0        0.088158       0.004115      0.00057           0.02567      0.04187      0.04643
+   T=1        0.000001        0.04582      0.04626         5.169e-08     6.96e-08    1.105e-07
+   T=2        0.000001        0.04582      0.04626         5.169e-08     6.96e-08    1.105e-07
+   T=fp       0.000001        0.04582      0.04626         5.169e-08     6.96e-08    1.105e-07
+
+ethylene twist 40..60 deg (generic)   (41 points, h = 0.5)
+   exact E range 0.6506; finite differences of exact: max|d1| 0.038  max|d2| 0.0006168  max|d3| 5.753e-06
+   level   max|E_T-E_ex|   finite differences of E_T: max|d2|, max|d3|    of (E_T-E_ex): max|d1|, max|d2|, max|d3|
+   T=0        0.015193      0.0006178    1.293e-05         0.0001395    3.955e-05    7.181e-06
+   T=1        0.000001      0.0006167    6.131e-06         2.251e-07    4.293e-07    1.655e-06
+   T=2        0.000001      0.0006167    6.131e-06         2.251e-07    4.293e-07    1.655e-06
+   T=fp       0.000001      0.0006167    6.131e-06         2.251e-07    4.293e-07    1.655e-06
+
+CH4: one C-H stretched 1.0..3.0 A; hop*exp(-2(r-r0))*switch(1.5 r0..2.5 r0), hopping exactly 0 beyond 2.725 A; mu = -11   (81 points, h = 0.025)
+   exact E range 16.5956; finite differences of exact: max|d1| 39.39  max|d2| 82.65  max|d3| 214
+   level   max|E_T-E_ex|   finite differences of E_T: max|d2|, max|d3|    of (E_T-E_ex): max|d1|, max|d2|, max|d3|
+   T=0        0.000000          82.65          214         6.647e-06    0.0002833      0.02002
+   T=1        0.000000          82.65          214         6.647e-06    0.0002833      0.02002
+   T=2        0.000000          82.65          214         6.647e-06    0.0002833      0.02002
+   T=fp       0.000000          82.65          214         6.647e-06    0.0002833      0.02002
+
+C2H4: C=C stretched 1.2..3.8 A, same switch (0 beyond 3.5 A); mu = -9   (105 points, h = 0.025)
+   exact E range 28.4547; finite differences of exact: max|d1| 65.88  max|d2| 301.5  max|d3| 1.193e+04
+   level   max|E_T-E_ex|   finite differences of E_T: max|d2|, max|d3|    of (E_T-E_ex): max|d1|, max|d2|, max|d3|
+   T=0        0.354960          135.9        280.7             4.786        265.7      1.2e+04
+   T=1        0.000001          301.5    1.193e+04         1.022e-05    0.0007618      0.05155
+   T=2        0.000001          301.5    1.193e+04         1.022e-05    0.0007618      0.05155
+   T=fp       0.000001          301.5    1.193e+04         1.022e-05    0.0007618      0.05155

@@ -1,0 +1,32 @@
+== S1 representability of the pinched density matrix: P = dE/d(2D), 0 <= P <= 1
+  2000 random (D, h): min eig(P) -1.369e-15, max eig(P) 1.000000, max rel. error of dE = 2 Tr(P dD): 8.7e-06
+  chemical potential fixed by monomer neutrality (bisection on a monotone function): mu = -24.333719 eV
+== S2 self-consistent monomer ('water-like' X H2): E = -216.5004933580 eV after 30 residual evaluations (0.1 s)
+  X: q -1.0316  |mu| 0.0426 eA  |Theta| 0.1570  n_s 1.9902  n_p 5.0414
+  H: q +0.5158  |mu| 0.0000 eA  |Theta| 0.0000  n_s 0.4842
+  H: q +0.5158  |mu| 0.0000 eA  |Theta| 0.0000  n_s 0.4842
+  total charge -0.00000  (mu solved for the neutral monomer, then frozen)
+  uniqueness: 4 random starting density matrices -> max |E - E_ref| = 1.42e-13 eV
+  Coulomb quadratic form over all 12 density-matrix coefficients: min eigenvalue +8.777e-02 (with on-site term, PSD);  without on-site term -102.249 (indefinite)
+== S3 Hellmann-Feynman: multipoles defined by populations ARE the energy derivatives
+  -dE_scf/dF_x = +0.00000000   dipole from populations = -0.00000000
+  -dE_scf/dF_z = +0.64885483   dipole from populations = +0.64885483
+  dE_scf/dphi0 = +0.00000000   total charge from populations = -0.00000000
+== S4 forces need no response term: d E_scf/dx = dE/dx at frozen (P, D)
+  SCF finite difference -17.29337031 eV/A   frozen-variable partial derivative -17.29337040 eV/A
+== S5 far-field invariance for a dimer (all intermolecular distances > a_i + a_j = 5.0 A)
+  shape set 0: min distance 6.46 A; inter-fragment Coulomb at SCF -0.010838135121 eV, point multipoles of the same P -0.010838135121 eV;  E_int = -0.009159917 eV
+  shape set 1: min distance 6.46 A; inter-fragment Coulomb at SCF +0.055159227828 eV, point multipoles of the same P +0.055159227828 eV;  E_int = +0.065890351 eV
+  fixed P, invisible shapes changed 0 -> 1: inter-fragment energy -0.010838135121 -> -0.010838135121 eV;  intra-fragment Coulomb changes by -47.5248 eV
+  honest caveat: after re-converging, shapes change P through the intramolecular near field: max |dq| = 0.4825 e
+== S6 separation limit (fixed mu)
+  d =    7.4 A: E_dimer - E_A - E_B = -9.160e-03 eV   fragment charge +0.006748 (monomer -0.000000)
+  d =   20.0 A: E_dimer - E_A - E_B = -5.362e-04 eV   fragment charge +0.000789 (monomer -0.000000)
+  d =  200.0 A: E_dimer - E_A - E_B = -5.804e-07 eV   fragment charge +0.000007 (monomer -0.000000)
+== S7 penetration sees hybridisation: same charge, different s/p split, potential of the X atom at distance r
+  r = 1.2: n_s=1.9 -> +3.95206 eV/e   n_s=1.5 -> +4.18081 eV/e   point charge -0.3: -3.59991
+  r = 1.7: n_s=1.9 -> -1.93149 eV/e   n_s=1.5 -> -1.89166 eV/e   point charge -0.3: -2.54111
+  r = 2.2: n_s=1.9 -> -1.95899 eV/e   n_s=1.5 -> -1.95857 eV/e   point charge -0.3: -1.96359
+  r = 2.6: n_s=1.9 -> -1.66150 eV/e   n_s=1.5 -> -1.66150 eV/e   point charge -0.3: -1.66150
+== S8 cost of one pair (numpy, not optimised): radial functions + tensors + contraction
+  X-X pair, 5x5 shape pairs, l<=2: tensors 3.23 ms, contraction 0.13 ms (python overhead dominated)

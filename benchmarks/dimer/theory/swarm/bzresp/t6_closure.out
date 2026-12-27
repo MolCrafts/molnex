@@ -1,0 +1,20 @@
+A. long alkanes, bare, fixed mid-gap mu: alpha_zz (A^3), N error (e), E error (eV)
+   n= 8 exact   3.657 | sqrt T=1   3.023 (N +7e-04, E +0.0084) | sqrt T=2   3.644 (N +1e-05, E +0.0001) | sqrt T=3   3.657 (N +5e-08, E +0.0000) | bare T=1   4.261 (N +5e-15, E -0.0875) | bare T=2   3.672 (N +2e-15, E -0.0010) | bare T=3   3.657 (N +6e-14, E -0.0000)  (3s)
+   n=12 exact   5.494 | sqrt T=1   3.294 (N +1e-03, E +0.0154) | sqrt T=2   5.456 (N +2e-05, E +0.0002) | sqrt T=3   5.493 (N +5e-07, E +0.0000) | bare T=1   6.653 (N -2e-14, E -0.1589) | bare T=2   5.533 (N +2e-14, E -0.0023) | bare T=3   5.495 (N +2e-13, E -0.0000)  (4s)
+   n=16 exact   7.331 | sqrt T=1   2.152 (N +1e-03, E +0.0224) | sqrt T=2   7.251 (N +4e-05, E +0.0004) | sqrt T=3   7.329 (N +9e-07, E +0.0000) | bare T=1   9.045 (N -7e-15, E -0.2303) | bare T=2   7.395 (N +2e-13, E -0.0036) | bare T=3   7.332 (N +4e-14, E -0.0001)  (6s)
+   n=24 exact  11.006 | sqrt T=1  -7.949 (N +2e-03, E +0.0364) | sqrt T=2  10.753 (N +6e-05, E +0.0006) | sqrt T=3  10.999 (N +2e-06, E +0.0000) | bare T=1  13.829 (N +6e-14, E -0.3730) | bare T=2  11.117 (N +8e-13, E -0.0062) | bare T=3  11.008 (N -2e-13, E -0.0001)  (9s)
+B. hexane-like + ethylene-like separated by R, bare, one fixed mu: charge on hexane (e) and alpha_RR (A^3); exact alpha 7.022
+   R=   10  sqrt T=1 q_A -6.9e-04 alpha    7.198 | sqrt T=2 q_A -2.8e-06 alpha    7.022 | bare T=1 q_A +6.0e+00 alpha -819.831 | bare T=2 q_A +8.7e-15 alpha    7.024
+   R=   50  sqrt T=1 q_A -6.9e-04 alpha   11.489 | sqrt T=2 q_A -2.8e-06 alpha    7.040 | bare T=1 q_A +6.0e+00 alpha -819.831 | bare T=2 q_A +8.7e-15 alpha    7.024
+   R=  200  sqrt T=1 q_A -6.9e-04 alpha   78.476 | sqrt T=2 q_A -2.8e-06 alpha    7.317 | bare T=1 q_A +6.0e+00 alpha -2160352.991 | bare T=2 q_A +8.7e-15 alpha    7.024
+C. concavity with the bare start: max eigenvalue of d2E/dv dv (scalar site potentials; e/eV) at V=0 and at random V (sigma 0.5 eV)
+   propane-like  sqrt T=1: -4.0e-12 / +1.5e-12 (chi J max +0.0000) | sqrt T=2: +2.9e-13 / -4.5e-12 (chi J max -0.0000) | bare T=1: +4.5e-14 / -1.2e-13 (chi J max -0.0000) | bare T=2: +1.2e-13 / -5.3e-12 (chi J max -0.0000)
+   hexane-like   sqrt T=1: +3.9e-05 / +6.3e-05 (chi J max +0.0059) | sqrt T=2: -8.4e-09 / +1.1e-07 (chi J max +0.0000) | bare T=1: +5.6e-15 / +1.5e-11 (chi J max +0.0000) | bare T=2: -7.6e-13 / -5.5e-10 (chi J max -0.0000)
+   octane-like   sqrt T=1: +3.1e-05 / -2.6e-05 (chi J max -0.0027) | sqrt T=2: +6.8e-07 / -2.3e-07 (chi J max -0.0000) | bare T=1: -1.6e-13 / +2.6e-03 (chi J max +0.0820) | bare T=2: +2.9e-12 / +1.2e-11 (chi J max +0.0000)
+D. pi chain (mu = on-site energy), bare start: finite odd clusters have a level at mu
+   n=8 exact alpha 91.5 | T=1 E-Eex +2.989 N(mu=+0.2)-N +4.000 alpha 140485.2 | T=2 E-Eex +1.060 N(mu=+0.2)-N +2.000 alpha 70259.9 | T=3 E-Eex +0.000 N(mu=+0.2)-N +0.000 alpha 91.5 | T=4 E-Eex +0.000 N(mu=+0.2)-N +0.000 alpha 91.5
+   n=12 exact alpha 206.0 | T=1 E-Eex +6.003 N(mu=+0.2)-N +8.000 alpha 442226.0 | T=2 E-Eex +3.192 N(mu=+0.2)-N +6.000 alpha 331637.3 | T=3 E-Eex +1.602 N(mu=+0.2)-N +4.000 alpha 220871.2 | T=4 E-Eex +0.623 N(mu=+0.2)-N +2.000 alpha 110141.9
+
+real	1m15.921s
+user	1m14.917s
+sys	0m0.316s

@@ -2,7 +2,7 @@
 
 The model zoo includes MACE, Allegro, PiNet2 and the learnable Class-I force
 field Rondo. For offline small-molecule parameter fitting, static tables and
-LAMMPS inputs, see [General FF](specs/general_ff.md) and its
+LAMMPS inputs, see [MolFF](specs/general_ff.md) and its
 [deployment guide](../../benchmarks/general_ff/engineering/USAGE.md).
 
 The neural potential families share the following organization.
@@ -29,6 +29,7 @@ model lives in that model's package (`mace/layers.py`, `mace/heads.py`,
 | MACE (`molzoo.mace`) | `MaceMatpes`, `MaceOmol`, `MaceOff`, `MaceLes`, `MacePolar`; `MACEEncoder` for feature heads | cuEq-converted MACE checkpoints |
 | Allegro (`molzoo.allegro`) | `AllegroPotential`; `AllegroEncoder` for feature heads (Sonata) | `.nequip.zip` packages (e.g. Allegro-OAM-L) |
 | PiNet2 (`molzoo.pinet`) | `PiNetPotential`, `PiNetDipole`, `PiNetPolarizability`; `PiNetEncoder` | — (TensorFlow PiNN checkpoints out of scope) |
+| Presto (`molzoo.presto`) | `PrestoPotential`; `PrestoEncoder` (`molrep.encoders.presto`) | — (original design; no released weights) |
 
 Construction takes the typed spec object and ``wrt``; every default lives on
 the spec and official weights come through ``load``. Import each family from
@@ -66,6 +67,7 @@ Each model in this package ships with **one** spec artifact in `specs/`:
 | MACE-MatPES | [`specs/mace_matpes.md`](specs/mace_matpes.md) | Batatia et al., NeurIPS 2022 ([arXiv](https://arxiv.org/abs/2206.07697)) |
 | PiNet2    | [`specs/pinet2.md`](specs/pinet2.md) | Li et al., JCTC 2025 ([DOI](https://doi.org/10.1021/acs.jctc.4c01570)) |
 | MACE-OMOL | [`specs/mace_omol.md`](specs/mace_omol.md) | full energy/force model |
+| Presto    | [`specs/presto.md`](specs/presto.md) | none — original design; the spec is the reference |
 
 ### Spec workflow
 

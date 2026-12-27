@@ -1,0 +1,35 @@
+
+== c2h6  RHF/6-31g*  Loewdin basis, 40 orbitals, 18 e;  2*sum(eps_occ), dE in eV rel. to first geometry  (14s) ==
+  method                                   30         0   | abs err(first) eV   max|err dE|
+  exact                                0.2836    0.5748   |    +0.0000     0.0000
+  quad check                           0.2836    0.5748   |    +0.0000     0.0000
+  (a) diag bonded-only                 0.1459    0.2900   |    +3.4434     0.2848
+  (a) diag bonded+1-3                  0.2296    0.4652   |    +0.4355     0.1096
+  (a) BZ bonded graph fp               0.1459    0.2900   |    +3.4434     0.2848
+  (a) BZ bonded T=0                    0.1528    0.3042   |    +3.8672     0.2706
+  (a) BZ bonded T=1                    0.1459    0.2900   |    +3.4434     0.2848
+  (a) BZ bonded T=2                    0.1459    0.2900   |    +3.4434     0.2848
+  (b) loopy all T=0                    0.1809    0.3513   |    +0.4726     0.2235
+  (b) loopy all+tri T=0                0.2301    0.5022   |    -1.3659     0.0726
+  (b) loopy all T=1                    0.1725    0.3403   |    -0.7928     0.2345
+  (b) loopy all+tri T=1                0.1392    0.2821   |    -0.5204     0.2927
+  (b) loopy all T=2                    0.1726    0.3407   |    -0.8854     0.2341
+  (b) loopy all+tri T=2                0.1577    0.3171   |    -0.3592     0.2577
+  (b) loopy all T=3                    0.1726    0.3408   |    -0.8924     0.2340
+  (b) loopy all+tri T=3                0.1586    0.3198   |    -0.2946     0.2551
+  (b) loopy all fp                     0.1726    0.3408   |    -0.8930     0.2340
+  resid loopy                        7.94e-13  6.83e-13  5.92e-13
+  (b) loopy all+tri fp                 0.1607    0.3235   |    -0.2999     0.2514
+  (b) loopy all+zeta fp                0.2836    0.5748   |    +0.0000     0.0000
+  (b) loopy 1-3 fp                     0.1753    0.3479   |    -0.7426     0.2269
+  (b) loopy 1-3+tri fp                 0.2337    0.4723   |    -0.2149     0.1026
+  (c) bonded + PT1                     0.3533    0.7174   |    +3.7665     0.1426
+  (c) bonded + PT2                     0.2836    0.5766   |    +0.1518     0.0018
+  (c) bonded + PT2pair                 0.3768    0.7617   |    -0.5893     0.1869
+  (c) bonded + pairdet                 0.3756    0.7590   |    -0.5550     0.1842
+  (c) bonded + PT2, 1-3 only           0.2417    0.4896   |    +0.5674     0.0852
+  (c) bonded + pairdet, 1-3 only       0.2453    0.4960   |    -0.0221     0.0788
+  |F| bonded                         4.09e+00  4.09e+00  4.10e+00
+  |F| 1-3                            7.17e-01  7.04e-01  6.90e-01
+  |F| beyond                         1.63e-01  1.69e-01  1.74e-01
+  gap                                7.30e-01  7.28e-01  7.27e-01

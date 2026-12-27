@@ -16,6 +16,7 @@ from typing import Any, ClassVar
 import numpy as np
 import torch
 from molpy import Frame
+from molpy.protocols import FrameLike, borrow_frame
 from torch.utils.data import Dataset
 
 __all__ = [
@@ -269,9 +270,10 @@ def _no_table(source: Any, table: str) -> ValueError:
 
 def _record_nrows(sample: Any, table: str) -> int:
     """``sample[table].n_rows`` of one Frame, or the sum over a sequence."""
-    if isinstance(sample, Frame):
+    if isinstance(sample, (Frame, FrameLike)):
+        frame = borrow_frame(sample)
         try:
-            return int(sample[table].n_rows)
+            return int(frame[table].n_rows)
         except KeyError as exc:
             raise _no_table(sample, table) from exc
     if isinstance(sample, (tuple, list)):

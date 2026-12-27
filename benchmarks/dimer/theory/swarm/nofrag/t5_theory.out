@@ -1,0 +1,19 @@
+1. two-level pair: exact diagonalisation vs closed form (2 electrons, levels 0 and D, hopping t)
+  D=0.5 t=0.05: E -0.00990195 closed -0.00990195 PT2 -0.01000 | p 0.01941932 closed 0.01941932 PT2 0.02000 | kinetic functional -2t sqrt(p(2-p)) = -0.01961161 vs <T> -0.01961161
+  D=0.5 t=0.3: E -0.28102497 closed -0.28102497 PT2 -0.36000 | p 0.35981560 closed 0.35981560 PT2 0.72000 | kinetic functional -2t sqrt(p(2-p)) = -0.46093277 vs <T> -0.46093277
+  D=0.1 t=0.3: E -0.50827625 closed -0.50827625 PT2 -1.80000 | p 0.83560101 closed 0.83560101 PT2 18.00000 | kinetic functional -2t sqrt(p(2-p)) = -0.59183635 vs <T> -0.59183635
+  D=-0.2 t=0.05: E -0.42360680 closed -0.42360680 PT2 0.02500 | p 1.89442719 closed 1.89442719 PT2 0.12500 | kinetic functional -2t sqrt(p(2-p)) = -0.04472136 vs <T> -0.04472136
+2. random many-atom problems: uniqueness, bracket G(s) <= E* <= F(x), bound p <= 2 t^2 / D_eff^2
+  all 200 passed: True | min eigenvalue of the Slater Coulomb matrix over trials: 0.10327320502028699
+3. symmetric pair (identical atoms): zero net transfer, non-zero energy; QEq/SQE/BCM give zero energy
+  p_AB = p_BA = 0.01942, net charge 0.0e+00, energy -0.019804 Ha (2 x (D - sqrt(D^2+4t^2)) = -0.019804)
+4. shell model with the cloud's own restoring force: alpha = N^2/k, k = d2/dd2 [-Z N V(d; b)] = Z N b^3/6
+  H atom (exact density, b=2): k numeric 1.3293 (formula 1.3333); alpha_shell = 0.752 bohr^3 (reference 4.5 exact); cap of a Slater induced dipole from its own Coulomb self-energy 48/c^3 = 6.00
+  H role mean: k numeric 4.2210 (formula 4.2397); alpha_shell = 0.237 bohr^3 (reference ~2.8 Thole); cap of a Slater induced dipole from its own Coulomb self-energy 48/c^3 = 1.89
+  C: k numeric 18.8495 (formula 18.9039); alpha_shell = 0.849 bohr^3 (reference ~8.7 Thole); cap of a Slater induced dipole from its own Coulomb self-energy 48/c^3 = 6.77
+  O: k numeric 107.4851 (formula 107.9084); alpha_shell = 0.335 bohr^3 (reference ~5.7 Thole); cap of a Slater induced dipole from its own Coulomb self-energy 48/c^3 = 2.67
+5. charge-flow polarizability bound alpha <= sum_e c_e (a_e.F)^2 (linear in chain length)
+  C4: alpha_xx(flow) 42.74 <= bound 128.89; per carbon 10.685
+  C8: alpha_xx(flow) 105.43 <= bound 200.06; per carbon 13.179
+  C16: alpha_xx(flow) 243.13 <= bound 342.42; per carbon 15.196
+  C32: alpha_xx(flow) 525.88 <= bound 627.12; per carbon 16.434

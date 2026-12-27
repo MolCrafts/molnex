@@ -53,7 +53,7 @@ class TestNonbondedScaling:
         assert NonbondedScaling().kinds() == ("charge", "lj")
 
     def test_as_dict_is_nested_by_kind(self) -> None:
-        """One sub-dict per kind — the export adapters flatten it, not this type."""
+        """Each interaction kind has its own scaling dictionary."""
         nested = NonbondedScaling().as_dict()
         assert set(nested) == {"charge", "lj"}
         assert set(nested["charge"]) == {"s12", "s13", "s14"}

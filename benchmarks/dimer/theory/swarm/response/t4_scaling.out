@@ -1,0 +1,35 @@
+A. one-orbital dimerised chain (t1=-3.0, t2=-2.4 eV), alpha_zz in A^3; exponent = d ln(alpha)/d ln(n) between the last two sizes
+   n                     2         4         6         8        12        16        24   exponent
+   exact bare           4.374    20.403    49.669    91.497   205.992   349.277   679.111   1.64
+   pinch bare           4.374    45.273   153.188   357.503  1172.870  2726.439  8988.392   2.94
+   bond bare            4.374     7.181    10.801    14.421    21.662    28.902    43.383   1.00
+   pinch+pair bare      4.374    41.776   119.570   261.623   822.436  1892.110  6230.009   2.94
+   exact scc            3.250    12.269    27.378    48.929   111.422   198.128   430.211   1.91
+   pinch scc            3.250    16.587    39.751    75.266   190.169   374.562  1000.661   2.42
+   bond scc             3.250     5.822     9.248    12.748    19.865    27.044    41.465   1.05
+   compressibility dN/dmu per atom at mid-gap (exact: 0):  pinch+pair 0.0000 0.0614 0.0564 0.0539 0.0514 0.0502 0.0489 | pinch 0.3333 0.2968 0.2846 0.2786 0.2725 0.2694 0.2664
+   energies per atom, n=24: exact -3.4566 pinch -3.7717 bond -3.7717
+B. all-trans alkanes C_nH_2n+2 (sp toy model), alpha along the chain (zz) and isotropic, bare, A^3
+   n   exact zz/iso      pinch zz/iso        bond zz/iso      E exact     E pinch     E bond     max|q-q_exact| pinch / bond
+   1    0.465   0.465      1.895    1.895     0.535   0.535     -225.585   -226.796   -226.796   0.005 / 0.005   (0s)
+   2    0.902   0.913      9.705    6.660     1.029   1.019     -394.269   -396.973   -396.934   0.025 / 0.001   (0s)
+   3    1.351   1.346     28.206   14.335     1.524   1.499     -562.887   -567.110   -567.050   0.047 / 0.004   (0s)
+   4    1.820   1.814     61.872   27.433     2.020   1.980     -731.495   -737.247   -737.165   0.039 / 0.004   (1s)
+   6    2.738   2.716    192.771   74.449     3.012   2.941    -1068.708  -1077.521  -1077.395   0.037 / 0.005   (1s)
+   8    3.657   3.618    438.553  159.760     4.003   3.903    -1405.921  -1417.794  -1417.625   0.037 / 0.005   (2s)
+C. two separated molecules (water-like + HF-like, no hopping between them), scc with Gaussian-charge Coulomb incl. self-energy
+   R(A)   net charge on water: exact | pinch shared mu | pinch per-fragment mu | bond     alpha_RR (A^3): exact | pinch shared | pinch frag | bond     sum of monomers (exact)
+       4   +0.0000 | +0.0579 | -0.0000 | -0.0000           0.411 |      9.037 |    0.988 |    0.988     0.409
+       6   +0.0000 | +0.0531 | +0.0000 | +0.0000           0.410 |     17.535 |    0.985 |    0.985     0.409
+      10   -0.0000 | +0.0499 | +0.0000 | -0.0000           0.409 |     43.672 |    0.984 |    0.984     0.409
+      20   -0.0000 | +0.0478 | +0.0000 | -0.0000           0.409 |    162.412 |    0.984 |    0.984     0.409
+      50   +0.0000 | +0.0466 | -0.0000 | +0.0000           0.409 |    976.490 |    0.984 |    0.984     0.409
+     200   -0.0000 | +0.0461 | +0.0000 | -0.0000           0.409 |  15349.168 |    0.984 |    0.984     0.409
+   same without any Coulomb (bare), R=50: net charge on water exact/pinch shared: +0.0000  +0.1553  
+D. review Test 1 with Coulomb: two one-orbital dimers (bA=bB=3 eV, offset d=1.5 eV, U=8 eV), separation R along z
+   R     x(pinch shared)  x(exact)  x(bond)   alpha_zz pinch shared | exact | bond | pinch per-fragment    min eigenvalue of constrained Hessian (pinch, eV)
+      5   -0.0639        -0.0000   +0.0000          34.27 |   7.268 |   7.268 |   7.268        3.815
+     10   -0.0501        -0.0000   +0.0000         101.64 |   6.924 |   6.924 |   6.924        4.084
+     20   -0.0456        -0.0000   +0.0000         356.19 |   6.881 |   6.881 |   6.881        4.111
+     40   -0.0437        -0.0000   +0.0000        1347.40 |   6.876 |   6.876 |   6.876        4.113
+     80   -0.0428        -0.0000   +0.0000        5259.93 |   6.875 |   6.875 |   6.875        4.113

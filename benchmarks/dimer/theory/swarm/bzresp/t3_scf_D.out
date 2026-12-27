@@ -1,0 +1,18 @@
+
+D. envelope and force consistency of the SCC energy.  'PE' = charges are (1/2) dE_T/dV;  'PG' = charges from the local Green's function
+   dE/dF: finite difference of the converged SCC energy vs -dipole of the converged density;   dE/dR: finite difference of the converged energy vs
+   derivative at frozen charges (stationary functional, Coulomb matrix and hoppings moved).  Units eV/(V/A) = e*A and eV/A.
+   water-like    T=0 PE  dE/dF +0.7299927  -dip +0.7299927  (diff +5.3e-11)   dE/dR total +63.509700  frozen-charge +63.509700  (diff -5.4e-09 eV/A)
+   water-like    T=0 PG  dE/dF +0.7299897  -dip +0.7297507  (diff +2.4e-04)   dE/dR total +63.509669  frozen-charge +63.509702  (diff -3.2e-05 eV/A)
+   water-like    T=1 PE  dE/dF +0.7299927  -dip +0.7299927  (diff +3.9e-11)   dE/dR total +63.509700  frozen-charge +63.509700  (diff -5.5e-09 eV/A)
+   water-like    T=1 PG  dE/dF +0.7299927  -dip +0.7299927  (diff +3.9e-11)   dE/dR total +63.509700  frozen-charge +63.509700  (diff -5.4e-09 eV/A)
+   water-like    T=2 PE  dE/dF +0.7299927  -dip +0.7299927  (diff +3.9e-11)   dE/dR total +63.509700  frozen-charge +63.509700  (diff -5.5e-09 eV/A)
+   water-like    T=2 PG  dE/dF +0.7299927  -dip +0.7299927  (diff +3.9e-11)   dE/dR total +63.509700  frozen-charge +63.509700  (diff -5.4e-09 eV/A)
+   propane-like  T=1 PE  dE/dF +25.3432391  -dip +25.3432391  (diff -1.6e-11)   dE/dR total -12.613755  frozen-charge -12.613755  (diff +1.7e-07 eV/A)
+   propane-like  T=1 PG  dE/dF +25.3432521  -dip +25.3431467  (diff +1.1e-04)   dE/dR total -12.613445  frozen-charge -12.613977  (diff +5.3e-04 eV/A)
+   propane-like  T=2 PE  dE/dF +25.3432391  -dip +25.3432391  (diff -7.2e-11)   dE/dR total -12.613755  frozen-charge -12.613755  (diff +1.7e-07 eV/A)
+   propane-like  T=2 PG  dE/dF +25.3432390  -dip +25.3433018  (diff -6.3e-05)   dE/dR total -12.613755  frozen-charge -12.613743  (diff -1.2e-05 eV/A)
+   hexane-like   T=1 PE  dE/dF +120.4473338  -dip +120.4473338  (diff -8.8e-10)   dE/dR total +13.368885  frozen-charge +13.368885  (diff -2.0e-07 eV/A)
+   hexane-like   T=1 PG  dE/dF +120.4371009  -dip +120.3631595  (diff +7.4e-02)   dE/dR total +13.368194  frozen-charge +13.368412  (diff -2.2e-04 eV/A)
+   hexane-like   T=2 PE  dE/dF +120.4480190  -dip +120.4480190  (diff -2.1e-10)   dE/dR total +13.366642  frozen-charge +13.366642  (diff -2.0e-07 eV/A)
+   hexane-like   T=2 PG  dE/dF +120.4479799  -dip +120.4432389  (diff +4.7e-03)   dE/dR total +13.366639  frozen-charge +13.366595  (diff +4.4e-05 eV/A)

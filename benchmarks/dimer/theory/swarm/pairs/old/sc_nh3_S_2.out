@@ -1,0 +1,2 @@
+nh3 S core2 nprim 6 scan: 56:0.00 60:5.84 64:16.53 68:31.67 72:50.75 76:73.00 80:97.34 85:128.50 90:141.22  Emin -53.37394
+nh3 S core2 nprim 6 npar 22 JOINT E -53.37576 r 1.0083 A angle 88.13 inversion barrier 142.98 kcal/mol (rigid-scan barrier 141.22)  13s

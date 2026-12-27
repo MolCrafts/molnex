@@ -9,11 +9,11 @@ its members'.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
 
 import torch
 import torch.nn as nn
 from molpy.ff.forcefield import Style
+from molpy.protocols import ForceFieldLike, borrow_forcefield
 from tensordict import TensorDictBase
 
 from molpot.potentials.registry import registered, resolve
@@ -38,7 +38,7 @@ class Potentials(nn.ModuleDict):
     """
 
     @classmethod
-    def from_forcefield(cls, forcefield: Any) -> "Potentials":
+    def from_forcefield(cls, forcefield: ForceFieldLike) -> "Potentials":
         """One ``Potentials`` for a molpy ``ForceField``.
 
         The return value is that one object. Each non-atom style is a member
@@ -56,8 +56,9 @@ class Potentials(nn.ModuleDict):
         Raises:
             ValueError: A declared style has no registered potential.
         """
+        native = borrow_forcefield(forcefield)
         members: dict[str, nn.Module] = {}
-        for style in forcefield.get_styles(Style):
+        for style in native.get_styles(Style):
             if style.category == "atom":
                 continue
             key = f"{style.category}:{style.name}"
@@ -66,7 +67,7 @@ class Potentials(nn.ModuleDict):
                 raise ValueError(
                     f"no molpot potential implements {key!r}; registered: {registered()}"
                 )
-            members[key] = potential.from_style(style, forcefield=forcefield)
+            members[key] = potential.from_style(style, forcefield=native)
         return cls(members)
 
     def forward(

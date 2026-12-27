@@ -1,0 +1,7 @@
+CH4 single C-H stretch: scale  relaxed  transported  transported+1 Newton step (kcal/mol)
+   0.85    29.87    42.03    30.58  (2nd-order estimate    28.97)
+   0.92     9.00    12.39     9.02  (2nd-order estimate     8.88)
+   1.08     1.64     4.87     1.64  (2nd-order estimate     1.74)
+   1.15     8.52    19.73     8.61  (2nd-order estimate     9.19)
+   1.30    29.72    74.20    32.04  (2nd-order estimate    33.07)
+   1.50    54.04   173.20 927392.70  (2nd-order estimate -1814.93)

@@ -1,0 +1,2 @@
+nh3 S core3 nprim 7 scan: 56:0.00 60:5.68 64:16.21 68:31.19 72:50.09 76:72.15 80:96.30 85:122.92 90:139.56  Emin -54.42913 max|g| 1.8e-01
+nh3 S core3 nprim 7 npar 29 JOINT E -54.43074 r 1.0076 A angle 88.35 inversion barrier 139.68 kcal/mol (rigid-scan barrier 139.56) |g| 8.3e-07 37s

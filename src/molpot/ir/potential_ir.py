@@ -6,8 +6,8 @@ Lennard-Jones and Coulomb pair terms, with no cross terms coupling one internal
 coordinate to another. A *bag* is this layer's plain parameter container for one
 such term — a few named tensors, one row per interaction type, carrying no
 kernel and no topology (:mod:`molpot.ir.bags`). ``IR`` is *intermediate
-representation*: :class:`PotentialIR` is the whole model reduced to bags, which
-is what the export adapters read instead of reaching into a live force field.
+representation*: :class:`PotentialIR` holds the parameter bags and the model
+conventions needed to interpret them.
 
 Missing bags are allowed (zero contribution from that term). The unit system
 defaults to ``"class_i_canonical"`` — energy kcal/mol, length Å, charge in
@@ -16,8 +16,6 @@ being carried through, since a bag whose units nobody agreed on cannot be
 converted on the way out.
 
 References:
-    OpenMM User Guide §19 "Forces" — the force objects the OpenMM adapter maps
-    these bags onto.
     Design note: ``.claude/notes/learnable-classical-ff.md`` (the
     ``learnable-classical-ff-01-ir-kernels`` spec it came from was completed and
     removed).
@@ -43,7 +41,7 @@ __all__ = ["PotentialIR", "KNOWN_UNIT_SYSTEMS", "no_nonbonded_method"]
 
 #: Unit-system labels :class:`PotentialIR` accepts. One entry today —
 #: ``"class_i_canonical"``: kcal/mol, Å, ``e``, rad. Adding a second is a format
-#: decision rather than a detail, because every adapter picks its conversion
+#: decision rather than a detail, because a consumer picks its conversion
 #: factors from this label alone.
 KNOWN_UNIT_SYSTEMS: frozenset[str] = frozenset({"class_i_canonical"})
 
@@ -113,7 +111,7 @@ class PotentialIR:
 
     Raises:
         ValueError: ``unit_system`` is not in :data:`KNOWN_UNIT_SYSTEMS`.
-            Checked at construction, because every adapter downstream scales
+            Checked at construction, because downstream calculations scale
             these numbers by factors chosen from this label alone.
     """
 

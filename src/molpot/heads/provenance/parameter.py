@@ -20,9 +20,7 @@ __all__ = ["ParameterProvenance", "attach_provenance"]
 class ParameterProvenance:
     """Immutable audit record for one predicted / exported parameter row.
 
-    Construct with :class:`ParameterProvenance` directly (no factory). Keep
-    lists of records **alongside** IR / ForceSpec payloads — do not fold into
-    a mega context bag.
+    Store these records alongside the parameter tables they describe.
 
     Args:
         interaction: Interaction class name (e.g. ``"bond"``) or
@@ -64,9 +62,7 @@ def attach_provenance(
 ) -> MutableMapping[str, Any]:
     """Attach provenance records as metadata **alongside** a payload.
 
-    Does not invent a god context object: writes a JSON-friendly list under
-    ``key`` on a mapping — for a record with a ``metadata`` dict, pass that dict
-    (e.g. ``ForceSpec.metadata``).
+    Store a JSON-friendly list under ``key`` in the supplied metadata mapping.
 
     Args:
         target: The mapping to write into.

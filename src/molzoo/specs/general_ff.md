@@ -7,7 +7,32 @@ cover CLI input formats, deployment and checks. The
 [results](../../../benchmarks/general_ff/engineering/README.md) distinguish
 numerical agreement, throughput and the limits of the validation set.
 
-## Public contract
+## MolFF
+
+The MolHub coordinate for this research pretest is
+`model:molcrafts/molff@v0.1.0-pre.1`. Use the `weights` file with the matching
+`network` revision. The checkpoint format identifier is retained so existing
+weights and tables stay valid.
+
+Use a single local `base.pt` with the shared width-64 readout. The loader checks
+the pinned file digest before deserialization. No target, data source or
+conformation is passed to parameter generation.
+
+```python
+from molzoo.molff import load_base
+
+model = load_base("base.pt")
+table = model.compile({"ethanol": "CCO", "water": "O"})
+mapped, graph, coefficients = model.predict("CCO")
+```
+
+The checkpoint carries the full graph encoder, one valence readout and the LJ
+table. Each graph gets its own coefficients from those same weights. Geometry
+is used to evaluate or render a compiled table. The neutral, fixed-topology
+domain below still applies. The trial did not clear the accuracy threshold for
+production use. Weights and reference data are distributed separately.
+
+## Historical release and training interfaces
 
 | Object | Inputs | Result |
 | --- | --- | --- |

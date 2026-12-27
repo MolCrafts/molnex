@@ -21,8 +21,7 @@ do they hold up off the training distribution? Three candidates, one per encoder
 ## 2. Units
 
 1. **Static export** — the parameters of one molecule, computed once, written as a LAMMPS
-   deck by molpy's own writer (operator ruling 2026-10-23: molpy owns backend
-   serialization; molnex's `molix.ff_export` is not used). Every term row is its own type,
+   deck with `molpy.io.write_lammps_inputs` from the typed MolPy pair. Every term row is its own type,
    so nothing is averaged; the conversion is generic over styles because each
    `Term.potential_params` already speaks molrs's parameter names. Prototyped lab-side,
    promoted to a Rondo primitive with a unit test once parity holds:

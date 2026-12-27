@@ -1,0 +1,66 @@
+
+== B. forces dE/dq: exact | total derivative of E_T (finite difference of the T-level energy) | frozen messages (only explicit H dependence) ==
+   err_total = dE_T/dq - exact;  err_frozen = frozen - exact;  (frozen - total) is the non-stationarity of the functional at level T
+
+ethylene twist at 30 deg: exact dE/dq = 0.02027 eV/deg
+   T=0   total    0.02038 (err  +0.00011,   0.56%)   frozen    0.01799 (err  -0.00228, -11.24%)
+   T=1   total    0.02027 (err  -0.00000,  -0.00%)   frozen    0.02027 (err  -0.00000,  -0.00%)
+   T=2   total    0.02027 (err  -0.00000,  -0.00%)   frozen    0.02027 (err  -0.00000,  -0.00%)
+   T=3   total    0.02027 (err  -0.00000,  -0.00%)   frozen    0.02027 (err  -0.00000,  -0.00%)
+   T=fp  total    0.02027 (err  -0.00000,  -0.00%)   frozen    0.02027 (err  -0.00000,  -0.00%)
+
+ethylene twist at 60 deg: exact dE/dq = 0.03813 eV/deg
+   T=0   total    0.03805 (err  -0.00008,  -0.20%)   frozen    0.03212 (err  -0.00601, -15.76%)
+   T=1   total    0.03813 (err  +0.00000,   0.00%)   frozen    0.03813 (err  +0.00000,   0.00%)
+   T=2   total    0.03813 (err  +0.00000,   0.00%)   frozen    0.03813 (err  +0.00000,   0.00%)
+   T=3   total    0.03813 (err  +0.00000,   0.00%)   frozen    0.03813 (err  +0.00000,   0.00%)
+   T=fp  total    0.03813 (err  +0.00000,   0.00%)   frozen    0.03813 (err  +0.00000,   0.00%)
+
+CH4 C-H stretch at 1.15 A: exact dE/dq = 29.20101 eV/A
+   T=0   total   29.20101 (err  -0.00000,  -0.00%)   frozen   29.20101 (err  -0.00000,  -0.00%)
+   T=1   total   29.20101 (err  -0.00000,  -0.00%)   frozen   29.20101 (err  -0.00000,  -0.00%)
+   T=2   total   29.20101 (err  -0.00000,  -0.00%)   frozen   29.20101 (err  -0.00000,  -0.00%)
+   T=3   total   29.20101 (err  -0.00000,  -0.00%)   frozen   29.20101 (err  -0.00000,  -0.00%)
+   T=fp  total   29.20101 (err  -0.00000,  -0.00%)   frozen   29.20101 (err  -0.00000,  -0.00%)
+
+butadiene central torsion at 120 deg: exact dE/dq = -0.00527 eV/deg
+   T=0   total   -0.00424 (err  +0.00103,  19.48%)   frozen   -0.00520 (err  +0.00008,   1.43%)
+   T=1   total   -0.00527 (err  -0.00000,  -0.01%)   frozen   -0.00497 (err  +0.00030,   5.73%)
+   T=2   total   -0.00527 (err  -0.00000,  -0.00%)   frozen   -0.00529 (err  -0.00001,  -0.27%)
+   T=3   total   -0.00527 (err  -0.00000,  -0.00%)   frozen   -0.00527 (err  -0.00000,  -0.00%)
+   T=fp  total   -0.00527 (err  -0.00000,  -0.00%)   frozen   -0.00527 (err  -0.00000,  -0.00%)
+
+octatetraene central single-bond torsion at 140 deg: exact dE/dq = -0.01763 eV/deg
+   T=0   total   -0.01122 (err  +0.00642,  36.38%)   frozen   -0.00928 (err  +0.00835,  47.38%)
+   T=1   total   -0.01588 (err  +0.00175,   9.93%)   frozen   -0.01201 (err  +0.00563,  31.90%)
+   T=2   total   -0.01863 (err  -0.00100,  -5.66%)   frozen   -0.01764 (err  -0.00001,  -0.03%)
+   T=3   total   -0.01763 (err  +0.00000,   0.00%)   frozen   -0.01777 (err  -0.00014,  -0.80%)
+   T=fp  total   -0.01763 (err  +0.00000,   0.00%)   frozen   -0.01763 (err  +0.00000,   0.00%)
+
+octatetraene: all double bonds stretched together, at 1.34 A: exact dE/dq = 197.72429 eV/A
+   T=0   total  196.69664 (err  -1.02765,  -0.52%)   frozen  195.92196 (err  -1.80232,  -0.91%)
+   T=1   total  197.82167 (err  +0.09738,   0.05%)   frozen  197.34884 (err  -0.37545,  -0.19%)
+   T=2   total  198.00721 (err  +0.28292,   0.14%)   frozen  197.41156 (err  -0.31273,  -0.16%)
+   T=3   total  197.72432 (err  +0.00003,   0.00%)   frozen  197.64229 (err  -0.08200,  -0.04%)
+   T=fp  total  197.72432 (err  +0.00003,   0.00%)   frozen  197.72432 (err  +0.00004,   0.00%)
+
+benzene Kekule coordinate d at 0.03 A (ring term on): exact dE/dq = -18.42202 eV/A
+   T=0   total  -19.01387 (err  -0.59185,  -3.21%)   frozen  -18.61123 (err  -0.18922,  -1.03%)
+   T=1   total  -19.18794 (err  -0.76592,  -4.16%)   frozen  -19.04098 (err  -0.61897,  -3.36%)
+   T=2   total  -19.47387 (err  -1.05185,  -5.71%)   frozen  -19.38708 (err  -0.96506,  -5.24%)
+   T=3   total  -19.50976 (err  -1.08774,  -5.90%)   frozen  -19.64752 (err  -1.22550,  -6.65%)
+   T=fp  total  -18.42202 (err  +0.00000,   0.00%)   frozen  -20.66115 (err  -2.23913, -12.15%)
+
+benzene chair pucker at 0.10 A (ring term on): exact dE/dq = 89.51790 eV/A
+   T=0   total  101.04834 (err +11.53044,  12.88%)   frozen  105.43109 (err +15.91318,  17.78%)
+   T=1   total   89.06232 (err  -0.45558,  -0.51%)   frozen   90.36484 (err  +0.84694,   0.95%)
+   T=2   total   90.91128 (err  +1.39338,   1.56%)   frozen   89.94090 (err  +0.42300,   0.47%)
+   T=3   total   88.23647 (err  -1.28143,  -1.43%)   frozen   90.71481 (err  +1.19691,   1.34%)
+   T=fp  total   89.58560 (err  +0.06770,   0.08%)   frozen   90.49903 (err  +0.98113,   1.10%)
+
+C4H4 rectangular distortion d at 0.05 A (ring term on): exact dE/dq = -27.16743 eV/A
+   T=0   total  -18.85255 (err  +8.31488,  30.61%)   frozen  -19.21584 (err  +7.95159,  29.27%)
+   T=1   total  -21.79146 (err  +5.37597,  19.79%)   frozen  -19.58085 (err  +7.58658,  27.93%)
+   T=2   total  -22.89789 (err  +4.26954,  15.72%)   frozen  -19.85945 (err  +7.30798,  26.90%)
+   T=3   total  -24.44273 (err  +2.72470,  10.03%)   frozen  -20.05762 (err  +7.10981,  26.17%)
+   T=fp  total  -27.16751 (err  -0.00008,  -0.00%)   frozen  -20.55160 (err  +6.61583,  24.35%)

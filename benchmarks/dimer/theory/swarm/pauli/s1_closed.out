@@ -1,0 +1,29 @@
+== s-only closed shells (He-like), WH K=1.75, energies eV per spin ==
+dimer r=1.2            smax=0.272 | Eint exact    2.9517 pair2    2.7331 star    2.9517 star+tri    2.9517 cav+tri    2.9517 | 3-body exact   0.00000 pair2   0.00000 star   0.00000 star+tri   0.00000 cav+tri   0.00000
+dimer r=1.6            smax=0.122 | Eint exact    0.5602 pair2    0.5518 star    0.5602 star+tri    0.5602 cav+tri    0.5602 | 3-body exact   0.00000 pair2   0.00000 star   0.00000 star+tri   0.00000 cav+tri   0.00000
+dimer r=2.0            smax=0.055 | Eint exact    0.1117 pair2    0.1114 star    0.1117 star+tri    0.1117 cav+tri    0.1117 | 3-body exact   0.00000 pair2   0.00000 star   0.00000 star+tri   0.00000 cav+tri   0.00000
+dimer r=2.6            smax=0.017 | Eint exact    0.0101 pair2    0.0101 star    0.0101 star+tri    0.0101 cav+tri    0.0101 | 3-body exact   0.00000 pair2   0.00000 star   0.00000 star+tri   0.00000 cav+tri   0.00000
+triangle r=1.2         smax=0.272 | Eint exact    7.2946 pair2    8.1993 star    9.6251 star+tri    6.6890 cav+tri    7.5241 | 3-body exact  -1.56055 pair2   0.00000 star   0.76994 star+tri  -2.16614 cav+tri  -1.33106
+triangle r=1.6         smax=0.122 | Eint exact    1.5154 pair2    1.6554 star    1.7064 star+tri    1.4921 cav+tri    1.5187 | 3-body exact  -0.16512 pair2   0.00000 star   0.02591 star+tri  -0.18840 cav+tri  -0.16188
+triangle r=2.0         smax=0.055 | Eint exact    0.3186 pair2    0.3342 star    0.3363 star+tri    0.3177 cav+tri    0.3187 | 3-body exact  -0.01660 pair2   0.00000 star   0.00102 star+tri  -0.01756 cav+tri  -0.01654
+triangle r=2.6         smax=0.017 | Eint exact    0.0298 pair2    0.0303 star    0.0303 star+tri    0.0298 cav+tri    0.0298 | 3-body exact  -0.00049 pair2   0.00000 star   0.00001 star+tri  -0.00049 cav+tri  -0.00049
+linear r=1.2           smax=0.272 | Eint exact    6.1834 pair2    5.4887 star    6.1864 star+tri    5.9368 cav+tri    6.1961 | 3-body exact   0.25743 pair2   0.00000 star   0.26039 star+tri   0.01080 cav+tri   0.27015
+linear r=1.6           smax=0.122 | Eint exact    1.1299 pair2    1.1045 star    1.1299 star+tri    1.1213 cav+tri    1.1300 | 3-body exact   0.00865 pair2   0.00000 star   0.00866 star+tri   0.00007 cav+tri   0.00873
+linear r=2.0           smax=0.055 | Eint exact    0.2239 pair2    0.2229 star    0.2239 star+tri    0.2235 cav+tri    0.2239 | 3-body exact   0.00034 pair2   0.00000 star   0.00034 star+tri   0.00000 cav+tri   0.00034
+tetrahedron r=1.6      smax=0.122 | Eint exact    2.7597 pair2    3.3108 star    3.4663 star+tri    2.5888 cav+tri    2.6983 | 3-body exact  -0.60140 pair2   0.00000 star   0.10524 star+tri  -0.77226 cav+tri  -0.66275
+tetrahedron r=2.0      smax=0.055 | Eint exact    0.6072 pair2    0.6684 star    0.6746 star+tri    0.5998 cav+tri    0.6039 | 3-body exact  -0.06325 pair2   0.00000 star   0.00409 star+tri  -0.07065 cav+tri  -0.06652
+analytic 3rd-order 3-body for triangle: 6(K-1) eps s^3:
+   r=1.2 s=0.2722  -2.23147
+   r=1.6 s=0.1223  -0.20243
+   r=2.0 s=0.0549  -0.01836
+   r=2.6 s=0.0165  -0.00050
+== sp closed shells (Ne-like, 4 filled orbitals) ==
+dimer r=1.8            smax=0.105 | Eint exact    2.1063 pair2    2.0311 star    2.1063 star+tri    2.1063 cav+tri    2.1063 | 3-body exact   0.00000 pair2   0.00000 star   0.00000 star+tri   0.00000 cav+tri   0.00000
+dimer r=2.2            smax=0.043 | Eint exact    0.3454 pair2    0.3433 star    0.3454 star+tri    0.3454 cav+tri    0.3454 | 3-body exact   0.00000 pair2   0.00000 star   0.00000 star+tri   0.00000 cav+tri   0.00000
+dimer r=2.6            smax=0.018 | Eint exact    0.0581 pair2    0.0580 star    0.0581 star+tri    0.0581 cav+tri    0.0581 | 3-body exact   0.00000 pair2   0.00000 star   0.00000 star+tri   0.00000 cav+tri   0.00000
+triangle r=1.8         smax=0.105 | Eint exact    5.8479 pair2    6.0932 star    6.4532 star+tri    5.7152 cav+tri    5.8751 | 3-body exact  -0.47109 pair2   0.00000 star   0.13419 star+tri  -0.60380 cav+tri  -0.44385
+triangle r=2.2         smax=0.043 | Eint exact    0.9973 pair2    1.0298 star    1.0396 star+tri    0.9935 cav+tri    0.9975 | 3-body exact  -0.03882 pair2   0.00000 star   0.00349 star+tri  -0.04260 cav+tri  -0.03854
+triangle r=2.6         smax=0.018 | Eint exact    0.1713 pair2    0.1741 star    0.1743 star+tri    0.1712 cav+tri    0.1713 | 3-body exact  -0.00294 pair2  -0.00000 star   0.00010 star+tri  -0.00305 cav+tri  -0.00293
+linear r=1.8           smax=0.105 | Eint exact    4.2112 pair2    4.0628 star    4.2146 star+tri    4.2136 cav+tri    4.2113 | 3-body exact  -0.00208 pair2   0.00000 star   0.00131 star+tri   0.00024 cav+tri  -0.00200
+linear r=2.2           smax=0.043 | Eint exact    0.6907 pair2    0.6866 star    0.6908 star+tri    0.6907 cav+tri    0.6907 | 3-body exact  -0.00006 pair2  -0.00000 star   0.00003 star+tri   0.00000 cav+tri  -0.00006
+random S (2878 samples): min slack of each inequality: {'TrSinv>=star+tri': -7.11e-15, 'TrSinv>=star': -60.3, 'TrSinv-N>=-logdet': 3.34e-07, '-logdet>=0': 3.34e-07, 'TrSinv>=N+pair': 2.23e-13} star violations: 532

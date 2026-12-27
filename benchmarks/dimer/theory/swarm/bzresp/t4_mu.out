@@ -1,0 +1,87 @@
+A. fixed mu scanned through the exact gap (x = (mu-HOMO)/gap).  dN = N_T(mu) - N (e), dE = E_T(mu) - E_exact (eV), kappa = dN/dmu (e/eV)
+water-like  HOMO -14.10 LUMO 3.16  (atom pinch at its own canonical mu: kappa 0.165 e/eV)
+   T=0 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 -0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.020 dE +0.00000 | mu_bal x=0.543 dN +0.00000 dE +0.00000
+   T=1 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.020 dE +0.00000 | mu_bal x=0.543 dN +0.00000 dE +0.00000
+   T=2 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.020 dE +0.00000 | mu_bal x=0.543 dN +0.00000 dE +0.00000
+   T=3 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.020 dE +0.00000 | mu_bal x=0.543 dN +0.00000 dE +0.00000
+ethylene-like  HOMO -14.59 LUMO -7.61  (atom pinch at its own canonical mu: kappa 1.166 e/eV)
+   T=0 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.0086 -0.0002 +0.0081 +0.0136 +0.0193 +0.0282 +0.0376  kappa(mid) +0.00806 | dE(mid) +0.13072 spread 0.08235 | mu_can x=0.253 dE +0.14239 | mu_bal x=0.436 dN +0.01007 dE +0.13597
+   T=1 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.980 dE +0.00000 | mu_bal x=0.421 dN +0.00000 dE +0.00000
+   T=2 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.980 dE +0.00000 | mu_bal x=0.420 dN +0.00000 dE +0.00000
+   T=3 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.980 dE +0.00000 | mu_bal x=0.420 dN +0.00000 dE +0.00000
+propane-like  HOMO -24.15 LUMO -0.57  (atom pinch at its own canonical mu: kappa 1.310 e/eV)
+   T=0 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.2857 -0.1327 -0.0483 +0.0241 +0.0629 +0.1474 +0.3061  kappa(mid) -0.07007 | dE(mid) +0.35385 spread 1.21400 | mu_can x=0.490 dE +0.37126 | mu_bal x=0.464 dN -0.01422 dE +0.35339
+   T=1 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 +0.0000 -0.0000 +0.0000 -0.0000 -0.0000  kappa(mid) -0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.659 dE +0.00000 | mu_bal x=0.472 dN -0.00000 dE +0.00000
+   T=2 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 -0.0000 +0.0000 +0.0000 +0.0000 +0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.020 dE +0.00000 | mu_bal x=0.473 dN -0.00000 dE +0.00000
+   T=3 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 -0.0000 +0.0000 +0.0000 +0.0000 +0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.020 dE +0.00000 | mu_bal x=0.473 dN -0.00000 dE +0.00000
+hexane-like  HOMO -23.12 LUMO -1.61  (atom pinch at its own canonical mu: kappa 2.481 e/eV)
+   T=0 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.5895 -0.2989 -0.1354 +0.0386 +0.1736 +0.3317 +0.6336  kappa(mid) -0.02026 | dE(mid) +0.91510 spread 2.52141 | mu_can x=0.490 dE +0.93770 | mu_bal x=0.460 dN -0.04364 dE +0.90804
+   T=1 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.0174 -0.0030 -0.0010 +0.0004 +0.0013 +0.0031 +0.0152  kappa(mid) -0.00077 | dE(mid) +0.00491 spread 0.03119 | mu_can x=0.490 dE +0.00542 | mu_bal x=0.470 dN -0.00020 dE +0.00494
+   T=2 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.0004 -0.0000 -0.0000 +0.0000 +0.0000 +0.0000 +0.0004  kappa(mid) +0.00000 | dE(mid) +0.00002 spread 0.00047 | mu_can x=0.490 dE +0.00056 | mu_bal x=0.470 dN -0.00000 dE +0.00002
+   T=3 dN(x=.1 .25 .4 .5 .6 .75 .9) +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000 +0.0000  kappa(mid) +0.00000 | dE(mid) +0.00000 spread 0.00000 | mu_can x=0.020 dE +0.00000 | mu_bal x=0.470 dN +0.00000 dE +0.00000
+dodecane-like  HOMO -22.66 LUMO -2.22  (atom pinch at its own canonical mu: kappa 4.825 e/eV)
+   T=0 dN(x=.1 .25 .4 .5 .6 .75 .9) -1.2065 -0.6298 -0.3142 +0.0650 +0.3777 +0.6802 +1.2532  kappa(mid) -0.02514 | dE(mid) +2.04022 spread 4.94212 | mu_can x=0.493 dE +2.06168 | mu_bal x=0.461 dN -0.10281 dE +2.01489
+   T=1 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.0412 -0.0081 -0.0034 +0.0011 +0.0047 +0.0087 +0.0361  kappa(mid) -0.00077 | dE(mid) +0.01541 spread 0.08053 | mu_can x=0.493 dE +0.01594 | mu_bal x=0.472 dN -0.00049 dE +0.01547
+   T=2 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.0022 -0.0002 -0.0001 +0.0000 +0.0001 +0.0003 +0.0030  kappa(mid) -0.00001 | dE(mid) +0.00023 spread 0.00364 | mu_can x=0.479 dE +0.00023 | mu_bal x=0.473 dN -0.00000 dE +0.00023
+   T=3 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.0001 -0.0000 -0.0000 +0.0000 +0.0000 +0.0000 +0.0003  kappa(mid) -0.00000 | dE(mid) +0.00000 spread 0.00021 | mu_can x=0.479 dE +0.00000 | mu_bal x=0.473 dN -0.00000 dE +0.00000
+pi chain 12  HOMO -1.07 LUMO 1.07  (atom pinch at its own canonical mu: kappa 3.270 e/eV)
+   T=0 dN(x=.1 .25 .4 .5 .6 .75 .9) -1.0748 -0.6673 -0.2660 +0.0000 +0.2660 +0.6673 +1.0748  kappa(mid) +1.24171 | dE(mid) +0.40242 spread 0.45759 | mu_can x=0.500 dE +0.40242 | mu_bal x=0.500 dN -0.00000 dE +0.40242
+   T=1 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.7990 -0.4812 -0.1888 +0.0000 +0.1888 +0.4812 +0.7990  kappa(mid) +0.87873 | dE(mid) +0.19844 spread 0.33185 | mu_can x=0.500 dE +0.19844 | mu_bal x=0.500 dN +0.00000 dE +0.19844
+   T=2 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.5655 -0.3131 -0.1176 +0.0000 +0.1176 +0.3131 +0.5655  kappa(mid) +0.54297 | dE(mid) +0.09958 spread 0.21959 | mu_can x=0.500 dE +0.09958 | mu_bal x=0.500 dN +0.00000 dE +0.09958
+   T=3 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.3942 -0.1850 -0.0639 +0.0000 +0.0639 +0.1850 +0.3942  kappa(mid) +0.29054 | dE(mid) +0.04922 spread 0.13469 | mu_can x=0.500 dE +0.04922 | mu_bal x=0.500 dN +0.00000 dE +0.04922
+pi chain 24  HOMO -0.79 LUMO 0.79  (atom pinch at its own canonical mu: kappa 6.393 e/eV)
+   T=0 dN(x=.1 .25 .4 .5 .6 .75 .9) -1.6398 -1.0223 -0.4084 +0.0000 +0.4084 +1.0223 +1.6398  kappa(mid) +2.57262 | dE(mid) +0.70204 spread 0.51941 | mu_can x=0.500 dE +0.70204 | mu_bal x=0.500 dN +0.00000 dE +0.70204
+   T=1 dN(x=.1 .25 .4 .5 .6 .75 .9) -1.3039 -0.8035 -0.3190 +0.0000 +0.3190 +0.8035 +1.3039  kappa(mid) +2.00731 | dE(mid) +0.37288 spread 0.40912 | mu_can x=0.500 dE +0.37288 | mu_bal x=0.500 dN +0.00000 dE +0.37288
+   T=2 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.9808 -0.5843 -0.2278 +0.0000 +0.2278 +0.5843 +0.9808  kappa(mid) +1.42832 | dE(mid) +0.20474 spread 0.29938 | mu_can x=0.500 dE +0.20474 | mu_bal x=0.500 dN +0.00000 dE +0.20474
+   T=3 dN(x=.1 .25 .4 .5 .6 .75 .9) -0.7190 -0.4021 -0.1515 +0.0000 +0.1515 +0.4021 +0.7190  kappa(mid) +0.94372 | dE(mid) +0.11320 spread 0.20860 | mu_can x=0.500 dE +0.11320 | mu_bal x=0.500 dN +0.00000 dE +0.11320
+
+B. size consistency without any coupling (bare): E(A+B) - E(A) - E(B) (meV) and charge moved onto A (e), for three mu policies
+   fixed: one common mu in the common gap (additive by construction; N error = sum of fragment dN)
+   can  : canonical mu, shared for A+B, separately for A and for B
+   bal  : one-node balance mu, shared for A+B, separately for A and for B
+water + HF: common gap [-14.10, 3.16]
+   atom pinch (canonical): dE -152.0 meV   charge moved onto A -0.1553 e
+   BZ T=0  fixed: dN_A +0.00000 dN_B +0.00000 | can: no root in the common gap | bal: dE -0.000 meV, moved +0.00000 e (mu_AB -3.42 mu_A -4.73 mu_B -1.70)
+   BZ T=1  fixed: dN_A +0.00000 dN_B +0.00000 | can: no root in the common gap | bal: dE -0.000 meV, moved +0.00000 e (mu_AB -3.42 mu_A -4.73 mu_B -1.70)
+   BZ T=2  fixed: dN_A +0.00000 dN_B +0.00000 | can: no root in the common gap | bal: dE -0.000 meV, moved +0.00000 e (mu_AB -3.42 mu_A -4.73 mu_B -1.70)
+   BZ T=3  fixed: dN_A +0.00000 dN_B +0.00000 | can: no root in the common gap | bal: dE -0.000 meV, moved +0.00000 e (mu_AB -3.42 mu_A -4.73 mu_B -1.70)
+hexane + pi chain 12 (chain levels shifted to the hexane mid-gap + 2 eV): common gap [-11.43, -9.29]
+   atom pinch (canonical): dE -5289.6 meV   charge moved onto A +3.7923 e
+   BZ T=0  fixed: dN_A +0.16403 dN_B -0.00000 | can: no root in the common gap | bal: no root in the common gap
+   BZ T=1  fixed: dN_A +0.00125 dN_B +0.00000 | can: no root in the common gap | bal: no root in the common gap
+   BZ T=2  fixed: dN_A +0.00001 dN_B +0.00000 | can: no root in the common gap | bal: no root in the common gap
+   BZ T=3  fixed: dN_A +0.00000 dN_B +0.00000 | can: dE -0.000 meV, moved +0.00000 e (mu_AB -10.36 mu_A -11.39 mu_B -10.36) | bal: no root in the common gap
+hexane + ethylene: common gap [-14.59, -7.61]
+   atom pinch (canonical): dE -140.9 meV   charge moved onto A +0.4526 e
+   BZ T=0  fixed: dN_A +0.11477 dN_B +0.01362 | can: dE -0.214 meV, moved -0.00183 e (mu_AB -12.59 mu_A -12.59 mu_B -12.82) | bal: dE +2.904 meV, moved +0.08629 e (mu_AB -12.14 mu_A -13.22 mu_B -11.54)
+   BZ T=1  fixed: dN_A +0.00086 dN_B +0.00000 | can: dE +0.000 meV, moved +0.00000 e (mu_AB -12.59 mu_A -12.59 mu_B -7.75) | bal: dE -0.075 meV, moved +0.00057 e (mu_AB -12.24 mu_A -13.02 mu_B -11.65)
+   BZ T=2  fixed: dN_A +0.00000 dN_B +0.00000 | can: dE +0.000 meV, moved -0.00000 e (mu_AB -12.59 mu_A -12.59 mu_B -7.75) | bal: dE -0.001 meV, moved +0.00000 e (mu_AB -12.25 mu_A -13.00 mu_B -11.66)
+   BZ T=3  fixed: dN_A -0.00000 dN_B +0.00000 | can: dE +0.000 meV, moved +0.00000 e (mu_AB -14.45 mu_A -7.75 mu_B -7.75) | bal: dE +0.000 meV, moved +0.00000 e (mu_AB -12.25 mu_A -13.00 mu_B -11.66)
+dodecane + hexane: common gap [-22.66, -2.22]
+   atom pinch (canonical): dE -0.0 meV   charge moved onto A -0.0080 e
+   BZ T=0  fixed: dN_A +0.06497 dN_B +0.04351 | can: dE -0.000 meV, moved +0.00331 e (mu_AB -12.59 mu_A -12.59 mu_B -12.59) | bal: dE +0.072 meV, moved +0.00058 e (mu_AB -13.23 mu_A -13.23 mu_B -13.22)
+   BZ T=1  fixed: dN_A +0.00109 dN_B +0.00053 | can: dE -0.000 meV, moved -0.00089 e (mu_AB -12.59 mu_A -12.59 mu_B -12.59) | bal: dE +0.000 meV, moved +0.00000 e (mu_AB -13.02 mu_A -13.02 mu_B -13.02)
+   BZ T=2  fixed: dN_A +0.00002 dN_B +0.00000 | can: dE -0.536 meV, moved +0.00000 e (mu_AB -12.86 mu_A -12.88 mu_B -12.59) | bal: dE -0.000 meV, moved -0.00000 e (mu_AB -13.00 mu_A -13.00 mu_B -13.00)
+   BZ T=3  fixed: dN_A +0.00000 dN_B -0.00000 | can: dE +0.000 meV, moved +0.00000 e (mu_AB -12.88 mu_A -12.88 mu_B -22.26) | bal: dE -0.000 meV, moved -0.00000 e (mu_AB -13.00 mu_A -13.00 mu_B -13.00)
+
+C. does a better closure restore the plateau at small T?  N_T(mu) - N at x = 0.25, 0.4 of the gap and kappa(mid) per atom
+   pi chain 24 (scalar code of swarm/deloc; 'alt' = alternation-aware closure TERM=4, 'hom' = homogeneous):
+      hom T=0  dN(x=.25) -1.0223  dN(x=.4) -0.4084  kappa/atom +0.10719   E-E_exact(mid) +0.7020
+      hom T=1  dN(x=.25) -0.8036  dN(x=.4) -0.3190  kappa/atom +0.08364   E-E_exact(mid) +0.3729
+      hom T=2  dN(x=.25) -0.5843  dN(x=.4) -0.2278  kappa/atom +0.05952   E-E_exact(mid) +0.2047
+      hom T=4  dN(x=.25) -0.2658  dN(x=.4) -0.0952  kappa/atom +0.02448   E-E_exact(mid) +0.0624
+      alt T=0  dN(x=.25) -0.0000  dN(x=.4) -0.0000  kappa/atom -0.00000   E-E_exact(mid) +0.0000
+      alt T=1  dN(x=.25) -0.0000  dN(x=.4) -0.0000  kappa/atom -0.00000   E-E_exact(mid) +0.0000
+      alt T=2  dN(x=.25) -0.0000  dN(x=.4) -0.0000  kappa/atom -0.00000   E-E_exact(mid) +0.0000
+      alt T=4  dN(x=.25) -0.0000  dN(x=.4) -0.0000  kappa/atom -0.00000   E-E_exact(mid) +0.0000
+   dodecane-like, start = 'bare' + sweeps (bare-start T=1 is a closed form per bond: neighbours enter as bare atoms):
+      sqrt T=1  dN(x=.25) -0.00806  dN(x=.5) +0.00109  dN(x=.75) +0.00865   E-E_exact(mid) +0.0154
+      sqrt T=2  dN(x=.25) -0.00017  dN(x=.5) +0.00002  dN(x=.75) +0.00026   E-E_exact(mid) +0.0002
+      sqrt T=3  dN(x=.25) -0.00000  dN(x=.5) +0.00000  dN(x=.75) +0.00001   E-E_exact(mid) +0.0000
+      bare T=1  dN(x=.25) -0.00000  dN(x=.5) +0.00000  dN(x=.75) +0.00000   E-E_exact(mid) -0.1589
+      bare T=2  dN(x=.25) -0.00000  dN(x=.5) +0.00000  dN(x=.75) +0.00000   E-E_exact(mid) -0.0023
+      bare T=3  dN(x=.25) +0.00000  dN(x=.5) +0.00000  dN(x=.75) +0.00000   E-E_exact(mid) -0.0000
+
+real	1m56.618s
+user	1m54.895s
+sys	0m0.956s

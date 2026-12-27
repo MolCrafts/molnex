@@ -1,0 +1,22 @@
+A. quadrature nodes needed (BZ, T=0, zeta): E(ny) - E(ny=96)
+  benzene         ny=6: +2.7e-01 ny=8: +5.7e-02 ny=12: +5.5e-04 ny=16: -3.2e-04 ny=24: -6.7e-07 ny=32: +3.1e-07
+  cyclobutadiene  ny=6: +1.9e-01 ny=8: +4.0e-02 ny=12: -4.9e-04 ny=16: -3.9e-04 ny=24: -1.2e-06 ny=32: +2.2e-07
+  naphthalene     ny=6: +4.6e-01 ny=8: +9.3e-02 ny=12: +3.6e-04 ny=16: -4.4e-04 ny=24: -1.5e-07 ny=32: +3.7e-07
+  C12 chain       ny=6: +5.4e-01 ny=8: +1.4e-01 ny=12: +6.0e-03 ny=16: -1.5e-04 ny=24: -5.9e-06 ny=32: +4.6e-07
+  pyridine        ny=6: +2.7e-01 ny=8: +5.6e-02 ny=12: +2.4e-04 ny=16: -3.6e-04 ny=24: -8.3e-07 ny=32: +3.1e-07
+  azulene         ny=6: +4.5e-01 ny=8: +9.5e-02 ny=12: +5.4e-04 ny=16: -5.9e-04 ny=24: -4.4e-06 ny=32: +4.3e-07
+
+B. canonical protocol without exact input: E = max_mu [ TrX - Tr|X|_BZ + mu*N_el ]  (T=0 and converged), vs exact
+  benzene         exact   -8.0000 (mu -0.000, gap 2.000) | T=0:   -8.0000 at mu -0.436 | conv:   -8.0000 at mu -0.436
+  pyridine h=0.5  exact   -8.5493 (mu -0.080, gap 1.841) | T=0:   -8.5427 at mu +0.909 | conv:   -8.5493 at mu +0.353
+  pyridine h=1.5  exact   -9.9136 (mu -0.203, gap 1.594) | T=0:   -9.8116 at mu +0.509 | conv:   -9.9135 at mu -0.768
+  fulvene         exact   -7.4659 (mu -0.182, gap 0.872) | T=0:   -7.3012 at mu -0.371 | conv:   -7.4658 at mu -0.521
+  azulene         exact  -13.3635 (mu -0.038, gap 0.878) | T=0:  -13.3400 at mu -0.000 | conv:  -13.3635 at mu -0.436
+  naphthalene     exact  -13.6832 (mu -0.000, gap 1.236) | T=0:  -13.6871 at mu -0.000 | conv:  -13.6832 at mu -0.000
+  pentalene       exact  -10.4556 (mu -0.235, gap 0.471) | T=0:  -10.2708 at mu -0.441 | conv:  -10.4556 at mu -0.436
+  C5 anion (6e)   exact   -6.4721 (mu +0.500, gap 2.236) | T=0:   -6.4721 at mu +0.436 | conv:   -6.4721 at mu +0.436
+  C7 cation (6e)  exact   -8.9879 (mu -0.401, gap 1.692) | T=0:   -8.9879 at mu +0.436 | conv:   -8.9879 at mu +0.436
+
+C. timing (this unoptimised numpy code), ny=16, T=2, per molecule
+  naphthalene: BZ 0.48 ms (incl. python setup), eigvalsh 0.009 ms
+  C24 chain: BZ 0.58 ms (incl. python setup), eigvalsh 0.020 ms

@@ -6,10 +6,30 @@ import pytest
 import torch
 from tensordict import TensorDict
 
-from molix import Compiler
-from molix.data import collate_molecules
+from molix import Compiler, Frame
+from molix.data import BaseDataset, FrameDataset, collate_molecules
 from molix.frame import TensorFrame, as_tensor_frame
 from tests.conftest import frame
+
+
+def test_frame_provider_feeds_dataset_and_training_batch() -> None:
+    native = Frame(
+        {"atoms": {"number": [1], "x": [0.0], "y": [0.0], "z": [0.0]}},
+        meta={"molecule_id": "H"},
+    )
+
+    class Sample:
+        def __molpy_frame__(self) -> Frame:
+            return native
+
+    sample = Sample()
+    dataset = FrameDataset.from_records([[sample]], task="energy")
+    assert dataset.group_ids == ("H",)
+    assert dataset[0][0] is native
+    assert BaseDataset.nrows_of([sample, (sample, sample)], "atoms").tolist() == [1, 2]
+    native["atoms"]["x"] = [1.25]
+    batch = collate_molecules([sample, [sample]])
+    assert batch.atoms["pos"][:, 0].tolist() == [1.25, 1.25]
 
 
 class TestTensorFrame:

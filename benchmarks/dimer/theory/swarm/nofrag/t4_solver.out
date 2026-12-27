@@ -1,0 +1,57 @@
+##### parameters t3_m1ec.json (gap floor 0.02 Ha)
+(a) 256 dimers, plain iteration from s = 0 (k = number of Coulomb matrix-vector products)
+k | certified gap F-G: median, 95 %, max (kcal/mol) | true error F_k - E*: median, max
+0 | 9.17e-02 1.42e+03 3.70e+03 | 3.95e-02 3.69e+03
+1 | 8.95e-02 6.51e+04 1.96e+05 | 3.35e-02 1.68e+05
+2 | 7.47e-02 7.12e+05 1.27e+06 | 3.35e-02 8.85e+05
+3 | 6.08e-02 2.15e+06 3.20e+06 | 3.03e-02 9.23e+05
+4 | 8.29e-02 3.12e+06 3.33e+06 | 5.54e-02 9.23e+05
+5 | 1.52e-01 3.17e+06 3.33e+06 | 7.87e-02 9.23e+05
+6 | 2.14e+00 3.20e+06 3.33e+06 | 1.96e+00 9.23e+05
+all gaps >= 0: True  all F_k >= E*: True
+Newton on the dual (one linear solve of size N_atoms per step; with CG: pair-cost products), gap before step k:
+0 | median 9.17e-02 95 % 1.42e+03 max 3.70e+03
+1 | median 1.28e-03 95 % 2.21e+01 max 1.40e+03
+2 | median 1.18e-07 95 % 3.79e+00 max 3.32e+02
+3 | median 2.09e-14 95 % 6.41e-01 max 2.46e+01
+4 | median 0.00e+00 95 % 4.72e-02 max 6.42e+00
+5 | median 0.00e+00 95 % 1.57e-03 max 9.60e-01
+6 | median 0.00e+00 95 % 1.29e-06 max 1.14e-01
+7 | median 0.00e+00 95 % 8.24e-13 max 7.81e-03
+
+(b) alkane chains, linear-response problem, Jacobi-preconditioned CG; parameters from t1_chains.out (alkane fit)
+n carbons | variables | CG iterations to 1 % / 0.1 % / 1e-6 in alpha_xx
+4 | 25 | 2 / 3 / 4   cond(D^-1/2 H D^-1/2) = 2.0
+8 | 49 | 2 / 3 / 4   cond(D^-1/2 H D^-1/2) = 2.2
+16 | 97 | 2 / 3 / 4   cond(D^-1/2 H D^-1/2) = 2.4
+32 | 193 | 2 / 2 / 4   cond(D^-1/2 H D^-1/2) = 2.4
+48 | 289 | 2 / 2 / 4   cond(D^-1/2 H D^-1/2) = 2.5
+
+##### parameters t3_m1ec_f25.json (gap floor 0.25 Ha)
+(a) 256 dimers, plain iteration from s = 0 (k = number of Coulomb matrix-vector products)
+k | certified gap F-G: median, 95 %, max (kcal/mol) | true error F_k - E*: median, max
+0 | 2.27e-04 1.91e+00 4.70e+00 | 1.02e-06 1.94e+00
+1 | 6.60e-09 4.21e-01 1.80e+00 | 3.77e-11 7.35e-01
+2 | 2.39e-13 7.19e-02 9.80e-01 | 2.59e-15 4.31e-01
+3 | 2.72e-16 1.35e-02 5.67e-01 | 3.40e-17 2.40e-01
+4 | 3.40e-17 2.43e-03 3.19e-01 | 0.00e+00 1.39e-01
+5 | 8.50e-18 4.48e-04 1.83e-01 | 0.00e+00 7.78e-02
+6 | 1.59e-18 8.24e-05 1.03e-01 | 0.00e+00 4.46e-02
+all gaps >= 0: True  all F_k >= E*: True
+Newton on the dual (one linear solve of size N_atoms per step; with CG: pair-cost products), gap before step k:
+0 | median 2.27e-04 95 % 1.91e+00 max 4.70e+00
+1 | median 3.63e-14 95 % 3.18e-03 max 2.06e-02
+2 | median 0.00e+00 95 % 8.16e-09 max 2.87e-07
+3 | median 0.00e+00 95 % 7.08e-15 max 1.74e-14
+4 | median 0.00e+00 95 % 0.00e+00 max 3.48e-14
+5 | median 0.00e+00 95 % 0.00e+00 max 0.00e+00
+6 | median 0.00e+00 95 % 0.00e+00 max 0.00e+00
+7 | median 0.00e+00 95 % 0.00e+00 max 0.00e+00
+
+(b) alkane chains, linear-response problem, Jacobi-preconditioned CG; parameters from t1_chains.out (alkane fit)
+n carbons | variables | CG iterations to 1 % / 0.1 % / 1e-6 in alpha_xx
+4 | 25 | 2 / 3 / 4   cond(D^-1/2 H D^-1/2) = 2.0
+8 | 49 | 2 / 3 / 4   cond(D^-1/2 H D^-1/2) = 2.2
+16 | 97 | 2 / 3 / 4   cond(D^-1/2 H D^-1/2) = 2.4
+32 | 193 | 2 / 2 / 4   cond(D^-1/2 H D^-1/2) = 2.4
+48 | 289 | 2 / 2 / 4   cond(D^-1/2 H D^-1/2) = 2.5

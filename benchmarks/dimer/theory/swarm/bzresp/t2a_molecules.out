@@ -1,0 +1,97 @@
+alpha in A^3 (xx yy zz), dipole e*A, charges e
+HF-like [bare]
+   exact       E  -210.6593  q(heavy) [-0.157]  N-err -0.0000 |dip| 0.408  alpha [0.033 0.033 0.25 ]  iso 0.105
+   pinch       E  -212.2743  q(heavy) [-0.085]  N-err -0.0000 |dip| 0.234  alpha [0.024 0.024 0.517]  iso 0.189
+   BZ T=0 PE   E  -210.6593  q(heavy) [-0.157]  N-err +0.0000 |dip| 0.408  alpha [0.033 0.033 0.25 ]  iso 0.105
+   BZ T=1 PE   E  -210.6593  q(heavy) [-0.157]  N-err +0.0000 |dip| 0.408  alpha [0.033 0.033 0.25 ]  iso 0.105
+   BZ T=2 PE   E  -210.6593  q(heavy) [-0.157]  N-err +0.0000 |dip| 0.408  alpha [0.033 0.033 0.25 ]  iso 0.105
+   BZ T=inf    E  -210.6593  q(heavy) [-0.157]  N-err +0.0000 |dip| 0.408  alpha [0.033 0.033 0.25 ]  iso 0.105
+   BZ T=0 PG   E  -210.6593  q(heavy) [-0.157]  N-err +0.0000 |dip| 0.408  alpha [0.033 0.033 0.25 ]  iso 0.105
+   BZ T=1 PG   E  -210.6593  q(heavy) [-0.157]  N-err +0.0000 |dip| 0.408  alpha [0.033 0.033 0.25 ]  iso 0.105
+   (0s)
+HF-like [scc ]
+   exact       E  -210.5927  q(heavy) [-0.136]  N-err -0.0000 |dip| 0.392  alpha [0.034 0.034 0.233]  iso 0.100
+   pinch       E  -212.2554  q(heavy) [-0.072]  N-err -0.0000 |dip| 0.223  alpha [0.024 0.024 0.474]  iso 0.174
+   BZ T=0 PE   E  -210.5927  q(heavy) [-0.136]  N-err +0.0000 |dip| 0.392  alpha [0.034 0.034 0.233]  iso 0.100
+   BZ T=1 PE   E  -210.5927  q(heavy) [-0.136]  N-err +0.0000 |dip| 0.392  alpha [0.034 0.034 0.233]  iso 0.100
+   BZ T=2 PE   E  -210.5927  q(heavy) [-0.136]  N-err +0.0000 |dip| 0.392  alpha [0.034 0.034 0.233]  iso 0.100
+   BZ T=inf    E  -210.5927  q(heavy) [-0.136]  N-err +0.0000 |dip| 0.392  alpha [0.034 0.034 0.233]  iso 0.100
+   BZ T=0 PG   E  -210.5927  q(heavy) [-0.136]  N-err +0.0000 |dip| 0.392  alpha [0.034 0.034 0.233]  iso 0.100
+   BZ T=1 PG   E  -210.5927  q(heavy) [-0.136]  N-err +0.0000 |dip| 0.392  alpha [0.034 0.034 0.233]  iso 0.100
+   (0s)
+water-like [bare]
+   exact       E  -211.6198  q(heavy) [-0.144]  N-err -0.0000 |dip| 0.449  alpha [0.426 0.089 0.192]  iso 0.236
+   pinch       E  -214.5772  q(heavy) [0.019]  N-err -0.0000 |dip| 0.220  alpha [1.124 0.073 0.559]  iso 0.585
+   BZ T=0 PE   E  -211.6198  q(heavy) [-0.144]  N-err +0.0000 |dip| 0.449  alpha [0.426 0.089 0.192]  iso 0.236
+   BZ T=1 PE   E  -211.6198  q(heavy) [-0.144]  N-err +0.0000 |dip| 0.449  alpha [0.426 0.089 0.192]  iso 0.236
+   BZ T=2 PE   E  -211.6198  q(heavy) [-0.144]  N-err +0.0000 |dip| 0.449  alpha [0.426 0.089 0.192]  iso 0.236
+   BZ T=inf    E  -211.6198  q(heavy) [-0.144]  N-err +0.0000 |dip| 0.449  alpha [0.426 0.089 0.192]  iso 0.236
+   BZ T=0 PG   E  -211.6198  q(heavy) [-0.144]  N-err -0.0003 |dip| 0.449  alpha [0.426 0.089 0.199]  iso 0.238
+   BZ T=1 PG   E  -211.6198  q(heavy) [-0.144]  N-err +0.0000 |dip| 0.449  alpha [0.426 0.089 0.192]  iso 0.236
+   (0s)
+water-like [scc ]
+   exact       E  -211.5975  q(heavy) [-0.127]  N-err -0.0000 |dip| 0.442  alpha [0.401 0.09  0.176]  iso 0.222
+   pinch       E  -214.5768  q(heavy) [0.017]  N-err +0.0000 |dip| 0.221  alpha [0.968 0.073 0.51 ]  iso 0.517
+   BZ T=0 PE   E  -211.5975  q(heavy) [-0.127]  N-err +0.0000 |dip| 0.442  alpha [0.401 0.09  0.176]  iso 0.222
+   BZ T=1 PE   E  -211.5975  q(heavy) [-0.127]  N-err +0.0000 |dip| 0.442  alpha [0.401 0.09  0.176]  iso 0.222
+   BZ T=2 PE   E  -211.5975  q(heavy) [-0.127]  N-err +0.0000 |dip| 0.442  alpha [0.401 0.09  0.176]  iso 0.222
+   BZ T=inf    E  -211.5975  q(heavy) [-0.127]  N-err +0.0000 |dip| 0.442  alpha [0.401 0.09  0.176]  iso 0.222
+   BZ T=0 PG   E  -211.5975  q(heavy) [-0.127]  N-err -0.0002 |dip| 0.442  alpha [0.401 0.09  0.183]  iso 0.224
+   BZ T=1 PG   E  -211.5975  q(heavy) [-0.127]  N-err +0.0000 |dip| 0.442  alpha [0.401 0.09  0.176]  iso 0.222
+   (2s)
+ethylene-like [bare]
+   exact       E  -324.8680  q(heavy) [-0.024 -0.024]  N-err -0.0000 |dip| 0.000  alpha [0.777 0.43  4.283]  iso 1.830
+   pinch       E  -327.7776  q(heavy) [0.148 0.148]  N-err -0.0000 |dip| 0.000  alpha [ 4.037  1.758 11.734]  iso 5.843
+   BZ T=0 PE   E  -324.7373  q(heavy) [-0.026 -0.026]  N-err +0.0136 |dip| 0.000  alpha [0.806 0.433 4.244]  iso 1.828
+   BZ T=1 PE   E  -324.8680  q(heavy) [-0.024 -0.024]  N-err -0.0000 |dip| 0.000  alpha [0.777 0.43  4.283]  iso 1.830
+   BZ T=2 PE   E  -324.8680  q(heavy) [-0.024 -0.024]  N-err +0.0000 |dip| 0.000  alpha [0.777 0.43  4.283]  iso 1.830
+   BZ T=inf    E  -324.8680  q(heavy) [-0.024 -0.024]  N-err +0.0000 |dip| 0.000  alpha [0.777 0.43  4.283]  iso 1.830
+   BZ T=0 PG   E  -324.7373  q(heavy) [-0.032 -0.032]  N-err +0.0884 |dip| 0.000  alpha [0.889 0.461 4.631]  iso 1.994
+   BZ T=1 PG   E  -324.8680  q(heavy) [-0.024 -0.024]  N-err +0.0088 |dip| 0.000  alpha [0.8   0.43  4.245]  iso 1.825
+   (1s)
+ethylene-like [scc ]
+   exact       E  -324.8672  q(heavy) [-0.021 -0.021]  N-err +0.0000 |dip| 0.000  alpha [0.653 0.431 2.693]  iso 1.259
+   pinch       E  -327.7460  q(heavy) [0.127 0.127]  N-err +0.0000 |dip| 0.000  alpha [3.033 1.761 5.382]  iso 3.392
+   BZ T=0 PE   E  -324.7355  q(heavy) [-0.023 -0.023]  N-err +0.0126 |dip| 0.000  alpha [0.678 0.434 2.675]  iso 1.262
+   BZ T=1 PE   E  -324.8672  q(heavy) [-0.021 -0.021]  N-err +0.0000 |dip| 0.000  alpha [0.653 0.431 2.693]  iso 1.259
+   BZ T=2 PE   E  -324.8672  q(heavy) [-0.021 -0.021]  N-err +0.0000 |dip| 0.000  alpha [0.653 0.431 2.693]  iso 1.259
+   BZ T=inf    E  -324.8672  q(heavy) [-0.021 -0.021]  N-err -0.0000 |dip| 0.000  alpha [0.653 0.431 2.693]  iso 1.259
+   BZ T=0 PG   E  -324.7490  q(heavy) [-0.027 -0.027]  N-err +0.0697 |dip| 0.000  alpha [0.757 0.454 2.873]  iso 1.361
+   BZ T=1 PG   E  -324.8675  q(heavy) [-0.021 -0.021]  N-err +0.0083 |dip| 0.000  alpha [0.671 0.431 2.675]  iso 1.259
+   (5s)
+propane-like [bare]
+   exact       E  -562.8871  q(heavy) [0.076 0.024 0.076]  N-err -0.0000 |dip| 0.002  alpha [1.323 1.363 1.351]  iso 1.346
+   pinch       E  -567.1103  q(heavy) [0.092 0.071 0.092]  N-err -0.0000 |dip| 0.006  alpha [ 9.106  5.692 28.206]  iso 14.335
+   BZ T=0 PE   E  -562.5333  q(heavy) [0.068 0.02  0.068]  N-err +0.0241 |dip| 0.031  alpha [ 1.345  1.395 -1.621]  iso 0.373
+   BZ T=1 PE   E  -562.8871  q(heavy) [0.076 0.024 0.076]  N-err -0.0000 |dip| 0.002  alpha [1.323 1.363 1.351]  iso 1.346
+   BZ T=2 PE   E  -562.8871  q(heavy) [0.076 0.024 0.076]  N-err +0.0000 |dip| 0.002  alpha [1.323 1.363 1.351]  iso 1.346
+   BZ T=inf    E  -562.8871  q(heavy) [0.076 0.024 0.076]  N-err -0.0000 |dip| 0.002  alpha [1.323 1.363 1.351]  iso 1.346
+   BZ T=0 PG   E  -562.5333  q(heavy) [0.076 0.023 0.076]  N-err -0.0112 |dip| 0.015  alpha [1.817 1.521 4.468]  iso 2.602
+   BZ T=1 PG   E  -562.8871  q(heavy) [0.076 0.024 0.076]  N-err +0.0041 |dip| 0.006  alpha [1.351 1.388 1.706]  iso 1.482
+   (2s)
+propane-like [scc ]
+   exact       E  -562.8819  q(heavy) [0.072 0.016 0.072]  N-err +0.0000 |dip| 0.002  alpha [1.123 1.151 1.198]  iso 1.157
+   pinch       E  -567.0981  q(heavy) [0.086 0.052 0.086]  N-err +0.0000 |dip| 0.002  alpha [5.26  4.21  9.954]  iso 6.475
+   BZ T=0 PE   E  -562.5283  q(heavy) [0.056 0.015 0.056]  N-err +0.0397 |dip| 0.051  alpha [12.524  1.176 24.113]  iso 12.604
+   BZ T=1 PE   E  -562.8819  q(heavy) [0.072 0.016 0.072]  N-err +0.0000 |dip| 0.002  alpha [1.123 1.151 1.198]  iso 1.157
+   BZ T=2 PE   E  -562.8819  q(heavy) [0.072 0.016 0.072]  N-err -0.0000 |dip| 0.002  alpha [1.123 1.151 1.198]  iso 1.157
+   BZ T=inf    E  -562.8819  q(heavy) [0.072 0.016 0.072]  N-err -0.0000 |dip| 0.002  alpha [1.123 1.151 1.198]  iso 1.157
+   BZ T=0 PG   E  -562.5306  q(heavy) [0.07  0.016 0.07 ]  N-err -0.0017 |dip| 0.007  alpha [1.48  1.279 3.369]  iso 2.043
+   BZ T=1 PG   E  -562.8820  q(heavy) [0.071 0.017 0.071]  N-err +0.0050 |dip| 0.006  alpha [1.146 1.17  1.521]  iso 1.279
+   (179s)
+
+decomposition for water-like, bare (exact at T>=0 for PE): charge flow only (on-site s-p dipole operator off) / on-site only (positions collapsed)
+   charge flow only  exact [0.465 0.    0.277] | pinch [0.868 0.    0.319] | BZ T=0 PE [0.465 0.    0.277] | BZ T=0 PG [0.464 0.    0.278]
+   on-site only      exact [0.169 0.089 0.069] | pinch [0.256 0.073 0.206] | BZ T=0 PE [0.169 0.089 0.069] | BZ T=0 PG [0.169 0.089 0.069]
+
+same decomposition for propane-like, bare
+   charge flow only  exact [2.452 2.399 2.637] | pinch [ 8.073  4.608 27.224] | BZ T=0 [ 2.507  2.418 -0.975] | BZ T=1 [2.452 2.399 2.637]
+   on-site only      exact [0.645 0.554 0.727] | pinch [1.087 1.084 1.08 ] | BZ T=0 [0.616 0.556 0.662] | BZ T=1 [0.645 0.554 0.727]
+
+non-linear response, HF-like and water-like along z, scc: induced dipole / field (A^3)
+   HF-like    exact      F=0.01,0.5,2,5 V/A : [0.233 0.229 0.219 0.2  ]
+   HF-like    pinch      F=0.01,0.5,2,5 V/A : [0.474 0.466 0.442 0.398]
+   HF-like    BZ T=0 PE  F=0.01,0.5,2,5 V/A : [0.233 0.229 0.219 0.2  ]
+   water-like exact      F=0.01,0.5,2,5 V/A : [0.176 0.175 0.172 0.168]
+   water-like pinch      F=0.01,0.5,2,5 V/A : [0.51  0.501 0.474 0.427]
+   water-like BZ T=0 PE  F=0.01,0.5,2,5 V/A : [0.176 0.175 0.172 0.168]

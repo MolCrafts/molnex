@@ -24,6 +24,7 @@ from collections.abc import Sequence
 import numpy as np
 import torch
 from molpy import Frame
+from molpy.protocols import FrameLike, borrow_frame
 
 from molix.data.collate import ATOMIC_NUMBER_COLUMNS, GRAPH_LEAF
 from molix.data.dataset import BaseDataset
@@ -143,8 +144,9 @@ class LeastSquaresDress:
         labels: list[float] = []
         for index in range(len(dataset)):
             record = dataset[index]
-            frames = [record] if isinstance(record, Frame) else list(record)
-            for frame in frames:
+            frames = [record] if isinstance(record, (Frame, FrameLike)) else list(record)
+            for item in frames:
+                frame = borrow_frame(item) if isinstance(item, (Frame, FrameLike)) else item
                 atoms = frame["atoms"]
                 name = next((c for c in ATOMIC_NUMBER_COLUMNS if c in atoms), None)
                 if name is None:

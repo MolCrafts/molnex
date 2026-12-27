@@ -610,10 +610,7 @@ molix.export (one module per format: aoti.package / load / custom_op_namespaces)
 csrc/ (native op libraries: molix/, equivariance/) ─→ interface/: runtime/ (format loaders, engine-free) ← lammps/ (pair_style molnex)
 ```
 
-One documented exception to the one-way rule: `molix.ff_export` imports
-`molpot.ir` (`PotentialIR`, `NonbondedScaling.triple`) and
-`molpot.forcefield.container.ForceField` to write LAMMPS / OpenMM files —
-the only `molix → molpot` edge, recorded in `.claude/notes/architecture.md`.
+Static force-field files and MD engine inputs are written by MolPy I/O.
 
 Notes on cross-package edges (verified against imports):
 - `molzoo` consumes `molrep.embedding` / `molrep.interaction.product` /

@@ -135,8 +135,8 @@ dm = DataModule(train_ds, val_ds, batch_tasks=[ff.neighbor_list(), TotalCharge()
 ```
 
 `ff.neighbor_list()` returns the `NeighborList` at the largest radius among the
-pair terms that will run — see [Force-field export](ff-export.md) for the `pbc`
-switch and the case it deliberately refuses.
+pair terms that will run. Pass `pbc=False` for open boundaries. Open Coulomb
+without a cutoff requires every pair.
 
 ## Minimal Custom DataModule
 

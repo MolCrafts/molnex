@@ -40,6 +40,6 @@ Each package follows the same documentation shape:
 - Build a potential: [MolPot Build a Potential](molpot/tutorials/build-a-potential.md)
 - Class-I force field: [Class-I ForceField](molpot/tutorials/class-i-forcefield.md)
 - Units (pint): [Molix Units](molix/user-guide/units.md)
-- Export to LAMMPS: [Force-field export](molix/user-guide/ff-export.md)
+- Export to LAMMPS: [Typed systems and MolPy I/O](molpot/user-guide/forcefield-system.md)
 - Use MolZoo encoders: [MolZoo Tutorial](molzoo/tutorials/index.md)
 - Look up Python objects: [API Reference](api/index.md)

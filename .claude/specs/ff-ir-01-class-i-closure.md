@@ -126,13 +126,12 @@ Each fix has a regression test that failed before and passes after.
    LAMMPS standard: the kernel is LAMMPS's un-halved `K(χ−χ0)²` with `K` stored
    as LAMMPS writes it, and GROMACS funct 2 maps `K = k_ξ/2`. A test prices a
    LAMMPS-read improper against the LAMMPS manual's `K(χ−χ0)²`.
-4. **Export of impropers** (`molnex src/molix/ff_export/`). The LAMMPS adapter
-   recorded any periodic improper as cvff; it now maps exactly (one non-zero
-   term, phase 0/π → `d = ±1`) or raises `UnsupportedTermError`. The LAMMPS deck
-   writer silently omitted improper energy (F25 note); `write_settings` now
-   refuses a field with non-zero improper force constants on a system with
-   impropers. molrs's LAMMPS writer gained the canonical `dihedral periodic`
-   (written as `fourier`).
+4. **Export of impropers.** In the original Class-I export project the
+   MolIx adapter guarded against losing improper energy. That adapter
+   was removed in November 2026. Native `impropers` rows and their
+   endpoint order travel in the shared Frame passed directly to `molpy.io`.
+   Test an engine mapping against its own improper convention. The
+   LAMMPS writer maps canonical proper `dihedral periodic` to `fourier`.
 
 ## Phases
 

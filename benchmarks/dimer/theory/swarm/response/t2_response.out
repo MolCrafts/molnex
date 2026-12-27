@@ -1,0 +1,42 @@
+alpha in A^3 (diagonal xx yy zz), dipole in e*A, charges in e.  bare = no Coulomb; scc = Gaussian-charge monopole Coulomb with self-energy
+HF-like [bare]
+   exact  E  -210.6593  q(heavy) [-0.157]  |dip| 0.408  alpha [0.033 0.033 0.25 ]  iso 0.105
+   pinch  E  -212.2743  q(heavy) [-0.085]  |dip| 0.234  alpha [0.024 0.024 0.517]  iso 0.189
+   bond   E  -212.2743  q(heavy) [-0.085]  |dip| 0.234  alpha [0.024 0.024 0.517]  iso 0.189
+HF-like [scc ]
+   exact  E  -210.5927  q(heavy) [-0.136]  |dip| 0.392  alpha [0.034 0.034 0.233]  iso 0.100
+   pinch  E  -212.2554  q(heavy) [-0.072]  |dip| 0.223  alpha [0.024 0.024 0.474]  iso 0.174
+   bond   E  -212.2554  q(heavy) [-0.072]  |dip| 0.223  alpha [0.024 0.024 0.474]  iso 0.174
+water-like [bare]
+   exact  E  -211.6198  q(heavy) [-0.144]  |dip| 0.449  alpha [0.426 0.089 0.192]  iso 0.236
+   pinch  E  -214.5772  q(heavy) [0.019]  |dip| 0.220  alpha [1.124 0.073 0.559]  iso 0.585
+   bond   E  -214.5772  q(heavy) [0.019]  |dip| 0.220  alpha [1.04  0.073 0.559]  iso 0.557
+water-like [scc ]
+   exact  E  -211.5975  q(heavy) [-0.127]  |dip| 0.442  alpha [0.401 0.09  0.176]  iso 0.222
+   pinch  E  -214.5768  q(heavy) [0.017]  |dip| 0.221  alpha [0.968 0.073 0.51 ]  iso 0.517
+   bond   E  -214.5768  q(heavy) [0.017]  |dip| 0.221  alpha [0.904 0.073 0.51 ]  iso 0.496
+ethylene-like [bare]
+   exact  E  -324.8680  q(heavy) [-0.024 -0.024]  |dip| 0.000  alpha [0.777 0.43  4.283]  iso 1.830
+   pinch  E  -327.7776  q(heavy) [0.148 0.148]  |dip| 0.000  alpha [ 4.037  1.758 11.734]  iso 5.843
+   bond   E  -327.0961  q(heavy) [-0.009 -0.009]  |dip| 0.000  alpha [0.92  1.826 4.143]  iso 2.296
+ethylene-like [scc ]
+   exact  E  -324.8672  q(heavy) [-0.021 -0.021]  |dip| 0.000  alpha [0.653 0.431 2.693]  iso 1.259
+   pinch  E  -327.7460  q(heavy) [0.127 0.127]  |dip| 0.000  alpha [3.033 1.761 5.382]  iso 3.392
+   bond   E  -327.0960  q(heavy) [-0.008 -0.008]  |dip| 0.000  alpha [0.802 1.826 2.717]  iso 1.782
+propane-like [bare]
+   exact  E  -562.8871  q(heavy) [0.076 0.024 0.076]  |dip| 0.002  alpha [1.323 1.363 1.351]  iso 1.346
+   pinch  E  -567.1103  q(heavy) [0.092 0.071 0.092]  |dip| 0.006  alpha [ 9.106  5.692 28.206]  iso 14.335
+   bond   E  -567.0505  q(heavy) [0.076 0.02  0.076]  |dip| 0.000  alpha [1.482 1.492 1.524]  iso 1.499
+propane-like [scc ]
+   exact  E  -562.8819  q(heavy) [0.072 0.016 0.072]  |dip| 0.002  alpha [1.123 1.151 1.198]  iso 1.157
+   pinch  E  -567.0981  q(heavy) [0.086 0.052 0.086]  |dip| 0.002  alpha [5.26  4.21  9.954]  iso 6.475
+   bond   E  -567.0456  q(heavy) [0.071 0.013 0.071]  |dip| 0.001  alpha [1.314 1.319 1.398]  iso 1.344
+
+decomposition for water-like, bare: on-site s-p dipole switched off (charge flow only) / positions collapsed (on-site polarisation only)
+   charge flow only  exact [0.465 0.    0.277] | pinch [0.868 0.    0.319] | bond [0.817 0.    0.319]
+   on-site only      exact [0.169 0.089 0.069] | pinch [0.256 0.073 0.206] | bond [0.252 0.073 0.206]
+
+non-linear response (saturation), HF-like along the bond, scc: induced dipole / field
+   exact  F=0.01,0.5,2,5 V/A : [0.233 0.229 0.219 0.2  ]
+   pinch  F=0.01,0.5,2,5 V/A : [0.474 0.466 0.442 0.398]
+   bond   F=0.01,0.5,2,5 V/A : [0.474 0.466 0.442 0.398]

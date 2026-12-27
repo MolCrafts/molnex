@@ -1,0 +1,22 @@
+
+water-like + HF-like: common gap [-14.10, 3.16], mu = -6.33; exact monomer alpha_zz sum: bare 0.442, scc 0.409
+   fragment compressibilities dN/dmu (e/eV) at this mu:  T=0 A +0.00e+00 B +8.88e-14  T=1 A +0.00e+00 B +8.88e-14  T=2 A +0.00e+00 B +8.88e-14
+   [bare]  R(A)   charge on A (e): exact | pinch | BZ T=0 | T=1 | T=2        alpha_RR (A^3): exact | pinch | BZ T=0 | T=1 | T=2
+             10   +0.00000 | +0.15532 | -0.00000 | -0.00000 | -0.000000           0.442 |    117.937 |      0.442 |     0.442 |    0.4420
+             20   +0.00000 | +0.15532 | -0.00000 | -0.00000 | -0.000000           0.442 |    461.352 |      0.442 |     0.442 |    0.4420
+             50   +0.00000 | +0.15532 | -0.00000 | -0.00000 | -0.000000           0.442 |   2850.999 |      0.442 |     0.442 |    0.4420
+            200   +0.00000 | +0.15532 | -0.00000 | -0.00000 | -0.000000           0.442 |  45383.103 |      0.442 |     0.442 |    0.4420
+   [scc: Gaussian-charge Coulomb with self-energy]
+             10   charge on A: exact +0.00000 | pinch +0.04991 | BZ T=1 -0.00000 | T=2 -0.000000     alpha_RR: exact 0.409 | pinch 43.124 | BZ T=1 0.409 | T=2 0.4094   (1s)
+             50   charge on A: exact +0.00000 | pinch +0.04663 | BZ T=1 -0.00000 | T=2 -0.000000     alpha_RR: exact 0.409 | pinch 973.862 | BZ T=1 0.409 | T=2 0.4093   (1s)
+
+hexane-like + ethylene-like: common gap [-14.59, -7.61], mu = -11.45; exact monomer alpha_zz sum: bare 7.022, scc 5.217
+   fragment compressibilities dN/dmu (e/eV) at this mu:  T=0 A +6.99e-02 B +7.98e-03  T=1 A +4.97e-04 B +0.00e+00  T=2 A +2.05e-06 B +8.88e-14
+   [bare]  R(A)   charge on A (e): exact | pinch | BZ T=0 | T=1 | T=2        alpha_RR (A^3): exact | pinch | BZ T=0 | T=1 | T=2
+             10   +0.00000 | -0.45263 | -0.09052 | -0.00069 | -0.000003           7.022 |   1236.511 |     37.478 |     7.198 |    7.0222
+             20   +0.00000 | -0.45263 | -0.09052 | -0.00069 | -0.000003           7.022 |   4333.200 |    121.626 |     7.734 |    7.0244
+             50   +0.00000 | -0.45263 | -0.09052 | -0.00069 | -0.000003           7.022 |  26009.810 |    710.640 |    11.489 |    7.0400
+            200   +0.00000 | -0.45263 | -0.09052 | -0.00069 | -0.000003           7.022 | 413028.093 |  11220.755 |    78.476 |    7.3171
+   [scc: Gaussian-charge Coulomb with self-energy]
+             10   charge on A: exact +0.00000 | pinch -0.04730 | BZ T=1 -0.00075 | T=2 -0.000003     alpha_RR: exact 5.262 | pinch 153.581 | BZ T=1 5.438 | T=2 5.2626   (18s)
+             50   charge on A: exact -0.00000 | pinch -0.03904 | BZ T=1 -0.00075 | T=2 -0.000003     alpha_RR: exact 5.218 | pinch 2521.990 | BZ T=1 9.721 | T=2 5.2365   (17s)

@@ -28,7 +28,6 @@ nav = [
             { "Data Modules" = "molix/user-guide/data-modules.md" },
             { "Molecular Dynamics" = "molix/user-guide/md.md" },
             { "Units" = "molix/user-guide/units.md" },
-            { "Force-field export" = "molix/user-guide/ff-export.md" },
             { "Profiling" = "molix/user-guide/profiling.md" }
         ]},
         { "Explanation" = [
@@ -59,6 +58,7 @@ nav = [
         { "User Guide" = [
             { "Components" = "molpot/user-guide/components.md" },
             { "ForceField" = "molpot/user-guide/forcefield.md" },
+            { "体系级力场与 MolPy I/O" = "molpot/user-guide/forcefield-system.md" },
             { "Gradients and Forces" = "molpot/user-guide/gradients.md" }
         ]},
         { "Explanation" = [
@@ -77,6 +77,7 @@ nav = [
             { "MACE-MatPES Spec" = "molzoo/specs/mace_matpes.md" },
             { "MACEOMol Spec" = "molzoo/specs/mace_omol.md" },
             { "PiNet2 Spec" = "molzoo/specs/pinet2.md" },
+            { "Presto Spec" = "molzoo/specs/presto.md" },
             { "Rondo Spec" = "molzoo/specs/rondo.md" }
         ]}
     ]},

@@ -1,0 +1,11 @@
+== ethylene twist: atom blocks (LM-1a) vs united-atom CH2 blocks (LM-1u) ==
+ phi   dE_exact  dE_LM1a  dE_LM1u   abs.err LM1a  LM1u   (half-values = spinless convention of the task statement)
+    0    0.0000   0.0000   0.0000     -4.6370  -0.5752   (0.000 0.000 0.000)
+   15    0.0773   0.0361   0.0727     -4.6782  -0.5798   (0.039 0.018 0.036)
+   30    0.3070   0.1381   0.2888     -4.8059  -0.5934   (0.153 0.069 0.144)
+   45    0.6824   0.2866   0.6416     -5.0328  -0.6160   (0.341 0.143 0.321)
+   60    1.1923   0.4490   1.1202     -5.3803  -0.6473   (0.596 0.224 0.560)
+   75    1.8197   0.5797   1.7091     -5.8771  -0.6858   (0.910 0.290 0.855)
+   90    2.5415   0.6308   2.1590     -6.5476  -0.9577   (1.271 0.315 1.080)
+== butadiene C4H6 (22e), torsion about central C-C (conjugation loss), sp model ==
+ tau   dE_exact  dE_LM1a  dE_LM1u  dE_LM2(bond-fragments, atom blocks)  abs.err LM1a LM1u LM2

@@ -1,0 +1,47 @@
+A. concavity of E_T in the on-site potentials at fixed mid-gap mu.  Eigenvalues of d2E/dV dV (e/eV); concave <=> max <= 0
+   'scalar' = one potential per atom (chi = dn/dv);  'matrix' = all symmetric on-site components.  V0 = 0 and V0 = random symmetric blocks (sigma 0.5 eV)
+water-like (3 atoms, 12 on-site components)
+   exact     V=0: scalar min -0.0834 max +0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) +0.0000, max eig(J chi J - J) -1.755 eV
+             V=rand: scalar min -0.0838 max -0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -1.756 eV
+   BZ T=0    V=0: scalar min -0.0834 max +0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -1.755 eV
+             V=rand: scalar min -0.0838 max +0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) +0.0000, max eig(J chi J - J) -1.756 eV
+   BZ T=1    V=0: scalar min -0.0834 max -0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -1.755 eV
+             V=rand: scalar min -0.0838 max +0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) +0.0000, max eig(J chi J - J) -1.756 eV
+   BZ T=2    V=0: scalar min -0.0834 max -0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -1.755 eV
+             V=rand: scalar min -0.0838 max +0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) +0.0000, max eig(J chi J - J) -1.756 eV
+ethylene-like (6 atoms, 24 on-site components)
+   exact     V=0: scalar min -0.4098 max -0.00000 (#pos 0) matrix max -0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.182 eV
+             V=rand: scalar min -0.4084 max +0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) +0.0000, max eig(J chi J - J) -0.182 eV
+   BZ T=0    V=0: scalar min -0.4098 max -0.00134 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) -0.0340, max eig(J chi J - J) -0.182 eV
+             V=rand: scalar min -0.2785 max +0.07039 (#pos 1) matrix max +0.1189 (#pos 1) | max Re eig(chi J) +1.9618, max eig(J chi J - J) +42.257 eV
+   BZ T=1    V=0: scalar min -0.4098 max -0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.182 eV
+             V=rand: scalar min -0.4084 max -0.00000 (#pos 0) matrix max -0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.182 eV
+   BZ T=2    V=0: scalar min -0.4098 max -0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.182 eV
+             V=rand: scalar min -0.4084 max +0.00000 (#pos 0) matrix max -0.0000 (#pos 0) | max Re eig(chi J) +0.0000, max eig(J chi J - J) -0.182 eV
+propane-like (11 atoms, 38 on-site components)
+   exact     V=0: scalar min -0.2017 max -0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.111 eV
+             V=rand: scalar min -0.2015 max -0.00000 (#pos 0) matrix max -0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.111 eV
+   BZ T=0    V=0: scalar min -0.1874 max +0.00891 (#pos 2) matrix max +0.0260 (#pos 2) | max Re eig(chi J) +0.5410, max eig(J chi J - J) -0.110 eV
+             V=rand: scalar min -0.1837 max +0.09877 (#pos 1) matrix max +0.1612 (#pos 2) | max Re eig(chi J) +1.9623, max eig(J chi J - J) +53.847 eV
+   BZ T=1    V=0: scalar min -0.2017 max -0.00000 (#pos 0) matrix max -0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.111 eV
+             V=rand: scalar min -0.2015 max -0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.111 eV
+   BZ T=2    V=0: scalar min -0.2017 max +0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) +0.0000, max eig(J chi J - J) -0.111 eV
+             V=rand: scalar min -0.2015 max -0.00000 (#pos 0) matrix max -0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.111 eV
+hexane-like (20 atoms, 74 on-site components)
+   exact     V=0: scalar min -0.2119 max -0.00000 (#pos 0) matrix max -0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.108 eV
+             V=rand: scalar min -0.2108 max +0.00000 (#pos 0)  | max Re eig(chi J) +0.0000, max eig(J chi J - J) -0.108 eV
+   BZ T=0    V=0: scalar min -0.2102 max +0.00597 (#pos 2) matrix max +0.0260 (#pos 2) | max Re eig(chi J) +0.2823, max eig(J chi J - J) -0.108 eV
+             V=rand: scalar min -0.2099 max +0.22067 (#pos 1)  | max Re eig(chi J) +3.1484, max eig(J chi J - J) +116.673 eV
+   BZ T=1    V=0: scalar min -0.2119 max +0.00004 (#pos 1) matrix max +0.0000 (#pos 1) | max Re eig(chi J) +0.0036, max eig(J chi J - J) -0.108 eV
+             V=rand: scalar min -0.2106 max +0.00034 (#pos 1)  | max Re eig(chi J) +0.0312, max eig(J chi J - J) -0.108 eV
+   BZ T=2    V=0: scalar min -0.2119 max -0.00000 (#pos 0) matrix max -0.0000 (#pos 0) | max Re eig(chi J) -0.0000, max eig(J chi J - J) -0.108 eV
+             V=rand: scalar min -0.2108 max +0.00000 (#pos 1)  | max Re eig(chi J) +0.0003, max eig(J chi J - J) -0.108 eV
+pi chain 12 (12 atoms, 12 on-site components)
+   exact     V=0: scalar min -0.4028 max +0.00000 (#pos 0) matrix max +0.0000 (#pos 0) | max Re eig(chi J) +0.0000, max eig(J chi J - J) -0.030 eV
+             V=rand: scalar min -0.3959 max +0.00000 (#pos 0)  | max Re eig(chi J) +0.0000, max eig(J chi J - J) -0.030 eV
+   BZ T=0    V=0: scalar min -0.3358 max -0.04978 (#pos 0) matrix max -0.0498 (#pos 0) | max Re eig(chi J) -0.0081, max eig(J chi J - J) -0.030 eV
+             V=rand: scalar min -0.3355 max -0.04928 (#pos 0)  | max Re eig(chi J) -0.0080, max eig(J chi J - J) -0.030 eV
+   BZ T=1    V=0: scalar min -0.3829 max -0.03598 (#pos 0) matrix max -0.0360 (#pos 0) | max Re eig(chi J) -0.0082, max eig(J chi J - J) -0.030 eV
+             V=rand: scalar min -0.3787 max -0.03584 (#pos 0)  | max Re eig(chi J) -0.0081, max eig(J chi J - J) -0.030 eV
+   BZ T=2    V=0: scalar min -0.4061 max -0.02552 (#pos 0) matrix max -0.0255 (#pos 0) | max Re eig(chi J) -0.0065, max eig(J chi J - J) -0.030 eV
+             V=rand: scalar min -0.3981 max -0.02613 (#pos 0)  | max Re eig(chi J) -0.0065, max eig(J chi J - J) -0.030 eV

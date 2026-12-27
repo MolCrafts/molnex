@@ -131,6 +131,16 @@ class TestFromForcefield:
         assert pots["bond:harmonic"].has_table and not pots["angle:harmonic"].has_table
         assert pots["pair:lj/cut"].cutoff == 9.0
 
+    def test_uses_the_forcefield_held_by_a_protocol_provider(self):
+        ff = _forcefield()
+
+        class Model:
+            def __molpy_forcefield__(self):
+                return ff
+
+        ff.get_style("pair", "lj/cut").set(cutoff=11.0)
+        assert Potentials.from_forcefield(Model())["pair:lj/cut"].cutoff == 11.0
+
     def test_an_unregistered_style_is_refused(self):
         ff = _forcefield()
         ff.def_style("pair", "exp6/pol")

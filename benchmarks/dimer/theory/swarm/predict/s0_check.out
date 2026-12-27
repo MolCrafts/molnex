@@ -1,0 +1,93 @@
+=== mu = -9.0
+ethylene     n=12 npar= 56 HOMO -10.550 LUMO -7.450 Eex -239.6795  E_atom-Eex -6.4765 eV (nit 17, gmax 4e-16)
+   tau 1e-01  E_bond-Eex -0.087002 eV  nit  10 gmax 2e-14  lam_min 1.6532 cond(Lam) 1.2e+01 |Lam|_F 33.76  hess eig min 1.4e-03 max 1.1e+00 cond 8.2e+02  0.01s
+   tau 1e-02  E_bond-Eex -0.020248 eV  nit  13 gmax 1e-11  lam_min 1.5600 cond(Lam) 1.4e+01 |Lam|_F 36.42  hess eig min 1.5e-04 max 1.3e+00 cond 8.5e+03  0.01s
+   tau 1e-03  E_bond-Eex -0.002080 eV  nit  17 gmax 2e-13  lam_min 0.5801 cond(Lam) 4.0e+01 |Lam|_F 39.31  hess eig min 1.5e-05 max 1.8e+00 cond 1.2e+05  0.01s
+   tau 1e-04  E_bond-Eex -0.000179 eV  nit  22 gmax 7e-14  lam_min 0.1112 cond(Lam) 2.1e+02 |Lam|_F 40.09  hess eig min 1.5e-06 max 7.3e+00 cond 4.8e+06  0.01s
+   tau 1e-05  E_bond-Eex -0.000030 eV  nit  27 gmax 3e-13  lam_min 0.0141 cond(Lam) 1.7e+03 |Lam|_F 40.25  hess eig min 1.5e-07 max 4.7e+01 cond 3.0e+08  0.01s
+butadiene    n=22 npar=118 HOMO -10.029 LUMO -7.971 Eex -433.7436  E_atom-Eex -11.4172 eV (nit 39, gmax 7e-16)
+   tau 1e-01  E_bond-Eex -0.377847 eV  nit  12 gmax 3e-13  lam_min 0.7353 cond(Lam) 2.8e+01 |Lam|_F 45.62  hess eig min 1.6e-03 max 1.5e+00 cond 9.2e+02  0.07s
+   tau 1e-02  E_bond-Eex -0.102611 eV  nit  18 gmax 9e-12  lam_min 0.1210 cond(Lam) 1.9e+02 |Lam|_F 50.54  hess eig min 4.9e-04 max 7.3e+00 cond 1.5e+04  0.05s
+   tau 1e-03  E_bond-Eex -0.044306 eV  nit  24 gmax 9e-15  lam_min 0.0131 cond(Lam) 1.9e+03 |Lam|_F 54.34  hess eig min 3.6e-04 max 6.5e+01 cond 1.8e+05  0.06s
+   tau 1e-04  E_bond-Eex -0.039415 eV  nit  31 gmax 4e-13  lam_min 0.0013 cond(Lam) 1.9e+04 |Lam|_F 54.90  hess eig min 3.1e-04 max 6.4e+02 cond 2.1e+06  0.09s
+   tau 1e-05  E_bond-Eex -0.039040 eV  nit  39 gmax 6e-12  lam_min 0.0001 cond(Lam) 1.9e+05 |Lam|_F 54.94  hess eig min 3.0e-04 max 6.4e+03 cond 2.1e+07  0.09s
+propene      n=18 npar= 92 HOMO -10.592 LUMO -7.555 Eex -363.1946  E_atom-Eex -8.8424 eV (nit 36, gmax 7e-16)
+   tau 1e-01  E_bond-Eex -0.212704 eV  nit  10 gmax 3e-10  lam_min 1.4081 cond(Lam) 1.5e+01 |Lam|_F 42.52  hess eig min 1.6e-03 max 1.1e+00 cond 7.0e+02  0.04s
+   tau 1e-02  E_bond-Eex -0.041572 eV  nit  16 gmax 8e-11  lam_min 0.7742 cond(Lam) 3.1e+01 |Lam|_F 47.23  hess eig min 4.9e-04 max 1.7e+00 cond 3.4e+03  0.03s
+   tau 1e-03  E_bond-Eex -0.005737 eV  nit  23 gmax 1e-14  lam_min 0.3501 cond(Lam) 7.2e+01 |Lam|_F 50.93  hess eig min 2.2e-04 max 3.1e+00 cond 1.4e+04  0.05s
+   tau 1e-04  E_bond-Eex -0.002844 eV  nit  28 gmax 5e-14  lam_min 0.0467 cond(Lam) 5.5e+02 |Lam|_F 51.78  hess eig min 7.8e-05 max 2.1e+01 cond 2.7e+05  0.05s
+   tau 1e-05  E_bond-Eex -0.002663 eV  nit  35 gmax 1e-10  lam_min 0.0039 cond(Lam) 6.5e+03 |Lam|_F 51.88  hess eig min 2.6e-05 max 2.0e+02 cond 7.6e+06  0.07s
+formaldehyde n=10 npar= 46 HOMO -13.975 LUMO -8.359 Eex -250.0897  E_atom-Eex -4.6164 eV (nit 36, gmax 3e-16)
+   tau 1e-01  E_bond-Eex -0.014733 eV  nit  11 gmax 5e-11  lam_min 0.7484 cond(Lam) 3.4e+01 |Lam|_F 35.40  hess eig min 9.5e-04 max 1.4e+00 cond 1.5e+03  0.01s
+   tau 1e-02  E_bond-Eex -0.000149 eV  nit  15 gmax 3e-11  lam_min 0.6507 cond(Lam) 3.9e+01 |Lam|_F 35.19  hess eig min 9.6e-05 max 1.8e+00 cond 1.9e+04  0.01s
+   tau 1e-03  E_bond-Eex -0.000001 eV  nit  18 gmax 1e-14  lam_min 0.6416 cond(Lam) 3.9e+01 |Lam|_F 35.17  hess eig min 9.6e-06 max 1.8e+00 cond 1.9e+05  0.01s
+   tau 1e-04  E_bond-Eex -0.000000 eV  nit  19 gmax 1e-11  lam_min 0.6407 cond(Lam) 3.9e+01 |Lam|_F 35.16  hess eig min 9.6e-07 max 1.9e+00 cond 1.9e+06  0.01s
+   tau 1e-05  E_bond-Eex -0.000000 eV  nit  21 gmax 1e-15  lam_min 0.6406 cond(Lam) 3.9e+01 |Lam|_F 35.16  hess eig min 9.6e-08 max 1.9e+00 cond 1.9e+07  0.01s
+methanol     n=12 npar= 56 HOMO -13.986 LUMO -6.682 Eex -296.5953  E_atom-Eex -7.8068 eV (nit 25, gmax 1e-10)
+   tau 1e-01  E_bond-Eex -0.062013 eV  nit  13 gmax 2e-12  lam_min 2.2587 cond(Lam) 1.1e+01 |Lam|_F 38.78  hess eig min 2.0e-03 max 6.4e-01 cond 3.2e+02  0.01s
+   tau 1e-02  E_bond-Eex -0.009517 eV  nit  17 gmax 6e-10  lam_min 1.1955 cond(Lam) 2.1e+01 |Lam|_F 39.97  hess eig min 2.7e-04 max 1.1e+00 cond 4.0e+03  0.01s
+   tau 1e-03  E_bond-Eex -0.000506 eV  nit  22 gmax 5e-11  lam_min 0.5080 cond(Lam) 5.1e+01 |Lam|_F 41.35  hess eig min 4.0e-05 max 2.2e+00 cond 5.6e+04  0.01s
+   tau 1e-04  E_bond-Eex -0.000010 eV  nit  26 gmax 2e-13  lam_min 0.3436 cond(Lam) 7.6e+01 |Lam|_F 41.80  hess eig min 4.4e-06 max 3.2e+00 cond 7.2e+05  0.01s
+   tau 1e-05  E_bond-Eex -0.000000 eV  nit  28 gmax 3e-10  lam_min 0.3205 cond(Lam) 8.2e+01 |Lam|_F 41.86  hess eig min 4.5e-07 max 3.4e+00 cond 7.5e+06  0.02s
+polyene8     n=42 npar=242 HOMO -9.657 LUMO -8.343 Eex -821.9541  E_atom-Eex -21.9991 eV (nit 37, gmax 4e-16)
+   tau 1e-01  E_bond-Eex -1.372113 eV  nit  11 gmax 3e-12  lam_min 0.5826 cond(Lam) 3.6e+01 |Lam|_F 62.78  hess eig min 1.7e-03 max 1.7e+00 cond 1.0e+03  0.46s
+   tau 1e-02  E_bond-Eex -0.893241 eV  nit  20 gmax 4e-14  lam_min 0.0690 cond(Lam) 3.3e+02 |Lam|_F 68.97  hess eig min 4.0e-04 max 1.1e+01 cond 2.7e+04  0.49s
+   tau 1e-03  E_bond-Eex -0.801358 eV  nit  29 gmax 6e-14  lam_min 0.0070 cond(Lam) 3.5e+03 |Lam|_F 72.80  hess eig min 2.4e-04 max 1.0e+02 cond 4.3e+05  0.73s
+   tau 1e-04  E_bond-Eex -0.794405 eV  nit  37 gmax 2e-11  lam_min 0.0007 cond(Lam) 3.5e+04 |Lam|_F 73.31  hess eig min 2.2e-04 max 1.0e+03 cond 4.7e+06  0.89s
+   tau 1e-05  E_bond-Eex -0.793999 eV  nit  43 gmax 4e-10  lam_min 0.0001 cond(Lam) 3.5e+05 |Lam|_F 73.35  hess eig min 2.2e-04 max 1.0e+04 cond 4.7e+07  1.04s
+alkane6      n=38 npar=210 HOMO -14.370 LUMO -5.107 Eex -784.2882  E_atom-Eex -18.0694 eV (nit 18, gmax 4e-15)
+   tau 1e-01  E_bond-Eex -0.597516 eV  nit  11 gmax 2e-12  lam_min 4.0189 cond(Lam) 5.5e+00 |Lam|_F 63.16  hess eig min 2.2e-03 max 3.7e-01 cond 1.7e+02  0.18s
+   tau 1e-02  E_bond-Eex -0.225796 eV  nit  18 gmax 4e-15  lam_min 1.2723 cond(Lam) 1.9e+01 |Lam|_F 70.15  hess eig min 5.7e-04 max 8.1e-01 cond 1.4e+03  0.25s
+   tau 1e-03  E_bond-Eex -0.136240 eV  nit  23 gmax 7e-14  lam_min 0.1273 cond(Lam) 2.0e+02 |Lam|_F 74.87  hess eig min 2.3e-04 max 5.4e+00 cond 2.4e+04  0.32s
+   tau 1e-04  E_bond-Eex -0.127609 eV  nit  29 gmax 3e-13  lam_min 0.0156 cond(Lam) 1.7e+03 |Lam|_F 75.82  hess eig min 1.3e-04 max 4.3e+01 cond 3.3e+05  0.40s
+   tau 1e-05  E_bond-Eex -0.127100 eV  nit  35 gmax 3e-12  lam_min 0.0010 cond(Lam) 2.6e+04 |Lam|_F 75.94  hess eig min 1.2e-04 max 3.3e+02 cond 2.7e+06  0.47s
+=== mu = -9.3
+ethylene     n=12 npar= 56 HOMO -10.550 LUMO -7.450 Eex -239.6795  E_atom-Eex -5.7645 eV (nit 17, gmax 4e-16)
+   tau 1e-01  E_bond-Eex -0.087910 eV  nit  12 gmax 1e-12  lam_min 1.3540 cond(Lam) 1.5e+01 |Lam|_F 33.50  hess eig min 1.4e-03 max 1.2e+00 cond 8.8e+02  0.01s
+   tau 1e-02  E_bond-Eex -0.019941 eV  nit  15 gmax 1e-11  lam_min 1.2600 cond(Lam) 1.7e+01 |Lam|_F 36.30  hess eig min 1.5e-04 max 1.4e+00 cond 9.2e+03  0.01s
+   tau 1e-03  E_bond-Eex -0.001833 eV  nit  19 gmax 3e-14  lam_min 0.6156 cond(Lam) 3.7e+01 |Lam|_F 39.24  hess eig min 1.5e-05 max 1.7e+00 cond 1.1e+05  0.01s
+   tau 1e-04  E_bond-Eex -0.000106 eV  nit  23 gmax 1e-12  lam_min 0.1576 cond(Lam) 1.5e+02 |Lam|_F 40.00  hess eig min 1.5e-06 max 5.4e+00 cond 3.6e+06  0.01s
+   tau 1e-05  E_bond-Eex -0.000004 eV  nit  28 gmax 3e-14  lam_min 0.0588 cond(Lam) 4.0e+02 |Lam|_F 40.17  hess eig min 1.5e-07 max 1.3e+01 cond 8.5e+07  0.02s
+butadiene    n=22 npar=118 HOMO -10.029 LUMO -7.971 Eex -433.7436  E_atom-Eex -10.3978 eV (nit 26, gmax 2e-14)
+   tau 1e-01  E_bond-Eex -0.386288 eV  nit  12 gmax 2e-13  lam_min 0.6975 cond(Lam) 2.9e+01 |Lam|_F 45.30  hess eig min 1.6e-03 max 1.6e+00 cond 9.7e+02  0.05s
+   tau 1e-02  E_bond-Eex -0.108084 eV  nit  19 gmax 2e-14  lam_min 0.1145 cond(Lam) 2.0e+02 |Lam|_F 50.43  hess eig min 4.9e-04 max 7.7e+00 cond 1.6e+04  0.04s
+   tau 1e-03  E_bond-Eex -0.049436 eV  nit  25 gmax 6e-14  lam_min 0.0116 cond(Lam) 2.1e+03 |Lam|_F 54.32  hess eig min 3.6e-04 max 6.7e+01 cond 1.8e+05  0.06s
+   tau 1e-04  E_bond-Eex -0.044628 eV  nit  33 gmax 7e-10  lam_min 0.0008 cond(Lam) 3.1e+04 |Lam|_F 54.87  hess eig min 3.1e-04 max 6.1e+02 cond 2.0e+06  0.07s
+   tau 1e-05  E_bond-Eex -0.044315 eV  nit  41 gmax 7e-12  lam_min 0.0001 cond(Lam) 3.7e+05 |Lam|_F 54.92  hess eig min 3.0e-04 max 5.9e+03 cond 2.0e+07  0.09s
+propene      n=18 npar= 92 HOMO -10.592 LUMO -7.555 Eex -363.1946  E_atom-Eex -7.9119 eV (nit 22, gmax 7e-13)
+   tau 1e-01  E_bond-Eex -0.214050 eV  nit  11 gmax 8e-14  lam_min 1.3321 cond(Lam) 1.6e+01 |Lam|_F 42.25  hess eig min 1.6e-03 max 1.2e+00 cond 7.3e+02  0.03s
+   tau 1e-02  E_bond-Eex -0.040694 eV  nit  16 gmax 9e-11  lam_min 0.7541 cond(Lam) 3.2e+01 |Lam|_F 47.15  hess eig min 4.9e-04 max 1.7e+00 cond 3.6e+03  0.02s
+   tau 1e-03  E_bond-Eex -0.005218 eV  nit  23 gmax 3e-13  lam_min 0.3668 cond(Lam) 6.9e+01 |Lam|_F 50.89  hess eig min 2.2e-04 max 2.9e+00 cond 1.3e+04  0.03s
+   tau 1e-04  E_bond-Eex -0.002447 eV  nit  28 gmax 4e-14  lam_min 0.0553 cond(Lam) 4.6e+02 |Lam|_F 51.75  hess eig min 7.3e-05 max 1.8e+01 cond 2.5e+05  0.04s
+   tau 1e-05  E_bond-Eex -0.002262 eV  nit  35 gmax 3e-13  lam_min 0.0047 cond(Lam) 5.4e+03 |Lam|_F 51.85  hess eig min 2.2e-05 max 1.6e+02 cond 7.2e+06  0.05s
+formaldehyde n=10 npar= 46 HOMO -13.975 LUMO -8.359 Eex -250.0897  E_atom-Eex -4.1288 eV (nit 22, gmax 3e-14)
+   tau 1e-01  E_bond-Eex -0.012408 eV  nit  10 gmax 9e-10  lam_min 1.0459 cond(Lam) 2.4e+01 |Lam|_F 34.98  hess eig min 9.2e-04 max 1.0e+00 cond 1.1e+03  0.01s
+   tau 1e-02  E_bond-Eex -0.000125 eV  nit  14 gmax 5e-14  lam_min 0.9507 cond(Lam) 2.6e+01 |Lam|_F 34.77  hess eig min 9.3e-05 max 1.2e+00 cond 1.3e+04  0.01s
+   tau 1e-03  E_bond-Eex -0.000001 eV  nit  16 gmax 3e-15  lam_min 0.9416 cond(Lam) 2.6e+01 |Lam|_F 34.75  hess eig min 9.3e-06 max 1.3e+00 cond 1.3e+05  0.01s
+   tau 1e-04  E_bond-Eex -0.000000 eV  nit  17 gmax 3e-12  lam_min 0.9407 cond(Lam) 2.6e+01 |Lam|_F 34.75  hess eig min 9.3e-07 max 1.3e+00 cond 1.4e+06  0.01s
+   tau 1e-05  E_bond-Eex -0.000000 eV  nit  19 gmax 2e-15  lam_min 0.9406 cond(Lam) 2.6e+01 |Lam|_F 34.75  hess eig min 9.3e-08 max 1.3e+00 cond 1.4e+07  0.01s
+methanol     n=12 npar= 56 HOMO -13.986 LUMO -6.682 Eex -296.5953  E_atom-Eex -6.9211 eV (nit 25, gmax 5e-10)
+   tau 1e-01  E_bond-Eex -0.060942 eV  nit  12 gmax 8e-10  lam_min 2.5144 cond(Lam) 9.9e+00 |Lam|_F 38.35  hess eig min 2.0e-03 max 5.8e-01 cond 2.9e+02  0.01s
+   tau 1e-02  E_bond-Eex -0.008752 eV  nit  17 gmax 3e-10  lam_min 1.3098 cond(Lam) 1.9e+01 |Lam|_F 39.60  hess eig min 2.6e-04 max 9.6e-01 cond 3.7e+03  0.01s
+   tau 1e-03  E_bond-Eex -0.000387 eV  nit  25 gmax 2e-10  lam_min 0.5969 cond(Lam) 4.3e+01 |Lam|_F 40.95  hess eig min 3.8e-05 max 1.9e+00 cond 5.0e+04  0.01s
+   tau 1e-04  E_bond-Eex -0.000006 eV  nit  30 gmax 1e-14  lam_min 0.4468 cond(Lam) 5.8e+01 |Lam|_F 41.33  hess eig min 4.1e-06 max 2.4e+00 cond 5.9e+05  0.02s
+   tau 1e-05  E_bond-Eex -0.000000 eV  nit  32 gmax 7e-11  lam_min 0.4279 cond(Lam) 6.1e+01 |Lam|_F 41.39  hess eig min 4.1e-07 max 2.5e+00 cond 6.1e+06  0.02s
+polyene8     n=42 npar=242 HOMO -9.657 LUMO -8.343 Eex -821.9541  E_atom-Eex -20.0628 eV (nit 23, gmax 5e-14)
+   tau 1e-01  E_bond-Eex -1.399807 eV  nit  11 gmax 2e-12  lam_min 0.5568 cond(Lam) 3.7e+01 |Lam|_F 62.37  hess eig min 1.7e-03 max 1.7e+00 cond 1.1e+03  0.40s
+   tau 1e-02  E_bond-Eex -0.910661 eV  nit  20 gmax 3e-13  lam_min 0.0659 cond(Lam) 3.5e+02 |Lam|_F 68.82  hess eig min 4.0e-04 max 1.1e+01 cond 2.8e+04  0.48s
+   tau 1e-03  E_bond-Eex -0.818117 eV  nit  28 gmax 7e-12  lam_min 0.0067 cond(Lam) 3.6e+03 |Lam|_F 72.73  hess eig min 2.4e-04 max 1.1e+02 cond 4.5e+05  0.68s
+   tau 1e-04  E_bond-Eex -0.811044 eV  nit  36 gmax 1e-10  lam_min 0.0007 cond(Lam) 3.7e+04 |Lam|_F 73.25  hess eig min 2.2e-04 max 1.1e+03 cond 4.8e+06  0.89s
+   tau 1e-05  E_bond-Eex -0.810600 eV  nit  46 gmax 3e-11  lam_min 0.0001 cond(Lam) 3.7e+05 |Lam|_F 73.29  hess eig min 2.2e-04 max 1.0e+04 cond 4.7e+07  1.17s
+alkane6      n=38 npar=210 HOMO -14.370 LUMO -5.107 Eex -784.2882  E_atom-Eex -15.7538 eV (nit 17, gmax 7e-15)
+   tau 1e-01  E_bond-Eex -0.601876 eV  nit  11 gmax 3e-13  lam_min 4.0868 cond(Lam) 5.4e+00 |Lam|_F 62.78  hess eig min 2.2e-03 max 3.5e-01 cond 1.6e+02  0.17s
+   tau 1e-02  E_bond-Eex -0.225425 eV  nit  18 gmax 4e-15  lam_min 1.2815 cond(Lam) 1.9e+01 |Lam|_F 70.05  hess eig min 5.6e-04 max 7.8e-01 cond 1.4e+03  0.26s
+   tau 1e-03  E_bond-Eex -0.136083 eV  nit  23 gmax 3e-14  lam_min 0.1269 cond(Lam) 2.0e+02 |Lam|_F 74.83  hess eig min 2.2e-04 max 5.3e+00 cond 2.4e+04  0.32s
+   tau 1e-04  E_bond-Eex -0.127621 eV  nit  31 gmax 1e-11  lam_min 0.0137 cond(Lam) 1.9e+03 |Lam|_F 75.80  hess eig min 1.2e-04 max 4.6e+01 cond 3.8e+05  0.42s
+   tau 1e-05  E_bond-Eex -0.127067 eV  nit  38 gmax 4e-11  lam_min 0.0018 cond(Lam) 1.5e+04 |Lam|_F 75.95  hess eig min 1.1e-04 max 2.9e+02 cond 2.6e+06  0.51s
+ethylene twist, per spin eV rel. planar (torsion report: exact .1535 .5962; bond* .1535 .5962; star* .1777 .6637)
+0 [0. 0. 0.] gap/2 1.55 nit 17 abs err bond (eV, both spins) -0.00208
+30 [0.1535 0.1536 0.1777] gap/2 1.259 nit 19 abs err bond (eV, both spins) -0.00186
+60 [0.5962 0.5965 0.6637] gap/2 0.59 nit 22 abs err bond (eV, both spins) -0.00137
+75 [0.9099 0.9104 0.8647] gap/2 0.204 nit 23 abs err bond (eV, both spins) -0.00102
+80 [1.0256 1.0262 0.9061] gap/2 0.075 nit 23 abs err bond (eV, both spins) -0.00083
+fd grad 0.4017842243797531 0.40178422725962304  fd hess err 2.9687043934245594e-09

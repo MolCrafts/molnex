@@ -89,9 +89,10 @@ constructed. No downstream code branches on the source format.
 | LAMMPS `fourier`/`charmm` | `m, K_i, n_i, d_i` | direct |
 | moltemplate | positional per `_PARAM_NAMES` | direct |
 
-Writers invert this. `LammpsAdapter._is_opls_manifold` already detects the OPLS
-special case from the general series and emits `dihedral_style opls`; that stays
-and becomes the model for every other format's writer.
+MolPy owns the native form conversion and the engine writers. To request an
+exact OPLS representation, use `ForceField.to_form("dihedral", "opls")` on
+the parameter set. A series outside the OPLS form raises an error. Write
+the resulting typed system through the appropriate `molpy.io` writer.
 
 ### 3. Storage: general per-term, dense-with-mask at runtime
 

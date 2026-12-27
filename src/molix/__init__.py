@@ -125,6 +125,7 @@ from molix.core.checkpoint import Checkpoint, CheckpointBackend, TorchSaveBacken
 from molix.core.losses import MAELoss, MSELoss, WeightedLoss
 from molix.core.state import Stage, StepResult, TrainState
 from molix.core.trainer import Trainer
+from molix.frame import Frame
 from molix.hooks import JournalHook, ProfilerHook
 
 __all__ = [
@@ -133,6 +134,7 @@ __all__ = [
     "Compiler",
     "Derivative",
     "ExplainSummary",
+    "Frame",
     "JournalHook",
     "MAELoss",
     "MSELoss",

@@ -1,0 +1,7 @@
+C2H6 rigid torsion: phi  FSGO  RHF/6-31G*  (kcal/mol rel. to staggered=60)
+   60    0.000    0.000
+   45    0.709    0.458
+   30    2.440    1.568
+   15    4.196    2.687
+    0    4.932    3.152
+  E_FSGO(staggered) -67.00009782871078 E_RHF -79.22781522865222
