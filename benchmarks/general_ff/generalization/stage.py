@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from cross_domain.stage import BASE
+from cross_domain.stage import BASE, checked_patch
 from generalization.joining import GEOMETRY
 from nonbonded.identity import digest, read, save
 
@@ -23,13 +23,15 @@ def compile_profile(folder, manifest):
         raise ValueError("Expected SHA-256")
     src = Path(__file__).resolve().parents[1] / "nonbonded"
     delta = Path(__file__).resolve().with_name("profile.patch")
-    if digest(delta) != PATCH or any(digest(src / (k + ".py")) != v for k, v in BASE.items()):
+    patch = checked_patch(delta, PATCH)
+    if any(digest(src / (k + ".py")) != v for k, v in BASE.items()):
         raise ValueError("Changed solver source")
     folder.mkdir(parents=True, exist_ok=False)
     for k in BASE:
         shutil.copyfile(src / (k + ".py"), folder / (k + ".py"))
     subprocess.run(
-        ["patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i", str(delta)],
+        ["patch", "--batch", "--forward", "--fuzz=0", "-p1"],
+        input=patch,
         cwd=folder,
         check=True,
     )

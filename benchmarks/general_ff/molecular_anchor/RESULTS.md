@@ -1,6 +1,6 @@
 # 108 · 总偶极和四极不足以确定局部永久场
 
-[试验方案](../../../.claude/specs/general-ff-108-molecular-anchor.md) · [原生轴](../native_quadrupole/RESULTS.md) · [库仑参照](../coulomb_force/RESULTS.md) · [对称性和数值稳定](../symmetry_filter/RESULTS.md)
+试验方案 · [原生轴](../native_quadrupole/RESULTS.md) · [库仑参照](../coulomb_force/RESULTS.md) · [对称性和数值稳定](../symmetry_filter/RESULTS.md)
 
 **保留冻结主干及 72A 读出。** 本轮两种新读出均未通过分子转移条件。即使同一模板上的分子总偶极与无迹四极相同，两套原生表在近接触的能量和受力也可能有很大差异。将可用自由度限制到分子矩能观测的部分可以削弱这一问题，仍不足以确定近场。
 

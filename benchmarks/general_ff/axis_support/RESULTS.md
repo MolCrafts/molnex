@@ -1,6 +1,6 @@
 # 按实际启用的矩选择原生轴
 
-2026-12-15 · [设计](../../../.claude/specs/general-ff-101-axis-support.md) · [统一调用](../rank_delivery/INTEGRATED.md) · [导表代码](../offline/graph_axes.py) · [配套永久场与短程表](../matched_delivery/RESULTS.md)
+2026-12-15 · 设计 · [统一调用](../rank_delivery/INTEGRATED.md) · [导表代码](../offline/graph_axes.py) · [配套永久场与短程表](../matched_delivery/RESULTS.md)
 
 ## 无损化简的条件
 

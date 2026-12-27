@@ -1,6 +1,6 @@
 # 86 · 在同一个 FFTW 构建上复算 60A 水盒
 
-[预登记](../../../.claude/specs/general-ff-86-fft-water.md) · [66 原始协议](../../../.claude/specs/general-ff-66-rank-water.md) · [69 分项协议](../../../.claude/specs/general-ff-69-pressure-terms.md) · [复算包说明](REPLAY.md) · [原生驱动](../../../interface/tests/general_ff/native_fft_water.py) · [压力差分](../molecular_virial/RESULTS.md) · [局部源场](../source_placement/RESULTS.md)
+预登记 · 66 原始协议 · 69 分项协议 · [复算包说明](REPLAY.md) · [原生驱动](../../../interface/tests/general_ff/native_fft_water.py) · [压力差分](../molecular_virial/RESULTS.md) · [局部源场](../source_placement/RESULTS.md)
 
 **六条轨迹均完整，压力存在明显的物理偏差。** 729 个刚性水分子，2,187 个原子，周期 NVT，1 fs 步长，目标温度 298.15 K，给定密度约 997 kg/m³。每个模型只对一个水分子图离线推理一次。表由原版 LAMMPS 22 Jul 2025 Update 4 读取，整个模拟期间对神经网络的调用次数为零。S2 是永久二阶矩、穿透和 60A 静态短程，P2 打开互极化并使用 60A 配套极化短程。**这些轨迹不能用于声称平衡密度达标。** 72A 和 78A 的新气相配套未参与本项。
 

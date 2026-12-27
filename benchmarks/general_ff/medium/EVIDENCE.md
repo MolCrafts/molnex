@@ -1,6 +1,6 @@
 # B8-M 训练和独立验收记录
 
-本文档对应 `general-ff-18-evidence.zip`。先从解压根目录读取 [结果](benchmarks/general_ff/medium/RESULTS.md) 与 [实验登记](.claude/specs/general-ff-18-medium.md)。单独安装 Python 3.12 和 NumPy 2.0 以上版本 即可重新聚合主要结论。完整导出包和原生输入分别在 `general-ff-18-medium.zip` 和 `general-ff-18-native.zip`。
+本文档对应 `general-ff-18-evidence.zip`。先从解压根目录读取 [结果](benchmarks/general_ff/medium/RESULTS.md) 与归档的第 18 轮实验登记。单独安装 Python 3.12 和 NumPy 2.0 以上版本 即可重新聚合主要结论。完整导出包和原生输入分别在 `general-ff-18-medium.zip` 和 `general-ff-18-native.zip`。
 
 ```bash
 sha256sum --check --quiet SHA256SUMS

@@ -1,6 +1,6 @@
 # 83 · 主干可复用，当前极化读出不应进入完整势
 
-[实验设计](../../../.claude/specs/general-ff-83-r1-response.md) · [单体响应范围](../response_limits/RESULTS.md) · [非均匀场诊断](../field_response/RESULTS.md)
+实验设计 · [单体响应范围](../response_limits/RESULTS.md) · [非均匀场诊断](../field_response/RESULTS.md)
 
 B8-M R1 编码器保持冻结。一次图调用内，永久电荷和多极沿用原有输出，极化分支取同一份 512 维原子表示，经过 64 维 SiLU 隐层得到标量。等价原子共享有界映射前的均值，每个位点的 α 限定在 0.03 至 4 Å³，Thole 系数固定为 0.39。6 种元素偏置与小网络共 32,903 个可训练参数。支持 H、C、N、O、S、Cl。单体求解不改变原有的永久多极、原子电荷或短程表。
 

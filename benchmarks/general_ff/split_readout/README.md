@@ -1,6 +1,6 @@
 # 88 · 让永久静电与其余相互作用可以分别检验
 
-[规格](../../../.claude/specs/general-ff-88-split-readout.md) · [原有分项误差](../coupled_fit/DECOMPOSITION.md) · [独立的能量和力标签](../coulomb_force/README.md) · [多分子导出规格](../../../.claude/specs/general-ff-95-compiled-cluster.md)
+规格 · [原有分项误差](../coupled_fit/DECOMPOSITION.md) · [独立的能量和力标签](../coulomb_force/README.md) · 多分子导出规格
 
 单靠总能和总力训练两个可加分支会留下一个无法识别的方向。给永久静电加上函数 f，同时从其余部分扣去 f，每个构型的总能和每个方向上的导数都保持不变。开启或关闭极化时，单独导出的分项就可能失去意义。这个实验分别检查训练能否约束这两个分量，以及从完整体系裁掉分支后是否还能复现指定结果。
 

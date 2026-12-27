@@ -1,6 +1,6 @@
 # 104 · 增加离原子极化中心没有解决完整三体误差
 
-[试验协议](../../../.claude/specs/general-ff-104-offsite-response.md) · [参数化](operator.py) · [训练](fit.py) · [表达能力](capacity.py) · [方向验证](holdout.py) · [三体复核](triples.py) · [测试](../../../interface/tests/general_ff/test_local_sources.py)
+试验协议 · [参数化](operator.py) · [训练](fit.py) · [表达能力](capacity.py) · [方向验证](holdout.py) · [三体复核](triples.py) · [测试](../../../interface/tests/general_ff/test_local_sources.py)
 
 **五位点方案不进入导表包或周期生产。** 在未用于训练的方向上，最近层响应有改善，但同一组水三聚体上完整三体 MAE 超过三位点联合模型的三倍。原生 LAMMPS 和独立公式对这张新表的计算一致。
 

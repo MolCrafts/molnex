@@ -101,6 +101,6 @@ RAYON_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python run_inside_molpy.py inputs res
 | 独立核验 | 读取已保存的坐标，在相同几何上复算能量、力、维里和几何不变量 | [周期对照](polar_box/reference.py)、[质心压力](liquid_check/audit.py)、[网格误差](polar_liquid/validation.py) |
 | 统计与回放 | 对固定轨迹计算分布与分块统计，生成无需联网的短轨迹查看器 | [静态统计](liquid_check/structure.py)、[匹配时段](polar_liquid/matched.py)、[回放](benchmarks_zh/engine.py) |
 
-两个版本相关问题必须保留回归测试。LAMMPS 22 Jul 2025 Update 4 的周期互诱导算例在共用短程邻居表时会计入不应出现的分子内项。分开邻居表后若静电和极化共用 Ewald 分裂参数，能量偏差可低至 1.81×10⁻⁷ kcal/mol，同时力分量仍偏差 1.88 kcal/(mol·Å)。当前短程表按相同与不同类型拆成两个实例，采用 0.36 和 0.37 Å⁻¹ 独立求解。[保留的失败记录与源码定位](../../.claude/specs/general-ff-37-mesh.md) 给出复现依据。换版本与并行方式后应先核验能量和力。
+两个版本相关问题必须保留回归测试。LAMMPS 22 Jul 2025 Update 4 的周期互诱导算例在共用短程邻居表时会计入不应出现的分子内项。分开邻居表后若静电和极化共用 Ewald 分裂参数，能量偏差可低至 1.81×10⁻⁷ kcal/mol，同时力分量仍偏差 1.88 kcal/(mol·Å)。当前短程表按相同与不同类型拆成两个实例，采用 0.36 和 0.37 Å⁻¹ 独立求解。保留的失败记录与源码定位 给出复现依据。换版本与并行方式后应先核验能量和力。
 
 已经验证模型导出到原生引擎的数值一致性。与独立量子参考的误差见 [ByteFF 同样本比较](benchmarks_zh/TRANSFER.md)。刚体示例没有训练柔性有键项，也没有验证任意溶液的物性。

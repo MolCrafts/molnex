@@ -1,6 +1,6 @@
 # 110 · 对原生表增加单体局部场监督
 
-[设计](../../../.claude/specs/general-ff-110-surface-readout.md) · [108 总矩](../molecular_anchor/RESULTS.md) · [109 数值稳定](../symmetry_filter/RESULTS.md) · [111 片段间算子](../source_operator/RESULTS.md)
+设计 · [108 总矩](../molecular_anchor/RESULTS.md) · [109 数值稳定](../symmetry_filter/RESULTS.md) · [111 片段间算子](../source_operator/RESULTS.md)
 
 **局部场显著增加可区分方向，但无法单独把近接触的片段力校准好。** F 与 JF 都留作研究。两者仍由一张分子图一次性发射局部系数。空间采样仅用于监督，不进入导表或 MD。没有添加新的 MD 项。独立永久静电的结论不能直接外推到完整势。
 

@@ -1,6 +1,6 @@
 # 120 · 一次建表、按实例装配、在 LAMMPS 内读回
 
-[设计](../../../.claude/specs/general-ff-120-permanent-export.md) · [使用说明](README.md) · [面外读出](../pyramidal/RESULTS.md) · [图定义的原子力](../nitrogen_axis/RESULTS.md) · [几何冲突](../connectivity_audit/RESULTS.md)
+设计 · [使用说明](README.md) · [面外读出](../pyramidal/RESULTS.md) · [图定义的原子力](../nitrogen_axis/RESULTS.md) · [几何冲突](../connectivity_audit/RESULTS.md)
 
 **建表和装配已分开。** 五种开关组合先复制需要的权重到空目录，只用复制的文件生成模板参数表，再删除临时权重。由同一张表装配弯曲、共面、反转和多副本输入，分别交给原版及独立扩展引擎。共 40 次装配，访问权重文件和重新推理模型的次数均为零。一次完成和两步完成的建表结果、映射、引擎输入内容相同。
 

@@ -1,6 +1,6 @@
 # 103 · 匹配总四极不保证保留局部原子力
 
-[实验约定](../../../.claude/specs/general-ff-103-native-quadrupole.md) · [投影算子](projection.py) · [严格导出](compile_sites.py) · [局部力评估](evaluate.py) · [原生一致性](delivery.py) · [回归测试](../../../interface/tests/general_ff/test_local_sources.py)
+实验约定 · [投影算子](projection.py) · [严格导出](compile_sites.py) · [局部力评估](evaluate.py) · [原生一致性](delivery.py) · [回归测试](../../../interface/tests/general_ff/test_local_sources.py)
 
 **保持原版的严格拒绝和刚体边界。** 约束后的四极表可由原生局部轴精确求导，但它改变了原势。分子总四极更接近母表的同时，近距离片段合力和部分原子力变化更大。这个变体没有进入 v3 默认包。
 

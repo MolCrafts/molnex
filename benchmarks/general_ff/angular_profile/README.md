@@ -4,7 +4,7 @@
 
 ## 数据边界
 
-沿用 [50 的配对与分割](../../../.claude/specs/general-ff-50-halogen-contacts.md)。64 对 C–Br 或 C–I 接近三配位 P 的刚体，32 对拟合、16 对开发、16 对确认。原来的每对 10 点单列，不包含在下表中。
+沿用 50 的配对与分割。64 对 C–Br 或 C–I 接近三配位 P 的刚体，32 对拟合、16 对开发、16 对确认。原来的每对 10 点单列，不包含在下表中。
 
 | 用途 | 每对的取样 | 拟合 | 开发 | 确认 |
 |---|---|---:|---:|---:|
@@ -15,5 +15,5 @@
 
 ## 复查
 
-- [设计](../../../.claude/specs/general-ff-54-angular-profile.md)、[标签批准](../../../.claude/specs/general-ff-54-labels.md)和[引擎预检](../../../.claude/specs/general-ff-54-native.md)分别约束几何、量化和参数表。`design.py` 和 `samples.py` 提供样本，`pilot.py` 核对两种初猜和密网格。`batch.py` 写入原始参考，`audit.py` 逐帧检查。`external.py` 从官方模型计算对照。
+- 设计、标签批准和引擎预检分别约束几何、量化和参数表。`design.py` 和 `samples.py` 提供样本，`pilot.py` 核对两种初猜和密网格。`batch.py` 写入原始参考，`audit.py` 逐帧检查。`external.py` 从官方模型计算对照。
 - 量化电子结构程序只生成监督和确认用的静态数据。训练与结果见 [55A](../directional_fit/RESULTS.md)。离线导表后的 LAMMPS 输入和开关说明见 [58](../directional_release/README.md)。不把两个家族的结果推到全部有机卤素。

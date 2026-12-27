@@ -1,4 +1,4 @@
-// Copyright (c) MolNex contributors. SPDX-License-Identifier: MIT
+// Copyright (c) MolNex contributors. SPDX-License-Identifier: BSD-3-Clause
 //
 // The `"aoti"` format: an AOTInductor `.pt2` package, written by
 // `molix.export.aoti.package` (`torch.export.export` then

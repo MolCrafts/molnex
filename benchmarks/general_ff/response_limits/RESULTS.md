@@ -1,6 +1,6 @@
 # 85 · 位点标量能表达的范围与数据边界
 
-[诊断方案](../../../.claude/specs/general-ff-85-response-limits.md) · [R1 极化读出的测试结果](../r1_response/RESULTS.md)
+诊断方案 · [R1 极化读出的测试结果](../r1_response/RESULTS.md)
 
 保持相同几何、拓扑等价类、标量范围和 Thole 0.39。对 [AlphaML v3](https://archive.materialscloud.org/records/rmp9p-1k216/) 的 `showcase_2_coords.xyz`，直接把每个分子的参考分子张量交给有界最小二乘求解。该诊断放宽了神经网络的限制。它用于区分张量表达能力与网络误差，无法给新分子提供参数。
 

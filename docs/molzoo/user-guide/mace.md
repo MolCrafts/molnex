@@ -113,7 +113,7 @@ retain the original/converted hashes, converter versions and numerical parity
 record. That conversion environment may require upstream packages; inference
 and training in MolNex do not.
 
-`MaceXxx.load(path, config=None, *, wrt, energy_dtype, input_dtype)` is three
+`MaceXxx.load(path, *, config=None, wrt, energy_dtype, input_dtype, dtype)` is three
 steps every product spells the same way, and a caller may compose them
 itself: `MaceArchive().read(path, config)` returns the weights and a typed
 `MaceOfficialConfig`; the family's spec builds itself from that config with
@@ -129,7 +129,7 @@ from molzoo.mace.checkpoint import MACE_SKIP, polar_keys
 from molzoo.mace.utils import MaceArchive
 
 state, cfg = MaceArchive(converted_weights="polar_cueq_state.pt").read("MACE-POLAR-1-M.model")
-model = MacePolar(MACEPolarSpec.from_official(cfg), energy_dtype=torch.float64)
+model = MacePolar(MACEPolarSpec.from_official(cfg), energy_dtype=torch.float64, dtype=torch.float64)
 CheckpointRemap(polar_keys, on_unexpected="return", skip=MACE_SKIP).load(model, state)
 ```
 

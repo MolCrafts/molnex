@@ -1,6 +1,6 @@
 # 118 · NH₂ 面外偶极通过独立分子级对照
 
-[预先约定](../../../.claude/specs/general-ff-118-nitrogen-transfer.md) · [读出拟合](../pyramidal/RESULTS.md) · [原生力与维里](../nitrogen_axis/RESULTS.md) · [离线导表](../permanent_export/README.md) · [普遍构象响应](../paired_response/RESULTS.md)
+预先约定 · [读出拟合](../pyramidal/RESULTS.md) · [原生力与维里](../nitrogen_axis/RESULTS.md) · [离线导表](../permanent_export/README.md) · [普遍构象响应](../paired_response/RESULTS.md)
 
 **保留为可选物理读出。** 在原有 513 个系数、冻结的 B8-M R1 上，原构型与反转配对的家族等权结果同时达到预设条件。98 个新骨架的分子总偶极误差从 0.379 降至 0.333 D。36 对同图反转的法向响应误差从 0.588 降至 0.368 D。此结论只覆盖单个合格 NH₂ 位点的中性小分子及本次采样范围。没有据此替换默认点电荷或完整势。
 

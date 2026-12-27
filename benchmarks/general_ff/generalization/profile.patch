@@ -3,13 +3,13 @@
 @@ -1,4 +1,4 @@
 -"""Pure, full-graph FP64 functions for two independent 256-coefficient site tables."""
 +"""Pure, full-graph FP64 functions for a two-by-two ablation in static and mutual mode."""
- 
+
  from __future__ import annotations
- 
+
 @@ -6,16 +6,29 @@
- 
+
  import torch
- 
+
 -TOTAL = 4096
 -REPORT = 128
 +TOTAL = 16384
@@ -38,8 +38,8 @@
 +N = len(ARMS)
 +WIDTHS = (512, 512, 1024, 1024, 512, 512, 1024, 1024)
 +ORGANIC = (0.25, 0.25, 0.25, 0.25, 0.5, 0.5, 0.5, 0.5)
- 
- 
+
+
  def schedule(steps, device):
 @@ -25,19 +38,19 @@
      for k in range(1, steps + 1):
@@ -50,21 +50,21 @@
          )
          a.append((lr, 1 - 0.9**k, 1 - 0.999**k))
      return torch.tensor(a, dtype=DT, device=device)
- 
- 
+
+
  def start(device):
 -    return tuple(torch.zeros((64, 2, 4), device=device, dtype=DT) for _ in range(3))
 +    return tuple(torch.zeros((WIDTH, N, 4), device=device, dtype=DT) for _ in range(3))
- 
- 
+
+
  def coefficients(w, immutable):
 -    features, prior, limit = immutable
 -    logits = (features @ w.flatten(1)).view(-1, 2, 4)
 +    features, prior, limit, mask, _, _ = immutable
 +    logits = (features @ (w * mask).flatten(1)).view(-1, N, 4)
      return prior[:, None, :] * torch.exp(limit * torch.tanh(logits))
- 
- 
+
+
 @@ -51,7 +64,7 @@
      rep = a[:, :, 0] * b[:, :, 0] * (1.0 + t + t.square() * (1.0 / 3.0)) * torch.exp(-t)
      disp = -(a[:, :, 2] * b[:, :, 2]) / (d.pow(6) + (a[:, :, 3] + b[:, :, 3]).pow(6))
@@ -72,8 +72,8 @@
 -    summed = d.new_zeros((frame.shape[0], 2, 2)).index_add(0, index[2], torch.stack((rep, disp), 2))
 +    summed = d.new_zeros((frame.shape[0], N, 2)).index_add(0, index[2], torch.stack((rep, disp), 2))
      return summed * frame[:, 5, None, None]
- 
- 
+
+
 @@ -62,12 +75,13 @@
  def objective(w, immutable, packed):
      frame = packed[2]
@@ -102,7 +102,7 @@
 +++ b/oracle.py
 @@ -6,11 +6,16 @@
  import torch
- 
+
  from nonbonded.kernel import (
 +    ARMS,
      AUX,
@@ -162,7 +162,7 @@
 +        )
      )
      return value, summary
- 
+
 @@ -69,7 +87,9 @@
      fixed = data.fixed
      batch = data.pack(ids, capacity)
@@ -202,7 +202,7 @@
 +    fd = (8 * (sample(1) - sample(-1)) + sample(-2) - sample(2)) / (12 * eps)
      details["directional"] = error(fd, (v * gr).sum())
      return details
- 
+
 @@ -151,4 +173,20 @@
          ids[np.argmin(r["atoms"][ids])],
          ids[~r["sapt"][ids]][0],
@@ -229,17 +229,17 @@
 +++ b/packing.py
 @@ -10,10 +10,10 @@
  import torch
- 
+
  from nonbonded.identity import digest, read
 -from nonbonded.kernel import SEED
 +from nonbonded.kernel import ARMS, ORGANIC, SEED, WIDTH, WIDTHS
- 
+
 -MANIFEST = "560fb1cc679cd9e669a140a30570149be61462476972750d06562897b9720933"
 -PROTOCOL = "82164c01feb835bcbcae8200996717122d15223aba0aa7a78bb5d47b74178e7d"
 +MANIFEST = "@MANIFEST@"
 +PROTOCOL = "@PROTOCOL@"
- 
- 
+
+
  def power(n):
 @@ -53,11 +53,22 @@
          self.starts = np.cumsum(s["n"], dtype=np.int64) - s["n"]
@@ -299,7 +299,7 @@
 +        if mode == "dev" and (self.arr["scale"][ids] != 1).any():
 +            raise ValueError("Unexpected validation weights")
          return [self.pack(batch, capacity, masses=mass) for batch in seq]
- 
+
      def describe(self, plans, cap):
 --- a/fit.py
 +++ b/fit.py
@@ -370,12 +370,12 @@
 -from nonbonded.oracle import accuracy_cases, error, explain, parity, test_ids
 +from nonbonded.oracle import accuracy_cases, error, explain, organic_ids, parity, test_ids
  from nonbonded.packing import Samples
- 
- 
+
+
 @@ -32,8 +32,10 @@
      return time.perf_counter()
- 
- 
+
+
 -def tiny(data, capacity, fn):
 -    ids = test_ids(data)
 +def tiny(data, capacity, fn, organic=False):
@@ -428,9 +428,9 @@
 @@ -1,4 +1,4 @@
 -"""Fail-closed launch for the signed DES short-range solver."""
 +"""Fail-closed launch for the signed dual-domain solver."""
- 
+
  from __future__ import annotations
- 
+
 @@ -70,6 +70,14 @@
          and max(verify["ratio"][1]) < 0.3,
          "tiny fit",

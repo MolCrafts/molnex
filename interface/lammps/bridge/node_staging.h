@@ -1,4 +1,4 @@
-// Copyright (c) MolNex contributors. SPDX-License-Identifier: MIT
+// Copyright (c) MolNex contributors. SPDX-License-Identifier: BSD-3-Clause
 //
 // Node-tensor staging: the LAMMPS atom arrays as the model's `Z` / `pos`.
 //

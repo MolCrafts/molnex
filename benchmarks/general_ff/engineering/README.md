@@ -121,18 +121,18 @@
 
 ## 8　复验命令
 
-以下使用本机目录，在 Bash 中执行。仅复核部署清单和已保存结果时用 Python 3.12 标准库即可，无需重新运行 LAMMPS、读取 HDF5 或安装训练依赖。`audit.py` 从 MolNex 工作区读取源码与回执，另加 `--data-root "$RT"` 会直接检查原始第 156 轮面板及第 157 轮的两份小型汇总。
+在 MolNex 根目录使用 Bash，设置 `DELIVERIES` 指向三个交付目录的父目录。语料目录可通过 `RT` 指定。仅复核部署清单和已保存结果时用 Python 3.12 标准库即可，无需重新运行 LAMMPS、读取 HDF5 或安装训练依赖。`audit.py` 从 MolNex 工作区读取源码与回执，另加 `--data-root "$RT"` 会直接检查原始第 156 轮面板及第 157 轮的两份小型汇总。
 
 ```bash
 set -euo pipefail
-BASE=/mdata/lijichen/molcrafts
-MN="$BASE/molnex"
-RT="$BASE/corpora/runtime"
+MN="$PWD"
+RT="${RT:-$MN/../corpora/runtime}"
+: "${DELIVERIES:?请设置交付目录的父目录}"
 PY="$MN/.venv/bin/python"
 ENG="$MN/benchmarks/general_ff/engineering"
-R=/mnt/data/general-ff-research
-ED=/mnt/data/general-ff-engineering
-REPORT=/mnt/data/general-ff-report
+R="$DELIVERIES/general-ff-research"
+ED="$DELIVERIES/general-ff-engineering"
+REPORT="$DELIVERIES/general-ff-report"
 unset PYTHONPATH
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 "$PY" -ISB "$R/quickcheck.py"

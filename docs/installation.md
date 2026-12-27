@@ -6,8 +6,10 @@ Before installing MolNex, ensure you have:
 
 - Python >= 3.12
 - PyTorch >= 2.14 (with CUDA support recommended for GPU training)
-- The local MolPy 0.20.1 checkout with `molpy.protocols` for shared frames and force fields
-- `molcrafts-mollog` ≥ 1.3.0
+- Git, a C++ compiler and rustup. molpy is built from a sibling `../molpy`
+  checkout at the commit `.github/ci.toml` pins, with the Rust toolchain
+  its `rust-toolchain.toml` names.
+- `molcrafts-mollog` ≥ 1.3.1
 
 Check your versions:
 
@@ -18,26 +20,38 @@ python3 -c "import torch; print(torch.__version__)"
 
 ## Installing MolNex
 
-With the local `molpy` and `molnex` checkouts alongside one another, run
-these commands from `molnex`. The development lockfile uses the same
-`../molpy/molpy` source.
+MolNex takes molpy from a checkout next to its own, at the commit
+`.github/ci.toml` pins; `pyproject.toml` points uv at
+`../molpy/molpy`. Clone both side by side and install in editable mode:
 
 ```bash
-uv pip install -e ../molpy/molpy -e ".[dev]"
-python -c "import molpy as mp; from molpy.protocols import FrameLike; assert isinstance(mp.Frame(), FrameLike); print(mp.__version__, mp.__file__)"
-```
+git clone https://github.com/MolCrafts/molpy.git
+git -C molpy checkout <the commit in .github/ci.toml>
+git clone --branch dev https://github.com/MolCrafts/molnex.git
+cd molnex
 
-Use that environment's Python for the [static force-field workflow](molpot/user-guide/forcefield-system.md).
-The shared protocols and the complete deck writer ship in the local MolPy
-source. Rebuild its Python extension after changing its Rust code. A runner
-with the same sibling checkout uses it directly. For a hosted runner, set
-the repository variable `MOLPY_REF` to the corresponding published Git commit.
+# Install with dev dependencies
+uv pip install -e ".[dev]"
+```
 
 To install documentation dependencies as well:
 
 ```bash
-uv pip install -e ../molpy/molpy -e ".[dev,docs]"
+uv pip install -e ".[dev,docs]"
 ```
+
+## General FF
+
+The offline parameterizer is available as `molnex-ff`. Check the installation
+with `molnex-ff --help`. Building a parameter table requires a separate frozen
+model kit. Pass its root with `--kit` or set `MOLNEX_FF_KIT`. The source
+checkout contains the code and validation reports. Model weights and raw
+training corpora are distributed separately.
+
+For the optional research tests, install `.[dev,bench]` and run
+`pytest -q interface/tests/general_ff` from the repository root.
+The [General FF guide](https://github.com/MolCrafts/molnex/blob/dev/benchmarks/general_ff/README.md)
+lists the data requirements for reproducing individual experiments.
 
 ## Verification
 

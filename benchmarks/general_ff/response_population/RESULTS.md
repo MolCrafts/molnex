@@ -2,7 +2,7 @@
 
 **形变公式比扩大这版网络更有价值。** 无形变时 R1 与原小先验的响应误差相差 0.0014 D，配对区间跨零。加入相同形变公式后，R1 降低 0.240 D，共享小模型降低 0.268 D。平均表现支持把紧凑版作为下一步的主要实验对象。个别骨架上的严重回退仍会影响使用。
 
-[方案](../../../.claude/specs/general-ff-132-response-population.md) · [R1 形变](../deformation/RESULTS.md) · [两个实验子网](../compact_response/RESULTS.md) · [大误差分析](../capacity_tail/RESULTS.md) · [独立来源](../deformation_check/RESULTS.md)
+方案 · [R1 形变](../deformation/RESULTS.md) · [两个实验子网](../compact_response/RESULTS.md) · [大误差分析](../capacity_tail/RESULTS.md) · [独立来源](../deformation_check/RESULTS.md)
 
 ## 口径
 

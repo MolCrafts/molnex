@@ -1,6 +1,6 @@
 # 82 · 乙醇羟基扭转的相对能量符号可以修复
 
-[方案](../../../.claude/specs/general-ff-82-bond-harmonics.md) · [小范围使用说明](ADDON.md) · [基线](../torsion_scan/RESULTS.md) · [仅调整 1–4](../intra_scale/RESULTS.md)
+方案 · [小范围使用说明](ADDON.md) · [基线](../torsion_scan/RESULTS.md) · [仅调整 1–4](../intra_scale/RESULTS.md)
 
 在本次宿主参数中，每条三键路径只有一个三重项。旋转中心键 120° 后，这些项的值和斜率都会重复。于是仅调振幅不能独立改变这两种构象的能量差。允许给每组三个等间隔点单独加最优常数，仍可求得仅调三重项时的误差下界。乙醇 C–O 的新网格能量 MAE 下界为 0.7293 kcal/mol。此下界要求其余项固定。
 

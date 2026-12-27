@@ -1,6 +1,6 @@
 # 96 · 离线包 v2 的单点原子力
 
-[规格](../../../.claude/specs/general-ff-96-axis-delivery.md) · [离线命令](../rank_delivery/INTEGRATED.md) · [图轴写表](../offline/graph_axes.py) · [测试输入](examples.py)
+规格 · [离线命令](../rank_delivery/INTEGRATED.md) · [图轴写表](../offline/graph_axes.py) · [测试输入](examples.py)
 
 甲醇、甲醇和乙炔组成同一有限簇。逆转分子顺序和原子编号，再对齐原子。旧包的相互作用能最大差只有 1.55×10⁻¹⁵ kcal/mol，原子力最大差达 **0.223149 kcal/(mol·Å)**。直接沿图轴求导得到的原子力差为 2.31×10⁻¹³。旧实现把给定构型的多极矩先旋入两根键建立的刚体坐标。选轴可以依赖编号，旋转后的矩在这个点不变，局部坐标随原子位移的导数已经改变。只看整分子合力和力矩会漏掉这个错误。
 

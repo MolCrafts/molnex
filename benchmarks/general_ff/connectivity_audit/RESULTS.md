@@ -20,7 +20,7 @@
 
 ## 第 121 轮历史实验
 
-[设计](../../../.claude/specs/general-ff-121-connectivity-audit.md) · [坐标检查](../permanent_export/coordinates.py) · [候选复查](scan.py) · [固定方案重拟合](sensitivity.py) · [原始结果](../pyramidal/RESULTS.md)
+设计 · [坐标检查](../permanent_export/coordinates.py) · [候选复查](scan.py) · [固定方案重拟合](sensitivity.py) · [原始结果](../pyramidal/RESULTS.md)
 
 **问题确实存在，处理后没有改变 117 的架构结论。** 一个历史代表构型中，原图连接的 B–C 距离为 2.191 Å，未连接的 P···C 距离为 1.790 Å。两个疑点涉及同一个碳。该几何与原图可能不兼容。原始读回记录保留，新的研究导表入口拒绝该图的九个构型与开关变体，并指出涉及的映射号。从几何无法确定是优化中的重排、特殊配位还是映射错误。
 

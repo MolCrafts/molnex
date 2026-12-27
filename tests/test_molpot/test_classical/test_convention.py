@@ -34,7 +34,7 @@ class TestPairConvention:
         energy, slope = AMBER.one_four(r, **kwargs)
         (auto,) = torch.autograd.grad(energy.sum(), r)
         torch.testing.assert_close(slope, auto, rtol=1e-12, atol=0)
-        assert float(energy[1]) == pytest.approx(
+        assert energy[1].item() == pytest.approx(
             0.5 * 4 * 0.09 * ((3.2 / 3.1) ** 12 - (3.2 / 3.1) ** 6) - 21.0 / 1.2 / 3.1, rel=1e-13
         )
 

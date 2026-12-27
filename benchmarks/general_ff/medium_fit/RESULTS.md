@@ -1,6 +1,6 @@
 # 65A · 中型分子上的二阶完整势
 
-[预先方案](../../../.claude/specs/general-ff-65-medium-fit.md) · [训练前检查](PREFLIGHT.md) · [后续拆分](../coupled_fit/RESULTS.md) · [跨域](../rank_transfer/RESULTS.md) · [三体](../rank_three/RESULTS.md)
+预先方案 · [训练前检查](PREFLIGHT.md) · [后续拆分](../coupled_fit/RESULTS.md) · [跨域](../rank_transfer/RESULTS.md) · [三体](../rank_three/RESULTS.md)
 
 ## 当前判定
 

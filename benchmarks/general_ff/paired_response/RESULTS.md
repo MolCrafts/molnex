@@ -1,6 +1,6 @@
 # 123 · 复用静态表时的构象响应
 
-[设计](../../../.claude/specs/general-ff-123-paired-response.md) · [正式评测](../production/RESULTS.md) · [早期双构象训练](../multiframe/RESULTS.md) · [NH₂ 独立对照](../nitrogen_transfer/RESULTS.md) · [三等价邻居](../three_axis/RESULTS.md)
+设计 · [正式评测](../production/RESULTS.md) · [早期双构象训练](../multiframe/RESULTS.md) · [NH₂ 独立对照](../nitrogen_transfer/RESULTS.md) · [三等价邻居](../three_axis/RESULTS.md)
 
 **288 对里只有 3 对能使用 NH₂ 修正，没有一对使用 THREE。完整 R1 的两帧偶极平方误差中，随构象变化的部分占 46.28%。** 固定物理电荷时，引入现有局部偶极对 201 对有帮助，对 87 对有损害。负离子的平均响应误差最大。建议保留随局部轴旋转的读出，在新骨架上分开验证绝对误差和形变响应，并约束首构象表现。
 

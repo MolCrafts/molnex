@@ -2,7 +2,7 @@
 
 **保留完整形变作为研究候选。** 在 340 个开发骨架上，共用一套离线参数时，R1 的平均响应误差由 1.024 降到 0.782 D，预测变化与参考变化点积为负的构象对从 470 减到 234。首帧与其余帧的绝对误差也降低。大误差仍然存在，逐图平均绝对误差的 P95 从 1.656 增至 1.686 D。
 
-[设计](../../../.claude/specs/general-ff-125-deformation.md) · [小模型](../compact_response/RESULTS.md) · [历史留出](../response_population/RESULTS.md) · [独立确认](../deformation_check/RESULTS.md) · [原生导表](../deformation_native/RESULTS.md)
+设计 · [小模型](../compact_response/RESULTS.md) · [历史留出](../response_population/RESULTS.md) · [独立确认](../deformation_check/RESULTS.md) · [原生导表](../deformation_native/RESULTS.md)
 
 ## 数据与口径
 

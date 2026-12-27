@@ -47,7 +47,7 @@ def check(path: Path):
 
 def valence(mol, expected, paths):
     """Match the host through GAFF2 and preserve the benchmark's path ordering."""
-    gaff = mp.ff.typifier.GaffTypifier(parameter_set="gaff2")
+    gaff = mp.ff.typifier.Gaff2Typifier(missing=mp.ff.typifier.Parmchk())
     if expected == TYPES["water"]:
         # The registered host is the ow/hw water model, not generic alcohol
         # oxygen. Its GAFF2 bonded rows exist without nonbonded water rows.

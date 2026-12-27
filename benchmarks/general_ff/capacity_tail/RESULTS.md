@@ -2,7 +2,7 @@
 
 **大模型最有价值的部分集中在特定分子的电荷分配。** 4,243 个骨架上，带完整形变的共享小模型相对 R1 也带形变时，48 个骨架的平均绝对偶极误差增加超过 0.5 D，86 个骨架减少超过 0.5 D。在前 48 个骨架中，键转移与全分子零和电荷修正平均解释约 0.82 D 的差距。反向也存在大错，无法依靠规模或一个简单的共轭阈值自动选出更准确的模型。
 
-[设计](../../../.claude/specs/general-ff-134-capacity-tail.md) · [原始对照](../response_population/RESULTS.md) · [守恒电荷校准](../charge_projection/RESULTS.md)
+设计 · [原始对照](../response_population/RESULTS.md) · [守恒电荷校准](../charge_projection/calibrate.py)
 
 ## 误差分解
 

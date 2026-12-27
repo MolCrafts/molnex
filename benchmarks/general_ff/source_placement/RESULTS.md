@@ -1,6 +1,6 @@
 # 105 · 分子总矩相同，局部场和诱导压力仍未确定
 
-[方案](../../../.claude/specs/general-ff-105-source-placement.md) · [分配算子](placement.py) · [原生核验](../../../interface/tests/general_ff/native_source_placement.py) · [按取样合并](report.py) · [回归测试](../../../interface/tests/general_ff/test_local_sources.py)
+方案 · [分配算子](placement.py) · [原生核验](../../../interface/tests/general_ff/native_source_placement.py) · [按取样合并](report.py) · [回归测试](../../../interface/tests/general_ff/test_local_sources.py)
 
 **分子总偶极和四极不足以监督决定原生诱导的局部永久场。** 将同样的分子偶极修正分配给 O 或两个 H，并补齐相同的分子四极，原子电荷、阻尼、极化率、径向曲线和水的构型都保持相同。48 帧的 O 减 H 诱导压力差全部为负。轨迹来源不同，平均差分别为 −396 和 −1815 atm。这组对照能检验局部参数是否由总矩唯一决定，无法凭压力差选择更准确的分配。
 

@@ -1,6 +1,6 @@
 # 98 · DIRECT 的倒空间诱导维里符号对照
 
-[方案](../../../.claude/specs/general-ff-98-direct-stress.md) · [构建方法](control.sh) · [原生零步运行](../../../interface/tests/general_ff/native_direct_stress.py) · [独立能量差分](../molecular_virial/RESULTS.md)
+方案 · [构建方法](control.sh) · [原生零步运行](../../../interface/tests/general_ff/native_direct_stress.py) · [独立能量差分](../molecular_virial/RESULTS.md)
 
 **原版 DIRECT 的各向同性构型压力在本批水盒上有系统误差。** 对照构建只处理纯诱导倒空间项的维里符号。在 48 个构型中，把误差的绝对最大值从 71.91 atm 降至 0.00317 atm。对照仅限本版本、此类刚体快照和各向同性应变，不能据此确认六个应力分量均正确。没有更换生产引擎或向上游提交修改。
 

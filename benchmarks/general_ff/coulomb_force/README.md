@@ -1,6 +1,6 @@
 # 87 · 独立的库仑能与合力监督
 
-[计算约定](../../../.claude/specs/general-ff-87-coulomb-force.md) · [71 的单体密度](../medium_coulomb/RESULTS.md) · [配对读出](../split_readout/README.md)
+计算约定 · [71 的单体密度](../medium_coulomb/RESULTS.md) · [配对读出](../split_readout/README.md)
 
 两片段保持刚性，右片段相对左片段平移。对每个原子核、原子轨道和辅助函数跟随所属片段，力取能量对位移的负导数。这个力也等于两片段受力之差的一半。能量单位 kcal/mol，力单位 kcal/(mol·Å)。
 

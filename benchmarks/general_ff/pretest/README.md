@@ -107,13 +107,13 @@ python -IB review.py
 
 ### 试用等价原子复用
 
-以下代码在新解释器里运行，假设工程版和预检版同在 `/mnt/data`。使用工程版自带 MolPy、CPU 依赖和冻结权重。每个工作进程创建自己的会话，可复用模型。示例只在内存建表。需要默认调度时改为 `batched=False`。
+以下代码在新解释器里运行，假设工程版和预检版放在同一目录下，且当前目录是二者的父目录。使用工程版自带 MolPy、CPU 依赖和冻结权重。每个工作进程创建自己的会话，可复用模型。示例只在内存建表。需要默认调度时改为 `batched=False`。
 
 ```python
 import sys
 from pathlib import Path
 
-root = Path("/mnt/data")
+root = Path.cwd()
 sys.path[:0] = [str(root / "general-ff-engineering"), str(root / "general-ff-pretest")]
 import ff
 
@@ -143,13 +143,13 @@ print(sorted(table["templates"]))
 
 ### 在原工作区复核样本和运行测试
 
-完整数据复验依赖历史登记文件、原始语料与仓库模块。以下使用本机路径。`--runtime` 只额外核查样本角色、标识、骨架、坐标和代码版本。44 项测试中，真实样本检查仅使用图与坐标。
+完整数据复验依赖历史登记文件、原始语料与仓库模块。从 MolNex 仓库根目录启动，设置 `DELIVERIES` 指向交付目录的父目录。`--runtime` 只额外核查样本角色、标识、骨架、坐标和代码版本。44 项测试中，真实样本检查仅使用图与坐标。
 
 ```bash
-MN=/mdata/lijichen/molcrafts/molnex
+MN="$PWD"
 SRC="$MN/benchmarks/general_ff"
-RT=/mdata/lijichen/molcrafts/corpora/runtime
-ED=/mnt/data/general-ff-engineering
+RT="${RT:-$MN/../corpora/runtime}"
+ED="${DELIVERIES:?请设置交付目录的父目录}/general-ff-engineering"
 PY="$MN/.venv/bin/python"
 STOCK="$RT/general-ff-138-20261216T1348Z/resources/lmp-stock"
 cd "$SRC"

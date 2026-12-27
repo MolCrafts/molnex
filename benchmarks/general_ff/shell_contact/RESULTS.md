@@ -1,6 +1,6 @@
 # 同一套 R1 参数下的近场电荷穿透
 
-仅用[静电开发数据](../../../.claude/specs/general-ff-73-shell-contact.md)。将偶极和四极所在处的球形电荷场一并校正后，中等分子上的四极静电 MAE 减少 0.0830 kcal/mol。缩小外壳指数的取整误差只再改善 0.0062。直接恢复全部内壳反而损失 0.0518。优先检查近场密度和角向参数的拟合。仅增加表格精度的预期收益很小。
+仅用静电开发数据。将偶极和四极所在处的球形电荷场一并校正后，中等分子上的四极静电 MAE 减少 0.0830 kcal/mol。缩小外壳指数的取整误差只再改善 0.0062。直接恢复全部内壳反而损失 0.0518。优先检查近场密度和角向参数的拟合。仅增加表格精度的预期收益很小。
 
 ## 静电误差
 
@@ -39,7 +39,7 @@
 
 ```bash
 mkdir -p "$OUT/evidence" "$OUT/records"
-cp "$ROOT/.claude/specs/general-ff-73-shell-contact.md" "$OUT/evidence/spec.md"
+cp "${GENERAL_FF_PROTOCOLS:?请指向归档的实验方案目录}/general-ff-73-shell-contact.md" "$OUT/evidence/spec.md"
 export PYTHONPATH="$SRC:$ROOT/src:$PYTHONPATH"
 python -m shell_contact.measure "$OUT" "$R72" "$F31" "$R64" "$R71" "$XY" "$RC" "$WEIGHTS" medium organic des
 cd "$OUT"

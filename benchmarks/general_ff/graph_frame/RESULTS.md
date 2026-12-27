@@ -1,6 +1,6 @@
 # 115 · 保持图定义的逐原子力
 
-[设计](../../../.claude/specs/general-ff-115-graph-frame.md) · [构建与用法](README.md) · [114 分支隔离](../isolated_contact/RESULTS.md) · [101 刚体边界](../axis_support/RESULTS.md)
+设计 · [构建与用法](README.md) · [114 分支隔离](../isolated_contact/RESULTS.md) · [101 刚体边界](../axis_support/RESULTS.md)
 
 **在固定参数下，刚体相互作用能和合力正确仍允许错误的逐原子力。** 把原来的二阶多极矩投影到某个原生局部轴时，可以在该构型复原同一实验室系张量。独立移动构成该局部轴的参考原子，两种轴的导数会不同。原版的刚体使用边界仍然适用。现在另提供一条经过验证的图导数路径。
 

@@ -1,4 +1,4 @@
-// Copyright (c) MolNex contributors. SPDX-License-Identifier: MIT
+// Copyright (c) MolNex contributors. SPDX-License-Identifier: BSD-3-Clause
 //
 // Ghost-force reverse communication: the pack / unpack halves of the LAMMPS
 // `comm->reverse_comm` protocol, expressed over a `LammpsView`.

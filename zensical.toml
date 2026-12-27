@@ -2,9 +2,9 @@
 site_name = "MolNex Documentation"
 site_description = "Dict-first molecular ML framework"
 site_url = "https://docs.molcrafts.org/molnex/"
-repo_url = "https://github.com/molcrafts/molnex"
-repo_name = "molcrafts/molnex"
-edit_uri = "edit/main/docs"
+repo_url = "https://github.com/MolCrafts/molnex"
+repo_name = "MolCrafts/molnex"
+edit_uri = "edit/master/docs/"
 docs_dir = "docs"
 site_dir = "site"
 extra_javascript = [

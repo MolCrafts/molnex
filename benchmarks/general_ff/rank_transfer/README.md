@@ -1,6 +1,6 @@
 # 跨域静电与总能回顾
 
-[主要数值和局限](RESULTS.md) · [设计](../../../.claude/specs/general-ff-68-rank-transfer.md) · [最初的对照组](../benchmarks_zh/TRANSFER.md)
+[主要数值和局限](RESULTS.md) · 设计 · [最初的对照组](../benchmarks_zh/TRANSFER.md)
 
 ## 输入
 
@@ -13,7 +13,7 @@ set -euo pipefail
 export PYTHONPATH="$ROOT/benchmarks/general_ff:$ROOT/src:$PYTHONPATH"
 export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
 mkdir -p "$OUT"/{evidence,shards,pilot,records}
-cp "$ROOT/.claude/specs/general-ff-68-rank-transfer.md" "$OUT/evidence/spec.md"
+cp "${GENERAL_FF_PROTOCOLS:?请指向归档的实验方案目录}/general-ff-68-rank-transfer.md" "$OUT/evidence/spec.md"
 src=("$R27" "$R30" "$R31" "$R26" "$R25" "$R22" "$R23" "$SPLINTER_CACHE" "$WEIGHTS" "$OUT")
 for domain in des atlas splinter; do
     count=1

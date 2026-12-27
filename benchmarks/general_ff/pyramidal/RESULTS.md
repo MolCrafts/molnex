@@ -1,6 +1,6 @@
 # 117 · 伯酰胺和其他 NH₂ 位点的面外偶极
 
-[设计](../../../.claude/specs/general-ff-117-pyramidal.md) · [预先固定的判据](TRIAL.md) · [前一项位点研究](../planar_roles/RESULTS.md) · [独立量化对照设计](../../../.claude/specs/general-ff-118-nitrogen-transfer.md) · [逐原子力](../nitrogen_axis/RESULTS.md)
+设计 · [预先固定的判据](TRIAL.md) · [前一项位点研究](../planar_roles/RESULTS.md) · 独立量化对照设计 · [逐原子力](../nitrogen_axis/RESULTS.md)
 
 **R1 的 PAIR 局部轴把面外偶极固定为零。两根 N–H 键向量的交换对称性允许这一分量随锥形高度连续变化。** 保持 B8-M R1 冻结，只训练物理永久偶极上的一个标量。有效点电荷、密度穿透、极化、四极及短程参数全部保持原值。
 

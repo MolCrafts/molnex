@@ -180,6 +180,19 @@ class TestSlaterMultipole:
         assert float(energy(pos, params, relation=1)) == 0.0
         assert float(energy(pos, params, cutoff=2.0)) == 0.0
 
+    @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])
+    def test_no_cutoff_keeps_excluded_rows_finite(self, dtype: torch.dtype) -> None:
+        pos = torch.tensor([[0.0, 0.0, 0.0], [1.1, 0.4, 0.5]], dtype=dtype, requires_grad=True)
+        params = {k: v.to(dtype) for k, v in stacked([site(0), site(1)]).items()}
+        # Only the forward row contributes. The reverse row must have zero
+        # energy and force even when the cutoff itself is infinite.
+        finite = energy(pos, params, cutoff=100.0)
+        unbounded = energy(pos, params, cutoff=math.inf)
+        torch.testing.assert_close(unbounded, finite)
+        (grad,) = torch.autograd.grad(unbounded, pos)
+        (expected,) = torch.autograd.grad(finite, pos)
+        torch.testing.assert_close(grad, expected)
+
     def test_forces_are_finite_and_sum_to_zero(self) -> None:
         sites = [site(s) for s in range(3)]
         pos = torch.tensor(

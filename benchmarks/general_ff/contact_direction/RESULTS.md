@@ -1,6 +1,6 @@
 # 112 · 接触方向、力的大小与分项抵消
 
-[设计](../../../.claude/specs/general-ff-112-contact-direction.md) · [111 两体算子](../source_operator/RESULTS.md) · [113 双头校正](../paired_overlap/RESULTS.md)
+设计 · [111 两体算子](../source_operator/RESULTS.md) · [113 双头校正](../paired_overlap/RESULTS.md)
 
 **近接触处先查力的大小和分项间的抵消。** 一根接触方向覆盖很多残差，但每帧有多个原子对同时作用。片段力无法唯一给出逐原子对的标签。
 

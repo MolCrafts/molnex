@@ -1,6 +1,6 @@
 # 72A · 固定单体密度下的永久静电
 
-[协议](../../../.claude/specs/general-ff-72-static-rank.md) · [参考与拆分](../medium_coulomb/RESULTS.md) · [训练前核对](PREFLIGHT.md) · [跨域](../static_transfer/RESULTS.md) · [加入完整势](../coupled_fit/RESULTS.md)
+协议 · [参考与拆分](../medium_coulomb/RESULTS.md) · [训练前核对](PREFLIGHT.md) · [跨域](../static_transfer/RESULTS.md) · [加入完整势](../coupled_fit/RESULTS.md)
 
 冻结 R1，每阶单独选择校正分支。0 阶同时修正电荷和穿透指数，1、2 阶保持原始物理电荷及永久多极，只修正指数。每个分子图只生成一次表。该实验关闭互极化和短程，限定静电单点。A100 任务 `job-djxppzv4` 包含 12 个等预算候选，各 8,192 次更新。每个候选最多使用 256×2 个校正系数。阶数由请求固定。
 

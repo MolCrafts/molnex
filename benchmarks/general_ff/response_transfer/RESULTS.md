@@ -1,6 +1,6 @@
 # 89 · 同一 α 表会同时改动三个物理量
 
-[事后分解设计](../../../.claude/specs/general-ff-89-response-transfer.md) · [位点拟合及三聚体端点](../field_response/RESULTS.md) · [电子外场对照](../../../.claude/specs/general-ff-90-water-fields.md)
+事后分解设计 · [位点拟合及三聚体端点](../field_response/RESULTS.md) · 电子外场对照
 
 更换单体极化率后，分子内响应改变是本组误差上升的主要来源。随之发生的分子间阻尼变化反而抵消了部分偏移。以下分解用来解释两点之间的变化。三体参考含有模型未显式表示的相互作用，这组结果本身无法单独测量每一项的物理偏差。
 

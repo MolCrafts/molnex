@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import shutil
 import subprocess
 from pathlib import Path
@@ -21,16 +22,28 @@ BASE = {
 PATCH = "b9497e48835acdcb0e5e96fff8113672ab35c274a346c99f2046fead7a10a03c"
 
 
+def checked_patch(path, expected):
+    """Restore the unified diff context marker before verifying the signed bytes."""
+    raw = b"".join(
+        b" \n" if line == b"\n" else line for line in path.read_bytes().splitlines(keepends=True)
+    )
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise ValueError("Changed profile patch")
+    return raw
+
+
 def compile_profile(folder):
     src = Path(__file__).resolve().parents[1] / "nonbonded"
     delta = Path(__file__).resolve().with_name("profile.patch")
-    if digest(delta) != PATCH or any(digest(src / (k + ".py")) != v for k, v in BASE.items()):
+    patch = checked_patch(delta, PATCH)
+    if any(digest(src / (k + ".py")) != v for k, v in BASE.items()):
         raise ValueError("Changed profile or base")
     folder.mkdir(parents=True, exist_ok=False)
     for k in BASE:
         shutil.copyfile(src / (k + ".py"), folder / (k + ".py"))
     subprocess.run(
-        ["patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i", str(delta)],
+        ["patch", "--batch", "--forward", "--fuzz=0", "-p1"],
+        input=patch,
         cwd=folder,
         check=True,
     )

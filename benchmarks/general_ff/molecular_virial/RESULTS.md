@@ -1,6 +1,6 @@
 # 97 · 把直接诱导与互诱导的压力效应分开
 
-[方案](../../../.claude/specs/general-ff-97-molecular-virial.md) · [首帧失败后的核查](DIAGNOSIS.md) · [原生驱动](../../../interface/tests/general_ff/native_virial_diagnosis.py) · [原生对照](../direct_stress/RESULTS.md) · [母轨迹](../fft_water/RESULTS.md)
+方案 · [首帧失败后的核查](DIAGNOSIS.md) · [原生驱动](../../../interface/tests/general_ff/native_virial_diagnosis.py) · [原生对照](../direct_stress/RESULTS.md) · [母轨迹](../fft_water/RESULTS.md)
 
 **直接诱导贡献了大部分压力下降，互诱导反馈进一步放大。** 原生 DIRECT 压力本身未通过验收。下面三列差值均由同一原版引擎的能量差分获得，避免依赖这个有偏读数。原版 MUTUAL 和无极化的压力都通过差分检查。正式轨迹无 DIRECT。
 

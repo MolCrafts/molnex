@@ -1,6 +1,6 @@
 # 90 · 水的最低阶诱导在短距离上被高估
 
-[预先约定的几何和分量](../../../.claude/specs/general-ff-90-water-fields.md) · [89 的自洽分解](../response_transfer/RESULTS.md) · [91 邻近外势拟合](../../../.claude/specs/general-ff-91-local-readout.md)
+预先约定的几何和分量 · [89 的自洽分解](../response_transfer/RESULTS.md) · 91 邻近外势拟合
 
 在 01a、01b、01c 三个水构型上，将每个分子依次作为受体，另外两个作为冻结密度的外势源。直接计算受体电子密度在两个外势下的交叉功。保持分子内几何和朝向，再绕氧质心将 O–O 距离放大到 1.35 倍和 2 倍。这里只核对诱导的一个阶次，三体总能量还包含其他贡献。
 

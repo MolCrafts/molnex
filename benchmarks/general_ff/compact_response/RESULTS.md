@@ -2,7 +2,7 @@
 
 **缩小图模型有充分的试验依据。** 两个小模型都能产生完整的分子内形变参数。开发集上响应均值接近或略低于 R1 完整形变，P95 略高。现有证据更支持投入电荷分配和形变结构。保留大模型作对照，不把均值接近解释为所有任务等效。
 
-[设计](../../../.claude/specs/general-ff-131-compact-response.md) · [离线使用](../compact_delivery/README.md) · [历史大样本](../response_population/RESULTS.md) · [跨来源评测](../deformation_check/RESULTS.md)
+设计 · [离线使用](../compact_delivery/README.md) · [历史大样本](../response_population/RESULTS.md) · [跨来源评测](../deformation_check/RESULTS.md)
 
 ## 保留多少参数
 

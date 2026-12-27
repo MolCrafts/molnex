@@ -1,6 +1,6 @@
 # 114 · 按物理量分开编译，阻止重复计入
 
-[设计](../../../.claude/specs/general-ff-114-isolated-contact.md) · [使用说明](README.md) · [113 训练依据](../paired_overlap/RESULTS.md) · [115 逐原子力](../graph_frame/RESULTS.md)
+设计 · [使用说明](README.md) · [113 训练依据](../paired_overlap/RESULTS.md) · [115 逐原子力](../graph_frame/RESULTS.md)
 
 **保留 J 作为独立的冻结密度静电研究量。S、P 沿用原有的完整非键表。** 新的静电接触函数若直接进入 78A 的完整势，会重复计入已经由短程项吸收的贡献。把 J 从总量编译路径隔离后，两个完整势均没有新增反号。B8-M、72A、78A 权重保持冻结，没有接纳公共总势修正。
 

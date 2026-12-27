@@ -1,6 +1,6 @@
 # 122 · 消除穿面跳变，保留方向和覆盖问题
 
-[设计](../../../.claude/specs/general-ff-122-three-axis.md) · [导表用法](README.md) · [旧版说明](../permanent_export/README.md) · [NH₂ 反转](../nitrogen_transfer/RESULTS.md)
+设计 · [导表用法](README.md) · [旧版说明](../permanent_export/README.md) · [NH₂ 反转](../nitrogen_transfer/RESULTS.md)
 
 **几何和原生导数通过，物理参数暂不并入默认表。** 三个等价邻居穿过共面时，旧的单位键向量和可能变成零。R1 图读出在共面点屏蔽该原子的多极，原图轴引擎拒绝这一帧。第二版以连续法向和有界幅度定义中心矩。它消除了跳变，但不能保证非共面时的分子偶极方向正确。尤其是 NF₃ 和 PF₃，原训练里没有相应的三等价氟位点。
 

@@ -1,6 +1,6 @@
 # 93 · 三个位点在固定输入下能解释多少外势响应
 
-[分析约定](../../../.claude/specs/general-ff-93-site-fields.md) · [训练数据](../local_readout/RESULTS.md) · [按双伙伴距离检查](../allowed_response/RESULTS.md)
+分析约定 · [训练数据](../local_readout/RESULTS.md) · [按双伙伴距离检查](../allowed_response/RESULTS.md)
 
 **把受体上的三个标量参数放宽到整张线性响应矩阵，仍无法重建全部近场外势响应。** 这里的下界只对 91 中指定的三个位点、固定源场和固定训练矩阵成立。它随输入、几何或监督选择而变动，不是实际三体能误差的下界。
 

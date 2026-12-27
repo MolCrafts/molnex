@@ -122,8 +122,8 @@ class MolpySmartsMatcher:
             from molpy.perceive import SmartsPattern as _SmartsPattern
         except ImportError as exc:  # pragma: no cover - env-dependent
             raise ImportError(
-                "MolpySmartsMatcher requires molpy.SmartsPattern on the public "
-                "API. Install molcrafts-molpy>=0.13; do not import molrs from "
+                "MolpySmartsMatcher requires molpy.perceive.SmartsPattern on the public "
+                "API. Install molcrafts-molpy>=0.20.0; do not import molrs from "
                 "molnex."
             ) from exc
         self._SmartsPattern = _SmartsPattern

@@ -1,6 +1,6 @@
 # 84 · 增加场梯度可以区分更多位点，三体误差仍然偏大
 
-[实验设计](../../../.claude/specs/general-ff-84-field-response.md) · [83 单体网络](../r1_response/RESULTS.md) · [67 三体基线](../rank_three/RESULTS.md) · [85 标量容量](../response_limits/RESULTS.md)
+实验设计 · [83 单体网络](../r1_response/RESULTS.md) · [67 三体基线](../rank_three/RESULTS.md) · [85 标量容量](../response_limits/RESULTS.md)
 
 **保留原元素表。** 在相同单体几何上补足场梯度约束后，24 个单体的平均响应张量相对误差由 R1 的 9.95% 降到 4.74%。然而，同样的位点参数进入原生互诱导势后，69 个构型的三体能量 MAE 为 0.15048 kcal/mol，元素基线为 0.11824。水的三个构型全部变差。即使每张图都可以单独优化，也不能以单体响应作为三体质量的替代分数。
 

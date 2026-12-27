@@ -1,6 +1,6 @@
 # 固定永久场后检查短程头承担的任务
 
-2026-12-15 · [方案](../../../.claude/specs/general-ff-99-radial-roles.md) · [分项读出](../split_readout/RESULTS.md) · [原生复核入口](../../../interface/tests/general_ff/native_radial_collect.py)
+2026-12-15 · 方案 · [分项读出](../split_readout/RESULTS.md) · [原生复核入口](../../../interface/tests/general_ff/native_radial_collect.py)
 
 **更换径向函数无法解决组件错配。** 新永久头可以与两套短程头共享并精确导出，但把它接到旧短程上无法保证总势和独立分项同时正确。保留 [72A 二阶与 78A 的固定配套](../matched_delivery/RESULTS.md)。88 和这轮 99 都留作研究。
 

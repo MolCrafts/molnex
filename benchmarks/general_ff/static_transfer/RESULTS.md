@@ -1,6 +1,6 @@
 # 77 · 72A 的两组静电回顾
 
-[方案](../../../.claude/specs/general-ff-77-static-transfer.md) · [主检验](../rank_coulomb/RESULTS.md) · [重放与参考口径](../rank_transfer/RESULTS.md)
+方案 · [主检验](../rank_coulomb/RESULTS.md) · [重放与参考口径](../rank_transfer/RESULTS.md)
 
 沿用已看过的几何及同一静电掩码，只作跨域回顾。先在每对内部取平均绝对误差，再按对等权平均，单位 kcal/mol。这里只比较固定几何的永久静电。
 

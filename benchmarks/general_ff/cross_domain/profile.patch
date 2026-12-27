@@ -14,13 +14,13 @@
 @@ -1,4 +1,4 @@
 -"""Pure, full-graph FP64 functions for two independent 256-coefficient site tables."""
 +"""Pure, full-graph FP64 functions for two independent 2048-coefficient site tables."""
- 
+
  from __future__ import annotations
- 
+
 @@ -6,13 +6,13 @@
- 
+
  import torch
- 
+
 -TOTAL = 4096
 +TOTAL = 8192
  REPORT = 128
@@ -43,13 +43,13 @@
          )
          a.append((lr, 1 - 0.9**k, 1 - 0.999**k))
      return torch.tensor(a, dtype=DT, device=device)
- 
- 
+
+
  def start(device):
 -    return tuple(torch.zeros((64, 2, 4), device=device, dtype=DT) for _ in range(3))
 +    return tuple(torch.zeros((512, 2, 4), device=device, dtype=DT) for _ in range(3))
- 
- 
+
+
  def coefficients(w, immutable):
 --- a/oracle.py
 +++ b/oracle.py
@@ -76,7 +76,7 @@
 +        )
      )
      return value, summary
- 
+
 @@ -69,7 +77,7 @@
      fixed = data.fixed
      batch = data.pack(ids, capacity)
@@ -105,19 +105,19 @@
 +    fd = (8 * (sample(1) - sample(-1)) + sample(-2) - sample(2)) / (12 * eps)
      details["directional"] = error(fd, (v * gr).sum())
      return details
- 
+
 --- a/packing.py
 +++ b/packing.py
 @@ -12,8 +12,8 @@
  from nonbonded.identity import digest, read
  from nonbonded.kernel import SEED
- 
+
 -MANIFEST = "560fb1cc679cd9e669a140a30570149be61462476972750d06562897b9720933"
 -PROTOCOL = "82164c01feb835bcbcae8200996717122d15223aba0aa7a78bb5d47b74178e7d"
 +MANIFEST = "ea29164ca9573f618495c79ea1c144c70dd40b01af069f7062c369ea03ec05a5"
 +PROTOCOL = "d706ea849b3844eeb42b93cd96b4d826dd6a0f97925f9870195f8eb155ef108a"
- 
- 
+
+
  def power(n):
 @@ -53,7 +53,7 @@
          self.starts = np.cumsum(s["n"], dtype=np.int64) - s["n"]
@@ -144,5 +144,5 @@
 +        if abs(float(mass[ids] @ self.arr["scale"][ids]) - len(seq)) > 1e-8:
 +            raise ValueError("Different training mass")
          return [self.pack(batch, capacity, masses=mass) for batch in seq]
- 
+
      def describe(self, plans, cap):

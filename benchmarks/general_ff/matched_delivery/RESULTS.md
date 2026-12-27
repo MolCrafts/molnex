@@ -1,6 +1,6 @@
 # 将 72A 和 78A 作为一套参数交付
 
-2026-12-15 · [设计](../../../.claude/specs/general-ff-100-matched-delivery.md) · [版本说明和命令](../rank_delivery/INTEGRATED.md) · [编译器](../offline/matched.py) · [v3 最终核验](../axis_support/RESULTS.md)
+2026-12-15 · 设计 · [版本说明和命令](../rank_delivery/INTEGRATED.md) · [编译器](../offline/matched.py) · [v3 最终核验](../axis_support/RESULTS.md)
 
 [错配复算](../coupled_fit/RESULTS.md)表明，单独训练过的永久场和短程项不能任意拼装。`short_range="78A"` 对应的基模型为 B8-M R1，永久场固定到 72A 二阶 `r2_k_joint` 的 2,048 步，保持原始物理电荷并修正穿透指数。`polarization=false` 时用 78A 的静态读出 `half_static` 第 7,168 步，`true` 时切到 `half_mutual` 第 6,656 步并调用引擎求解互极化。关闭短程及极化时可单独导出相同的 72A 静电。默认表不变。
 

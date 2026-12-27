@@ -1,6 +1,6 @@
 # 94 · 可共存外势与实际三体作用
 
-[方案](../../../.claude/specs/general-ff-94-allowed-response.md) · [完整响应的表达能力](../site_fields/RESULTS.md) · [同批原始验证](../water_triples/RESULTS.md)
+方案 · [完整响应的表达能力](../site_fields/RESULTS.md) · [同批原始验证](../water_triples/RESULTS.md)
 
 **分开单源和双源有必要，过滤训练几何本身不足以修复完整三体误差。** 三个新方案与 91 同样只用水单体、24 个外势和均匀场，均从相同初值求解三个参数。保留原有全部 48 个验证构型。附加试验在 92 计算标签期间登记，评分前锁定模型、原生预测和分析。未改变 92 的主比较。
 

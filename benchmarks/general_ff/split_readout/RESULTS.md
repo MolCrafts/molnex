@@ -1,6 +1,6 @@
 # 单独开关静电时，如何判断读出是否可信
 
-2026-12-15 · [设计](../../../.claude/specs/general-ff-88-split-readout.md) · [标签和特征](README.md) · [径向基对照](../radial_roles/RESULTS.md) · [配套导出](../matched_delivery/RESULTS.md)
+2026-12-15 · 设计 · [标签和特征](README.md) · [径向基对照](../radial_roles/RESULTS.md) · [配套导出](../matched_delivery/RESULTS.md)
 
 **永久场需要独立监督。** 在相同的线性基上，给永久头加一个势，再给静态和互极化两个余项头各减同一个势，两个总势逐帧不变。实测总能和合力分量最大变化 1.71×10⁻¹³，分项能量和合力分量最多分别变动 48.39 和 37.87。只验收总势的模型可以在单开永久场时失真。[独立单体库仑监督](../coulomb_force/RESULTS.md)让这种变化可观测。互补项中各物理机制之间仍可能相互补偿。
 

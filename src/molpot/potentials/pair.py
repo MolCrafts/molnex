@@ -9,7 +9,7 @@ References:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 
 import torch
 from tensordict import TensorDictBase
@@ -51,6 +51,11 @@ class LJCut(PairPotential):
 
     style = "pair:lj/cut"
     params = ("epsilon", "sigma")
+    table_epsilon: torch.Tensor
+    table_sigma: torch.Tensor
+    cross_mask: torch.Tensor
+    cross_epsilon: torch.Tensor
+    cross_sigma: torch.Tensor
 
     def __init__(
         self,
@@ -109,19 +114,25 @@ class LJCut(PairPotential):
         atom_types = [t.name for t in forcefield.get_types("atom")]
         index = {name: n for n, name in enumerate(atom_types)}
         by_type: dict[str, tuple[float, float]] = {}
-        count = len(atom_types)
-        mask = torch.zeros(count, count, dtype=torch.bool)
-        epsilon = torch.zeros(count, count, dtype=torch.float64)
-        sigma = torch.ones(count, count, dtype=torch.float64)
+        # Ordinary mixing needs only the linear arrays of per-type values.
+        cross = None
         for row in rows:
             itom, jtom = row.itom, row.jtom
             values = (float(row.params["epsilon"]), float(row.params["sigma"]))
             if jtom is None or jtom.name == itom.name:
                 by_type[itom.name] = values
                 continue
+            if cross is None:
+                count = len(atom_types)
+                cross = {
+                    "mask": torch.zeros(count, count, dtype=torch.bool),
+                    "epsilon": torch.zeros(count, count, dtype=torch.float64),
+                    "sigma": torch.ones(count, count, dtype=torch.float64),
+                }
             a, b = index[itom.name], index[jtom.name]
             for m, n in ((a, b), (b, a)):
-                mask[m, n], epsilon[m, n], sigma[m, n] = True, values[0], values[1]
+                cross["mask"][m, n] = True
+                cross["epsilon"][m, n], cross["sigma"][m, n] = values
         missing = [name for name in atom_types if name not in by_type]
         if missing:
             raise ValueError(f"pair:lj/cut: atom types {missing} have no self row")
@@ -131,9 +142,7 @@ class LJCut(PairPotential):
                 "epsilon": torch.tensor(eps, dtype=torch.float64),
                 "sigma": torch.tensor(sig, dtype=torch.float64),
             },
-            "cross": (
-                {"mask": mask, "epsilon": epsilon, "sigma": sigma} if bool(mask.any()) else None
-            ),
+            "cross": cross,
         }
 
     def pair_energy(
@@ -144,7 +153,7 @@ class LJCut(PairPotential):
         if params:
             epsilon, sigma = params["epsilon"], params["sigma"]
         elif self.has_table:
-            type_id = frame["atoms", "type"].long()
+            type_id = cast(torch.Tensor, frame["atoms", "type"]).long()
             epsilon, sigma = self.table_epsilon[type_id], self.table_sigma[type_id]
         else:
             raise ValueError("pair:lj/cut: no epsilon/sigma were passed and no types declared")
@@ -153,7 +162,7 @@ class LJCut(PairPotential):
         )
         epsilon_ij, sigma_ij = mixed["epsilon_ij"], mixed["sigma_ij"]
         if self.has_cross:
-            type_id = frame["atoms", "type"].long()
+            type_id = cast(torch.Tensor, frame["atoms", "type"]).long()
             ti, tj = type_id[pair_index[:, 0]], type_id[pair_index[:, 1]]
             own = self.cross_mask[ti, tj]
             epsilon_ij = torch.where(own, self.cross_epsilon[ti, tj].to(r.dtype), epsilon_ij)
@@ -222,7 +231,7 @@ class PairCoulCut(PairPotential):
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Per-pair energy; ``charge`` per atom, else ``atoms.charge``."""
         pair_index, r, weight = self.geometry(frame)
-        charge = params["charge"] if params else frame["atoms", "charge"]
+        charge = params["charge"] if params else cast(torch.Tensor, frame["atoms", "charge"])
         charge = charge.to(r.dtype)
         qq = charge[pair_index[:, 0]] * charge[pair_index[:, 1]]
         per_pair = weight * self.coulomb * qq / (self.dielectric * (r + self.delta))

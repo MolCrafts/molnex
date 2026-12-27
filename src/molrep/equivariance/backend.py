@@ -38,6 +38,8 @@ from typing import NamedTuple
 
 import torch
 
+import molrep
+
 #: The library's base name; the C++ runtime loads ``lib<name>.<machine>.so``.
 LIBRARY = "molnex_equivariance"
 
@@ -79,8 +81,10 @@ class NativeBackend:
         if explicit:
             return Path(explicit) if Path(explicit).is_file() else None
         listed = os.environ.get("MOLNEX_OP_LIBRARY_PATH", "")
+        # ``molrep.__path__`` holds both site-packages and src/ in an editable
+        # install, and the built library lands in site-packages.
         directories = [Path(d) for d in listed.split(os.pathsep) if d] + [
-            Path(__file__).resolve().parents[1] / "lib"
+            Path(d) / "lib" for d in molrep.__path__
         ]
         names = (f"lib{LIBRARY}.{platform.machine()}.so", f"lib{LIBRARY}.so")
         for directory in directories:

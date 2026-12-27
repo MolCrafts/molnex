@@ -1,6 +1,6 @@
 # 102 · 已收敛的 MMFF94s 仍可能留下退化几何
 
-[实验约定](../../../.claude/specs/general-ff-102-geometry-audit.md) · [生成前检查](guard.py) · [重建审计](panel.py) · [重拟合](sensitivity.py) · [回归测试](../../../interface/tests/general_ff/test_local_sources.py)
+实验约定 · [生成前检查](guard.py) · [重建审计](panel.py) · [重拟合](sensitivity.py) · [回归测试](../../../interface/tests/general_ff/test_local_sources.py)
 
 用原生成器重建了 512 个单体。坐标均可复现。拟合组的 `COCC=C(Cl)Cl` 在一个四配位碳上出现 179.999786° 键角，参考轴正弦为 3.73×10⁻⁶。优化状态显示成功，但 MMFF94s 的最大梯度达到 304203，能量为 132.66 kcal/mol。其余构象没有触发本次轴或键角检查。对同一个图更换八个确定性种子，八个候选均通过，能量约 −11 至 −9 kcal/mol。由此确认生成阶段存在一个异常构型。不能把优化返回码当作几何验收。
 

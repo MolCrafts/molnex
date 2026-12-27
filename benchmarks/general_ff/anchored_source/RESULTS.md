@@ -1,6 +1,6 @@
 # 106 · 给永久矩的局部自由度直接加电场监督
 
-[实验约定](../../../.claude/specs/general-ff-106-anchored-source.md) · [约束与读出](basis.py) · [训练](fit.py) · [额外方向复核](review.py) · [回归测试](../../../interface/tests/general_ff/test_local_sources.py) · [独立三体评估](../liquid_triples/RESULTS.md)
+实验约定 · [约束与读出](basis.py) · [训练](fit.py) · [额外方向复核](review.py) · [回归测试](../../../interface/tests/general_ff/test_local_sources.py) · [独立三体评估](../liquid_triples/RESULTS.md)
 
 **电场定位明显改善，单体响应没有随之改善。** 本轮使用了水模板本身的单体量化标签，解决的是局部源分配的识别问题。未训练 R1 主干，未改默认参数，也没有按液体误差选模型。
 

@@ -1,0 +1,39 @@
+# The checks of this repository: MolCrafts/molcrafts-ci/docs/ci.md.
+# Linux only: the extension builds against CPU torch. tests/ holds the unit tests;
+# regressions/ and benchmarks/ are scripts and are not checked.
+[env]
+OMP_NUM_THREADS = "1"  # every pytest worker would otherwise take all cores
+
+[tools]
+python = "3.12"
+
+# pyproject.toml takes molpy from ../molpy: a full commit, never a branch.
+[partners]
+molpy = "MolCrafts/molpy@ba3dbf3ba339b284397d5c5155cb416a445d041a"
+
+# Both run in the .venv as it is; .github/ci-setup.sh makes one.
+[check.types]
+paths = ["src/*", "pyproject.toml"]
+rust = true
+setup = ".github/ci-setup.sh"
+run = "uv run --no-sync ty check src/ --exit-zero-on-warning"
+
+[check.test]
+paths = ["src/*", "tests/*", "csrc/*", "CMakeLists.txt", "pyproject.toml"]
+python = ["3.12", "3.13"]
+rust = true
+setup = ".github/ci-setup.sh"
+run = "uv run --no-sync pytest tests/ -q -p no:cacheprovider -n auto --maxprocesses 12 --dist worksteal"
+
+# mkdocstrings reads src/ statically: these are pyproject.toml's `docs` extra.
+[check.docs]
+stage = "master"
+run = """
+uvx --from "zensical>=0.0.51" \
+  --with "molcrafts-zensical-theme>=0.2.3" --with "mkdocstrings[python]>=0.30" \
+  zensical build --strict
+"""
+
+[check.lint]
+stage = "master"
+run = "uvx pre-commit run --all-files --show-diff-on-failure"

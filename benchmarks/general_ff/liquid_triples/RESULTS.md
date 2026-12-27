@@ -1,6 +1,6 @@
 # 107 · 用新液体构型核对局部源场读出
 
-[预登记](../../../.claude/specs/general-ff-107-liquid-triples.md) · [七套读出](../anchored_source/RESULTS.md) · [构型](protocol.py) · [零步复算](../../../interface/tests/general_ff/native_liquid_triples.py) · [锁定](seal.py) · [量化参考](labels.py) · [配对评分](score.py)
+预登记 · [七套读出](../anchored_source/RESULTS.md) · [构型](protocol.py) · [零步复算](../../../interface/tests/general_ff/native_liquid_triples.py) · [锁定](seal.py) · [量化参考](labels.py) · [配对评分](score.py)
 
 **未通过。** P2 取样上的完整三体误差从 B 的 0.2582 降至 C 的 0.1336 kcal/mol。U 再拟合五个局部系数后为 0.1375。S2 取样上，三者为 0.1128、0.1187 和 0.1167。额外的局部场监督对完整三体没有稳定收益。保留分子矩与局部输入分开验证的设计，停止把 U 或 T 作为扩训理由。C 使用了真实的水单体总矩，不能直接用它宣称图网络预测达到了对应水平。
 

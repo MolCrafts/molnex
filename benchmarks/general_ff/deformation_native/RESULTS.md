@@ -2,7 +2,7 @@
 
 **技术复核通过。** 图模型一次导出永久多极和分子内形变系数。LAMMPS 在原生 AMOEBA 实空间永久静电项内计算变化的偶极、对原子坐标的解析力与对称维里。运行引擎时无权重文件、Python 回调或自建积分器。仅验证单进程 CPU、非周期、分子间永久静电，不含诱导极化、周期求和、压强预测或完整势。
 
-[设计](../../../.claude/specs/general-ff-129-deformation-native.md) · [形变公式](../deformation/RESULTS.md) · [可独立复算的紧凑示例](../compact_delivery/README.md)
+设计 · [形变公式](../deformation/RESULTS.md) · [可独立复算的紧凑示例](../compact_delivery/README.md)
 
 ## 物理开关
 

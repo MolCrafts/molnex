@@ -1,6 +1,6 @@
 # 109 · 对称几何附近的稳定读出
 
-[方案](../../../.claude/specs/general-ff-109-symmetry-filter.md) · [108 的图头](../molecular_anchor/RESULTS.md) · [求解器](smooth.py) · [原生零步](../../../interface/tests/general_ff/native_bounded_readout.py)
+方案 · [108 的图头](../molecular_anchor/RESULTS.md) · [求解器](smooth.py) · [原生零步](../../../interface/tests/general_ff/native_bounded_readout.py)
 
 **硬求逆对接近对称的几何过于敏感。** 修复后即使几何严格对称也可以直接导表，无需先按点群分类。保留这一数学约束。原图头仍未通过跨分子预测条件，未改发布权重。
 

@@ -1,6 +1,6 @@
 # 116 · 同图等价位点的两侧电荷
 
-[架构问题](../../../.claude/specs/general-ff-116-planar-roles.md) · [预先固定的条件](TRIAL.md) · [位点和映射](roles.py) · [原生核对](../../../interface/tests/general_ff/native_planar_roles.py)
+架构问题 · [预先固定的条件](TRIAL.md) · [位点和映射](roles.py) · [原生核对](../../../interface/tests/general_ff/native_planar_roles.py)
 
 **能恢复一部分被同值约束抹去的物理电荷差。保留原有效电荷表。** 对端取代基不等价时，末端两个氢的 MBIS 电荷通常不同。旧图读出给两者严格同值。物理单极 Q 与用于代替高阶多极的有效电荷 E 需要不同监督。二者共享一套侧向修正会引入方向错误。
 

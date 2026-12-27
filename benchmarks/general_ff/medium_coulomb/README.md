@@ -1,6 +1,6 @@
 # 71 · 中型分子冻结密度静电参考
 
-[预先固定的方案](../../../.claude/specs/general-ff-71-isolated-coulomb.md) · [几何与孤立密度来源](../medium_contacts/README.md) · [独立静电分支](../../../.claude/specs/general-ff-72-static-rank.md)
+预先固定的方案 · [几何与孤立密度来源](../medium_contacts/README.md) · 独立静电分支
 
 这里单独评估两个未受对方扰动的电子密度之间的静电作用。它可以检验单极、永久偶极和四极导表，不承担色散、交换排斥或诱导能。训练总相互作用的 65 不读取这些值。数据源仅限内部研究，报告和示例不分发 THEMol 结构、几何或密度。
 

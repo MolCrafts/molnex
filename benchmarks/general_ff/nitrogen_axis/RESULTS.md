@@ -1,6 +1,6 @@
 # 119 · 让原生原子力与面外偶极的能量导数一致
 
-[设计](../../../.claude/specs/general-ff-119-nitrogen-axis.md) · [图局部轴基础](../graph_frame/RESULTS.md) · [读出拟合](../pyramidal/RESULTS.md) · [量化对照设计](../../../.claude/specs/general-ff-118-nitrogen-transfer.md)
+设计 · [图局部轴基础](../graph_frame/RESULTS.md) · [读出拟合](../pyramidal/RESULTS.md) · 量化对照设计
 
 **固定参数表，保留分子内各原子的坐标导数。** 相同永久静电模型上，官方引擎的刚体投影可复原相互作用能，但氮和参考原子分到的力与原图定义不同。改用图局部轴并补齐幅度导数后，336 组输入中最坏原子力分量误差从 2.439 降至 2.50×10⁻¹⁴ kcal/(mol·Å)。结论仅针对同一参数表的数值实现。
 

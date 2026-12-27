@@ -1,6 +1,6 @@
 # 111 · 单体电场和两体库仑力分开的原因
 
-[设计](../../../.claude/specs/general-ff-111-source-operator.md) · [110 场监督](../surface_readout/RESULTS.md) · [112 接触方向](../contact_direction/RESULTS.md)
+设计 · [110 场监督](../surface_readout/RESULTS.md) · [112 接触方向](../contact_direction/RESULTS.md)
 
 **已知单体真实分子矩和内外两层参考场，仍不能让二聚体近接触力同步改善。** 当前证据支持继续拆解接触处的两体表达与损失分配。加宽图网络无法保证解决这个问题。保留 72A 的指数和现有原生算子。下面的局部真实反解和交叉穿透都只用于定位误差。
 

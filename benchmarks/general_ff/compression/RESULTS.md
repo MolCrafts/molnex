@@ -2,7 +2,7 @@
 
 **决定**　暂停继续加宽。仅凭参数总数无法判断信息密度。直接把 Medium 联合网络压到 832 万，历史评测中跨构象响应均值变化很小，但静态电荷和少数分子的首帧偶极明显变差。保留完整 R1 作为对照，小先验和形变读出分开验证。
 
-[设计](../../../.claude/specs/general-ff-126-compression.md) · [官方权重计数](../parameter_audit/RESULTS.md) · [小先验](../compact_prior/RESULTS.md) · [新骨架复核](../deformation_check/RESULTS.md)
+设计 · [官方权重计数](../parameter_audit/RESULTS.md) · [小先验](../compact_prior/RESULTS.md) · [新骨架复核](../deformation_check/RESULTS.md)
 
 ## 元素容量
 

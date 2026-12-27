@@ -1,6 +1,6 @@
 # 95 · 按体系编译分项和模板对
 
-[规格](../../../.claude/specs/general-ff-95-compiled-cluster.md) · [分项网络](../split_readout/README.md) · [离线编译](assemble.py) · [算例复核](REPLAY.md) · [局部轴修复](../axis_delivery/RESULTS.md)
+规格 · [分项网络](../split_readout/README.md) · [离线编译](assemble.py) · [算例复核](REPLAY.md) · [局部轴修复](../axis_delivery/RESULTS.md)
 
 **通过原生表等价性验证。** 采用 88 的已锁定权重，对 8 个刚体有限簇各导出 J、S、P 三个配置。独立校准和最终读出各有 24 个 LAMMPS 单点。零步、无模型回调。此处检验实现及开关语义，不能据此升级生产参数。
 

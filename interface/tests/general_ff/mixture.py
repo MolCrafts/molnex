@@ -36,7 +36,7 @@ def build(folder, amber):
         }
     )
     atd = mp.ff.typifier.AtdTypifier(parameter_set="gaff2")
-    gaff = mp.ff.typifier.GaffTypifier(parameter_set="gaff2")
+    gaff = mp.ff.typifier.Gaff2Typifier(missing=mp.ff.typifier.Parmchk())
     meta = {}
     parts = {}
     with tempfile.TemporaryDirectory() as work:

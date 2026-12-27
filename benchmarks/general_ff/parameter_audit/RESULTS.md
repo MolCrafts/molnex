@@ -27,4 +27,4 @@
 
 ## 复核
 
-[计数脚本](count.py) 与[实验约定](../../../.claude/specs/general-ff-124-parameter-audit.md)。在独立外部环境调用 external，使用发布清单完整验证六个成员的配置和权重。在 MolNex 环境调用 internal，传入 22 的运行目录。最后用 compare 合并。审计运行 general-ff-124-20261215T2305Z，合并记录 SHA-256 为 `cba267ae5a5bbe6ba9aac45c73b73525cda02d6e85d7b4de823b542ea001afb3`。
+[计数脚本](count.py) 与实验约定。在独立外部环境调用 external，使用发布清单完整验证六个成员的配置和权重。在 MolNex 环境调用 internal，传入 22 的运行目录。最后用 compare 合并。审计运行 general-ff-124-20261215T2305Z，合并记录 SHA-256 为 `cba267ae5a5bbe6ba9aac45c73b73525cda02d6e85d7b4de823b542ea001afb3`。

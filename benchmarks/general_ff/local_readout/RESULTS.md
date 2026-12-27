@@ -1,6 +1,6 @@
 # 91 · 永久矩约束、均匀场和邻近外势
 
-[方案](../../../.claude/specs/general-ff-91-local-readout.md) · [水三聚体验证](../water_triples/RESULTS.md) · [固定位点限制](../site_fields/RESULTS.md) · [监督分解](../allowed_response/RESULTS.md)
+方案 · [水三聚体验证](../water_triples/RESULTS.md) · [固定位点限制](../site_fields/RESULTS.md) · [监督分解](../allowed_response/RESULTS.md)
 
 **近场外势提供了均匀场中很弱的方向，但完整外势矩阵仍然拟合不准。** 用 86 的刚性水模板做了单图试验，B8-M R1 保持冻结。只在离线训练时用 PBE0/def2-TZVPD 计算单体永久矩、均匀响应和 24 个冻结外部水势的响应。单个水分子图无法验证新分子上的迁移能力。
 

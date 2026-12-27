@@ -1,10 +1,12 @@
 # 通用力场的静电参数化
 
+**[架构审查与后续优先级](ARCHITECTURE.md)**　安装依赖、训练准入、内存和实验接口的风险及验收条件。
+
 **[参数优化器进度清单](ROADMAP.md)**　查看研究版与工程版交付状态、同一批分子上的精度、未通过的候选和适用范围。
 
 **工程版入口**　[使用说明](engineering/USAGE.md)覆盖导表、SDF、LAMMPS、微调和续训。[模块与算子说明](../../src/molzoo/specs/general_ff.md)列出调用约定，[初步基准](engineering/README.md)给出版本、时间、内存、误差及复现方法。新项目直接使用 `molzoo.general_ff`，历史目录用于复核和对照。
 
-**当前入口**　[MolPy 前处理与复核](MOLPY.md)介绍环境、全量重建、数据隔离与签名。[经典势导表](bonded_profiles/README.md)和[静电导表](effective_point/README.md)共用配套的 MolPy。下文带轮次的记录和压缩包名保留原实验的用法。
+**当前入口**　[MolPy 前处理与复核](MOLPY.md)介绍环境、全量重建、数据隔离与签名。[经典势导表](bonded_profiles/README.md)和[静电导表](effective_point/README.md)共用配套的 MolPy。下文带轮次的记录和压缩包名保留原实验的用法。部分交付说明会被复制到归档根目录，其中的本地链接以解压后的文件结构为准。归档、权重和原始数据需另行提供。
 
 **参数选择**　[第 152 至 160 轮复核](bonded_profiles/CONFIRMATION.md)保留第 140、144 轮读出。更新 MolPy 后，第 156 轮在新扫描组的力误差下降 12.8%，在新 SPICE 组上升 4.2%。B、Si 和氧化硫的短程参数均未达到替换条件。静电主干沿用已有 A100 权重。
 

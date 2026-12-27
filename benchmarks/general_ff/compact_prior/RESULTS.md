@@ -2,7 +2,7 @@
 
 **结论**　取出 120 万参数的 B5-all、B7-S 共享先验，比把整个模型裁到 832 万更适合做小模型对照。历史面板中，先验在原始构象上仍有少数严重错误。保留原物理读出，不把 512 维末层的简单投影或直接原子增量设成默认。
 
-[预登记](../../../.claude/specs/general-ff-127-compact-prior.md) · [结构化裁剪](../compression/RESULTS.md) · [电荷转移对照](../compact_flow/RESULTS.md) · [小模型形变](../compact_response/RESULTS.md)
+预登记 · [结构化裁剪](../compression/RESULTS.md) · [电荷转移对照](../compact_flow/RESULTS.md) · [小模型形变](../compact_response/RESULTS.md)
 
 ## 先验与近似模型
 

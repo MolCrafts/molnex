@@ -141,9 +141,6 @@ def evidence(a):
     b.add("LICENSE", a.kit / "LICENSE")
     b.tree(sources, "benchmarks/general_ff", {".py", ".md", ".in", ".toml", ".html", ".cjs"})
     b.tree(checkout / "interface/tests/general_ff", "interface/tests/general_ff", {".py", ".toml"})
-    for path in (checkout / ".claude/specs").glob("general-ff-*.md"):
-        if 5 <= int(path.name[11:13]) <= 21:
-            b.add(".claude/specs/" + path.name, path)
     root = a.study
     for name in ("training.json", "split-check.json", "split-all.json"):
         f = (root / name).resolve(strict=True)

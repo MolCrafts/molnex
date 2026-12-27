@@ -1,6 +1,6 @@
 # 60A · 二阶永久场的配套短程表
 
-2026-12-14。已按[事前设计](../../../.claude/specs/general-ff-60-training.md)完成拟合和[权重封存](../../../.claude/specs/general-ff-60-freeze.md)。[训练方法](README.md)给出固定项、两个短程分支与开发分公式。下表的数据只用于选择，模型比较另见[新分子对](../rank_validation/RESULTS.md)及[公开验证组回顾](../rank_public/RESULTS.md)。
+2026-12-14。已按事前设计完成拟合和权重封存。[训练方法](README.md)给出固定项、两个短程分支与开发分公式。下表的数据只用于选择，模型比较另见[新分子对](../rank_validation/RESULTS.md)及[公开验证组回顾](../rank_public/RESULTS.md)。
 
 ## 哪些参数改了
 

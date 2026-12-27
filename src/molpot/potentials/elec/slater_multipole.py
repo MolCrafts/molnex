@@ -70,14 +70,7 @@ class SlaterMultipole(PairPotential):
         self.coulomb = float(coulomb)
 
     def pair_energy(
-        self,
-        frame: TensorDictBase,
-        *,
-        core: torch.Tensor,
-        shell_population: torch.Tensor,
-        shell_inverse_width: torch.Tensor,
-        dipole: torch.Tensor,
-        quadrupole: torch.Tensor,
+        self, frame: TensorDictBase, **params: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Per-pair energy.
 
@@ -94,18 +87,30 @@ class SlaterMultipole(PairPotential):
         Returns:
             ``(pair_index (E, 2), energy (E,))``.
         """
-        pair_index, r, weight = self.geometry(frame)
-        src, tgt = pair_index[:, 0], pair_index[:, 1]
-        pos = frame["atoms", "pos"]
-        dtype = pos.dtype
-        vectors = pos[tgt] - pos[src]
-        if "shifts" in frame["pairs"].keys():
-            vectors = vectors + frame["pairs", "shifts"].to(dtype)
-        elif "pair_diff" in frame["pairs"].keys():
-            vectors = vectors + (frame["pairs", "pair_diff"].to(dtype) - vectors).detach()
-        # `r` is replaced on rows that are not priced; give them a unit vector too.
-        n = vectors / (vectors * vectors).sum(-1, keepdim=True).clamp_min(1e-24).sqrt()
+        pair_index, vectors, r, weight = self._geometry_with_vectors(frame)
+        # In the no-cutoff case a discarded reverse row carries r=inf.
+        # Mask before the exponential kernels: zero times NaN is still NaN.
+        active = weight != 0
+        r = torch.where(active, r, 1.0)
+        n = torch.where(active[:, None], vectors, 0.0) / r[:, None]
+        energy = self._interaction(pair_index, r, n, **params)
+        return pair_index, self.coulomb * weight * energy
 
+    @staticmethod
+    def _interaction(
+        pair_index: torch.Tensor,
+        r: torch.Tensor,
+        n: torch.Tensor,
+        *,
+        core: torch.Tensor,
+        shell_population: torch.Tensor,
+        shell_inverse_width: torch.Tensor,
+        dipole: torch.Tensor,
+        quadrupole: torch.Tensor,
+    ) -> torch.Tensor:
+        """Unweighted permanent interaction for the supplied distances and directions."""
+        src, tgt = pair_index[:, 0], pair_index[:, 1]
+        dtype = r.dtype
         z_i, z_j = core.to(dtype)[src], core.to(dtype)[tgt]
         pop_i, pop_j = shell_population.to(dtype)[src], shell_population.to(dtype)[tgt]
         k_i, k_j = shell_inverse_width.to(dtype)[src], shell_inverse_width.to(dtype)[tgt]
@@ -148,7 +153,7 @@ class SlaterMultipole(PairPotential):
             )
             / (3.0 * r**5)
         )
-        return pair_index, self.coulomb * weight * (spherical + in_spherical + point)
+        return spherical + in_spherical + point
 
     def potential_at(
         self,

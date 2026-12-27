@@ -1,10 +1,10 @@
 # 永久矩升阶能否改善三体作用
 
-[67 的设计](../../../.claude/specs/general-ff-67-rank-nonadditive.md)逐个核对了 23 个晶体的 69 组三聚体。**互诱导明显优于把三体项置零。永久四极在三体项上未显示优于永久单极或 ByteFF-Pol-25。** 60A P2 的三聚体总相互作用能误差较低，主要收益来自二体部分。
+67 的设计逐个核对了 23 个晶体的 69 组三聚体。**互诱导明显优于把三体项置零。永久四极在三体项上未显示优于永久单极或 ByteFF-Pol-25。** 60A P2 的三聚体总相互作用能误差较低，主要收益来自二体部分。
 
 ## 分开看三体和总能
 
-下表为 MAE，单位 kcal/mol，每个三聚体等权。用 3B-69 的 CCSD(T)/CBS 三体参考。总能参考用同几何的三对二体参考加三体参考重建。两列总能口径均供回顾。详细来源和替代记录见 [35](../../../.claude/specs/general-ff-35-nonadditive.md)。
+下表为 MAE，单位 kcal/mol，每个三聚体等权。用 3B-69 的 CCSD(T)/CBS 三体参考。总能参考用同几何的三对二体参考加三体参考重建。两列总能口径均供回顾。详细来源和替代记录见 35。
 
 |方法|三体项|二体和|重建总能|去掉两例后，三体项|去掉两例后，总能|
 |---|---:|---:|---:|---:|---:|
@@ -45,7 +45,7 @@ MolPy 启动原版 LAMMPS 30 Sep 2026，读取一次导出的 AMOEBA 参数及�
 ```bash
 set -euo pipefail
 mkdir -p "$OUT/records" "$OUT/evidence" "$WORK"
-cp "$ROOT/.claude/specs/general-ff-67-rank-nonadditive.md" "$OUT/evidence/spec.md"
+cp "${GENERAL_FF_PROTOCOLS:?请指向归档的实验方案目录}/general-ff-67-rank-nonadditive.md" "$OUT/evidence/spec.md"
 export PYTHONPATH="$SRC:$ROOT/interface/tests/general_ff:$ROOT/src:$PYTHONPATH"
 driver="$ROOT/interface/tests/general_ff/native_rank_three.py"
 for profile in P0 P1 P2 S60 P60; do

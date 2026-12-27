@@ -1,6 +1,6 @@
 # 113 · 接触距离、独立静电和总势
 
-[设计](../../../.claude/specs/general-ff-113-paired-overlap.md) · [112 接触方向](../contact_direction/RESULTS.md) · [114 物理隔离](../isolated_contact/RESULTS.md)
+设计 · [112 接触方向](../contact_direction/RESULTS.md) · [114 物理隔离](../isolated_contact/RESULTS.md)
 
 **两个总势分支未通过验收，保留原模型。** 额外的库仑接触读出在开发和回顾两组的近层力误差都降低了 18% 以上。这个改善只适用于相对 72A 的独立库仑读出。不能据此把它叠加进完整势。即使严格保持互极化与静态分支的差，公共的总势校正仍导致弱排斥翻转。后续采用物理隔离的研究入口，110–113 的预测不改变 v3 的任何默认值。
 

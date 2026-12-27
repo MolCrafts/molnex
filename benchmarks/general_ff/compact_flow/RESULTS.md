@@ -2,7 +2,7 @@
 
 **拒绝直接压缩原子电荷增量。** 在历史 1,152 个首帧上，相对 R1 的偶极误差恶化超过 0.5 D 的分子，直接增量有 249 个，其中 230 个带净电荷。只将直接增量限幅仍有 155 个。将电荷修正拆成键流与独立的零和项后，保留两项有 38 个，单用反对称键转移有 15 个。未改动的小先验有 14 个，仍然保留为紧凑对照。
 
-[设计](../../../.claude/specs/general-ff-130-compact-flow.md) · [小先验](../compact_prior/RESULTS.md) · [独立复核](../deformation_check/RESULTS.md) · [长尾分解](../capacity_tail/RESULTS.md)
+设计 · [小先验](../compact_prior/RESULTS.md) · [独立复核](../deformation_check/RESULTS.md) · [长尾分解](../capacity_tail/RESULTS.md)
 
 ## 故障与约束
 

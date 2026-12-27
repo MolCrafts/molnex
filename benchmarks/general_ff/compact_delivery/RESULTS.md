@@ -2,7 +2,7 @@
 
 **可在主仓库之外复现。** 提供物理电荷、偶极、四极及可选形变。交付原型的支持范围仅为普通中性分子、CPU 单进程、非周期分子间永久静电、零步复算。原版 LAMMPS 运行点电荷。包含图局部轴或形变的示例使用配套扩展。没有交付完整 MD 势、轨迹或液体性质保证。
 
-[使用说明](README.md) · [方案](../../../.claude/specs/general-ff-133-compact-delivery.md) · [模型质量](../compact_response/RESULTS.md) · [原生实现](../deformation_native/RESULTS.md)
+[使用说明](README.md) · 方案 · [模型质量](../compact_response/RESULTS.md) · [原生实现](../deformation_native/RESULTS.md)
 
 ## 观察到的文件访问
 
