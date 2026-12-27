@@ -1,0 +1,34 @@
+== T1 generator: normalisation, exterior potential, uniform-ball limit
+  N=0 a=1.3: charge 1.000000000000  phi(a)-1/a +0.00e+00  phi'(a)+1/a^2 -3.33e-16
+  N=2 a=2.0: charge 1.000000000000  phi(a)-1/a -7.77e-16  phi'(a)+1/a^2 -5.55e-16
+  N=4 a=2.7: charge 1.000000000000  phi(a)-1/a +0.00e+00  phi'(a)+1/a^2 +3.89e-15
+  two uniform balls a=b=1, R=0.3: S 1.160047312500  textbook 1.160047312500
+  two uniform balls a=b=1, R=1.1: S 0.834496812500  textbook 0.834496812500
+  two uniform balls a=b=1, R=1.9: S 0.526306312500  textbook 0.526306312500
+== T2 two-centre S(R): piecewise polynomial vs 2D quadrature vs k-space (Sonine form factor)
+  R= 0.20  closed 0.970098822456  quad2D 0.970098822457  kspace 0.9700988218  1/R 5.000000000000
+  R= 0.69  closed 0.881029217170  quad2D 0.881029217170  kspace 0.8810292165  1/R 1.449275362319
+  R= 0.71  closed 0.875763905065  quad2D 0.875763905065  kspace 0.8757639044  1/R 1.408450704225
+  R= 1.50  closed 0.631655086161  quad2D 0.631655086161  kspace 0.6316550855  1/R 0.666666666667
+  R= 2.90  closed 0.344825363809  quad2D 0.344825363809  kspace 0.3448253632  1/R 0.344827586207
+  R= 3.69  closed 0.271002710027  quad2D 0.271002710027  kspace 0.2710027094  1/R 0.271002710027
+  R= 3.71  closed 0.269541778976  quad2D 0.269541778976  kspace 0.2695417783  1/R 0.269541778976
+  R= 5.00  closed 0.200000000000  quad2D 0.200000000000  kspace 0.1999999994  1/R 0.200000000000
+  max |closed form - Gauss-Legendre| on a dense grid: 1.71e-13  (degree 20)
+== T3 smoothness (exact rational arithmetic): S is C^(k-1) at a breakpoint, k = order of first jump
+  N=(0,0): first discontinuous derivative at a+b: 4; at |a-b|: 4   (N_A+N_B+4 = 4)
+  N=(1,1): first discontinuous derivative at a+b: 6; at |a-b|: 6   (N_A+N_B+4 = 6)
+  N=(2,2): first discontinuous derivative at a+b: 8; at |a-b|: 8   (N_A+N_B+4 = 8)
+  N=(3,4): first discontinuous derivative at a+b: 11; at |a-b|: 11   (N_A+N_B+4 = 11)
+  N=(2,5): first discontinuous derivative at a+b: 11; at |a-b|: 11   (N_A+N_B+4 = 11)
+== T4 invisible-mode identity  E = 1/R + chi_A(R) + chi_B(R) + (1/4pi) int grad chi_A . grad chi_B
+  Slater(1.8)-Slater(2.6): exact 0.4758508746  identity 0.4758485096   [pt-pt 0.588235, pt-chi -0.092503, chi-chi -0.019883]
+  Gauss(0.9)-Gauss(1.7):   exact 0.5499148502  identity 0.5499141195   [chi-chi -0.024038]
+  Sonine(3,2.2)-(4,1.5) R=0.5: closed 0.92550383  identity 0.92549797   [pt-chi -1.44328, chi-chi +0.36878]
+  Sonine(3,2.2)-(4,1.5) R=1.7: closed 0.57315674  identity 0.57315668   [pt-chi -0.00189, chi-chi -0.01319]
+  Sonine(3,2.2)-(4,1.5) R=3.0: closed 0.33333277  identity 0.33333277   [pt-chi +0.00000, chi-chi -0.00000]
+== T5 exact rational closed form, equal radii a=b=1 (x = R/a):  R*S = sum c_k x^k on [0, 2]
+  N=2: R*S = (700/429)x^1 + (-35/33)x^3 + (7/12)x^5 + (-5/16)x^7 + (35/256)x^8 + (-7/768)x^10 + (35/67584)x^12 + (-25/1757184)x^14
+     check at x=1.3: closed 0.7670424216185  Gauss-Legendre 0.7670424216185;  S(0) = 1.6317016317/a (on-site Coulomb, 'hardness')
+  N=3: R*S = (4410/2431)x^1 + (-210/143)x^3 + (567/572)x^5 + (-45/88)x^7 + (35/128)x^9 + (-63/512)x^10 + (105/11264)x^12 + (-405/585728)x^14 + (315/9371648)x^16 + (-245/318636032)x^18
+     check at x=1.3: closed 0.7685649116818  Gauss-Legendre 0.7685649116818;  S(0) = 1.8140682847/a (on-site Coulomb, 'hardness')

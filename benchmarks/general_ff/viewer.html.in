@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>MolNex · 永久静电实验 08</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182f3b;background:#f3f6f7;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:30px 20px 54px}
+small,.light{color:#536b77}h1{font-size:clamp(24px,4vw,37px);margin:6px 0}h2{font-size:19px;margin:0}
+header{margin:0 0 23px}header p{margin:.4em 0}
+.kicker{font-size:12px;letter-spacing:2px;color:#006858;font-weight:700}
+section{background:white;padding:22px;border:1px solid #d6e3e4;border-radius:12px;margin-top:16px}
+.controls{display:flex;gap:18px;flex-wrap:wrap;margin:18px 0}
+label{font-size:13px;color:#465e6b}
+select{display:block;background:white;border:1px solid #adbfc6;border-radius:7px;padding:8px 12px;
+font:inherit;font-size:15px;color:#142f3e;margin-top:5px;max-width:100%}
+.grid{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}
+td,th{padding:11px 12px;border-bottom:1px solid #e5eeee;text-align:right;font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{text-align:left;padding-left:0}th{color:#4f6874;font-size:13px;font-weight:500}
+tr:last-child td{border-bottom:0}tr:hover{background:#f3f9f9}
+.spot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:12px;margin:18px 0}.spot>div{background:#e1eeeb;border-radius:9px;padding:12px 18px}.spot b{display:block;margin-top:3px;color:#005e50;font-size:22px}.spot>div:nth-child(3){background:#f3e9dc}.spot>div:nth-child(3) b{color:#86431b}.spot small{font-size:12px}.controls label{max-width:100%}.bar{height:6px;background:#dbe5e8;border-radius:8px;min-width:120px}
+.bar b{display:block;height:100%;border-radius:8px;background:#566f89}
+.pos{color:#8f451a}.neg{color:#006f5b}.text{margin:10px 0 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+svg{width:100%;display:block;font:12px system-ui}svg text{fill:#506c76}
+@media(max-width:760px){.two{grid-template-columns:100%}section{padding:14px}main{padding:16px 10px}}
+@media print{body{background:white}section{break-inside:avoid}}
+</style></head>
+<body><main>
+<header><div class="kicker">MOLNEX · GENERAL FF 08 · 2026-12-12</div>
+<h1>静电参数生成与原生读回</h1>
+<p>离线按分子图推理，输出守恒的电荷表。LAMMPS 用原生势函数积分，步进时无需模型。</p>
+<p><b>保留 B5x 作为研究基线。</b> 54 个独立分子上，B5x 投影相对 MBIS 单极的 ESP、偶极均改善。另 64 个独立离子上，B6 相对 B5x 的 ESP 误差降低，偶极未通过。</p>
+<div id="summary" class="spot"></div><small>实验权重 · 训练 340,723 个分子 · 历史留出 14,450 个分子 · 新骨架留出 31,831 个分子 · 独立 QM 54 个分子和 9 个转动构象，另有 64 个新离子</small></header>
+<section><h2>按参考、分子电荷和指标比较</h2>
+<div class="controls">
+<label>评估数据<select id="bench"><option value="qm">独立 QM · 原构象</option>
+<option value="independent">独立 QM · B6 离子复核</option>
+<option value="source_geometry">配对诊断 · 在 THEMol 构象求值</option>
+<option value="mmff_geometry">配对诊断 · 在 MMFF 构象求值</option>
+<option value="matched">同源 MBIS · 与 64 个离子相同大小、元素与电荷范围</option>
+<option value="other">同源 MBIS · 其余新骨架离子</option>
+<option value="new_ions">B6 离子 · 新骨架</option>
+<option value="known_ions">B6 离子 · 历史留出骨架上的新分子</option>
+<option value="all_ions">B6 离子 · 两组合并</option>
+<option value="alt">独立 QM · 转动构象</option><option value="proj">完整 MBIS · 历史留出</option>
+<option value="unseen">完整 MBIS · 新骨架与误差定位</option>
+<option value="body">方向复验 · 原构象</option><option value="body_alt">方向复验 · 转动构象</option>
+<option value="legacy">单极加偶极 · 历史对照</option></select></label>
+<label>电荷分组<select id="group"><option value="all">全部</option><option value="neutral">中性</option>
+<option value="positive">正离子</option><option value="negative">负离子</option></select></label>
+<label>误差指标<select id="metric"></select></label></div>
+<p id="info" class="light" aria-live="polite"></p>
+<div class="grid"><table><thead><tr><th>参数来源</th><th>均值</th><th>相对大小</th>
+<th>中位数</th><th>P90</th><th id="deltaTitle">配对差值及 95% 区间</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="text" id="pair"></p><p class="text"><small>越小越好。按分子等权，置信区间按骨架配对重采样 4,096 次。区间整体小于零表示改善，大于零表示变差。
+E0 和使用源标签的结果仅供诊断。转动构象复用原构象的电荷表。小分子限 8–18 个原子、至多 10 个重原子、最大原子序数 17。</small></p>
+</section>
+<section><h2>永久多极网络在相同留出集上的变化</h2>
+<div class="two"><div id="esp"></div><div id="dip"></div></div>
+<p><span style="color:#567397">● B5　55,550 个训练分子</span>　　 <span style="color:#007a68">● B5x　340,723 个训练分子</span></p>
+<small>每轮记录 32 个训练协议探针下的验证均值。两组均为 32 轮，更新步数分别为 13,536 和 82,816。这里的 ESP 和独立 QM 评分使用不同参考。</small>
+</section>
+<section><h2>B6 电荷修正层在 2,193 个留出离子上的变化</h2>
+<div class="two"><div id="ionEsp"></div><div id="ionDip"></div></div>
+<small>第 0 轮是冻结的 B5x。只训练离子的电荷修正层，训练集含 54,921 个离子。曲线显示内部表的验证误差。</small>
+<p id="ionVerdict"></p></section>
+<section id="nveBlock"><h2>原生 LAMMPS 在 200 fs 内的总能量偏移</h2>
+<div class="controls"><label>39 原子的周期体系<select id="nveChoice"><option value="b5x">B5x 投影</option><option value="b6">B6 投影</option><option value="original">AM1-BCC 对照</option></select></label></div>
+<div class="two"><div id="energyPlot"></div><div><p id="energyText" aria-live="polite"></p>
+<p><span style="color:#567397">● 0.2 fs 时间步</span>　<span style="color:#007a68">● 0.1 fs 时间步</span></p>
+<small>图中每 1 fs 取样一次，峰值按所有积分步计算。32 Å 立方盒，Ewald 精度 1e−8，12 Å 截断。只有静电参数来自模型。积分完全由原生势函数完成。总能量偏移小不能证明力场参数物理准确。</small></div></div></section>
+<section><h2>怎样读这些结果</h2><div class="two">
+<p>B5x 的新骨架留出用于检查迁移。中性分子的两项均值改善，正离子和负离子的电势误差升高。换入源标签的各行是诊断对照，实际推理无法取得这些数据。</p>
+<p>原始投影格点固定在实验室坐标系。追加的方向复验让格点随分子旋转，保持同一模型权重。B5x 的主评估保留原始投影，B6 的独立检验提前指定了随分子旋转的投影。</p>
+<p>直接电荷取自电荷分支。投影电荷使用 1.4、1.8 倍半径的静电势拟合，离线纳入壳层、永久偶极和四极。两种导出都只保留固定电荷。完整多极表是内部精度对照。</p>
+<p>第一组 QM 原构象每种电荷各 18 个，转动构象每类 3 个。第二组 QM 是 32 个 +1 和 32 个 −1 离子，原评估的 MMFF 构象没有对应 MBIS 标签，基线为 B5x。应分别查看离子和中性结果。文件读回、数值梯度与短轨迹可以检验实现，长期稳定性、液相性质和其他相互作用仍需验证。</p>
+<p>配对诊断在同一批 64 个离子的两套构象上计算 QM。复用行把另一构象的电荷表带到当前几何。随分子投影行在求值构象上重新拟合。前者更接近 MD 固定电荷的使用方式。只有 THEMol 构象有原始 MBIS 标签。</p>
+<p>同源 MBIS 比较把 5,196 个新骨架离子分为符合 19–34 个原子、11–16 个重原子、最大原子序数 17、净电荷 ±1 的子集与其余分子。范围一致不保证内部组成相同。配对诊断和分组都是事后检查。</p>
+</div></section></main>
+<script>
+const DATA=__VALUES__;
+const el=id=>document.getElementById(id);
+const names={mbis:'MBIS 单极',r138:'R138 旧权重',e0:'E0 逐分子拟合',e1:'E1 只训 ESP',e2:'E2 联合训练',
+source_full:'源标签完整表',source_project:'源标签投影',opposite_quadrupole:'四极反号检验',
+b5_direct:'B5 直接电荷',b5_full:'B5 完整多极',b5_project:'B5 投影电荷',b5x_direct:'B5x 直接电荷',
+b5x_full:'B5x 完整多极',b5x_project:'B5x 投影电荷',b5x_body:'B5x 随分子投影',
+b6_full:'B6 完整多极',b6_project:'B6 投影电荷',b6_body:'B6 随分子投影',b6_direct:'B6 直接电荷'};
+Object.assign(names,{source_body:'源标签随分子投影',b5x_reuse:'B5x 复用另一构象的投影',b6_reuse:'B6 复用另一构象的投影',
+mbis_reuse:'复用 THEMol 单极',source_reuse:'复用 THEMol 源标签投影'});
+const ablations={radial:'源电荷及全部壳层',moments:'源偶极及四极',charge:'源电荷',tied_charge:'等价类平均源电荷',width:'源壳层逆宽'};
+for(const [key,text] of Object.entries(ablations)){
+ for(const t of ['project','full'])names['label_'+key+'_'+t]='换入'+text+' · '+(t==='full'?'内部':'投影');
+}
+const groups={all:'全部',neutral:'中性',positive:'正离子',negative:'负离子',plus_one:'电荷 +1',minus_one:'电荷 −1',multivalent:'净电荷绝对值 ≥ 2',small_neutral:'小分子 · 中性',small_positive:'小分子 · +1',small_negative:'小分子 · −1'};
+const labels=['ESP · 1.6 倍','偶极向量','ESP · 1.0 倍','ESP · 1.2 倍','ESP · 2.0 倍'];
+const fix=v=>v.toFixed(3);
+const cards=[
+ ['qm','mbis','b5x_project',0,'54 个分子 · ESP','kcal/(mol·e)'],
+ ['qm','mbis','b5x_project',1,'54 个分子 · 偶极','D'],
+ ['independent','b5x_body','b6_body',1,'64 个离子 · 偶极','D']];
+el('summary').innerHTML=cards.map(([test,base,target,i,label,unit])=>{
+ const m=DATA[test].all.metrics;
+ return '<div><small>'+label+' · '+unit+'</small><b>'+fix(m[base].mean[i])+' → '+fix(m[target].mean[i])+'</b><small>'+names[base]+' → '+names[target]+'</small></div>';
+}).join('');
+function energy(){
+ const r=DATA.nve[el('nveChoice').value||'b5x'];
+ const x=i=>66+1.9*i,y=v=>115-3900*v;
+ let s='<svg viewBox="0 0 470 240" role="img" aria-label="总能量减初始能量"><text x="5" y="13">总能量差 · kcal/mol</text>';
+ for(const v of [-.02,-.01,0,.01,.02])s+='<path d="M66 '+y(v)+'h380" stroke="#d6e0e3"/><text x="9" y="'+(y(v)+4)+'">'+v.toFixed(2)+'</text>';
+ for(const t of [0,50,100,150,200])s+='<text x="'+x(t)+'" text-anchor="middle" y="218">'+t+'</text>';
+ for(const [key,col] of [['coarse','#567397'],['fine','#007a68']]){
+  const seq=r[key].energy_delta_each_fs;
+  s+='<polyline stroke="'+col+'" stroke-width="1.4" fill="none" points="'+seq.map((v,j)=>x(j)+','+y(v)).join(' ')+'"/>';
+ }
+ el('energyPlot').innerHTML=s+'<text x="226" y="237">时间 · fs</text></svg>';
+ el('energyText').textContent='时间步减半，最大绝对偏移从 '+r.coarse.max_abs_drift.toFixed(5)+' 降至 '+r.fine.max_abs_drift.toFixed(5)+' kcal/mol，保留 '+(r.ratio*100).toFixed(1)+'%。两条轨迹逐帧检查，原子电荷未改变。';
+}
+if(DATA.nve){el('nveChoice').onchange=energy;energy();}else{el('nveBlock').hidden=true;}
+function populate(){
+ const key=el('bench').value;
+ const last=el('group').value;
+ el('group').innerHTML=Object.keys(DATA[key]).map(k=>'<option value="'+k+'">'+groups[k]+'</option>').join('');
+ el('group').value=DATA[key][last]?last:'all';
+ const list=['matched','other','proj','unseen','new_ions','known_ions','all_ions'].includes(key)?[labels[0],labels[1],labels[4]]:key==='legacy'?['ESP · 诊断采样面',labels[1]]:labels;
+ const old=Number(el('metric').value);
+ el('metric').innerHTML=list.map((t,i)=>'<option value="'+i+'">'+t+'</option>').join('');
+ el('metric').value=old<2?old:0;
+ update();
+}
+function update(){
+ const s=DATA[el('bench').value][el('group').value],i=Number(el('metric').value);
+ el('info').textContent=s.molecules.toLocaleString('zh-CN')+' 个分子 · '+s.scaffolds+' 个骨架 · '+(i===1?'D':'kcal/(mol·e)');
+ const paired=s.b6_minus_b5x && s.b6_minus_b5x.body;
+ el('deltaTitle').textContent='相对'+(['independent','mmff_geometry'].includes(el('bench').value)?' B5x 随分子投影':' MBIS 单极')+'的差值及 95% 区间';
+ el('pair').textContent=paired?'随分子旋转的投影，B6 减去 B5x 为 '+fix(paired.mean[i])+'，配对区间 ['+fix(paired.lower[i])+', '+fix(paired.upper[i])+']。':'';
+ if(s.reuse_minus_refit){
+  const cost=['b5x','b6'].map(key=>{
+   const d=s.reuse_minus_refit[key];
+   return (key==='b5x'?'B5x':'B6')+' '+fix(d.mean[i])+' ['+fix(d.lower[i])+', '+fix(d.upper[i])+']';
+  });
+  el('pair').textContent+='同一求值构象上，复用减去重新投影的误差差值为 '+cost.join('，')+'。';
+ }
+ const max=Math.max(...Object.values(s.metrics).map(x=>x.mean[i]));
+ el('rows').innerHTML=Object.entries(s.metrics).map(([k,v])=>{
+ const c=s.paired_vs_reference[k],w=100*v.mean[i]/max;
+ const state=!c?'':c.upper[i]<0?'neg':c.lower[i]>0?'pos':'';
+ const ci=!c?'基线':fix(c.mean[i])+' ['+fix(c.lower[i])+', '+fix(c.upper[i])+']';
+ const style=k.startsWith('b6')?'#6f569b':k.startsWith('b5x')?'#007a68':k==='mbis'?'#996033':'#567397';
+ return '<tr><td>'+names[k]+'</td><td><b>'+fix(v.mean[i])+'</b></td><td><div class="bar"><b style="width:'+w+'%;background:'+style+'"></b></div></td><td>'+fix(v.median[i])+'</td><td>'+fix(v.p90[i])+'</td><td class="'+state+'">'+ci+'</td></tr>';
+ }).join('');
+}
+function chart(target,i,title,ion=false){
+ const series=(ion?DATA.correction:DATA.curves).map(a=>a.map(v=>v[i]));
+ const lo=Math.floor(10*Math.min(...series.flat()))/10-.02;
+ const hi=Math.ceil(10*Math.max(...series.flat()))/10+.02;
+ const y=v=>185-144*(v-lo)/(hi-lo),x=j=>43+405*j/(series[0].length-1);
+ let svg='<svg viewBox="0 0 470 220" role="img" aria-label="'+title+'"><text x="5" y="19">'+title+'</text>';
+ for(let i=0;i<5;i++){const v=lo+i*(hi-lo)/4;svg+='<path d="M42 '+y(v)+'h407" stroke="#dfe8e8"/><text x="4" y="'+(y(v)+4)+'">'+v.toFixed(2)+'</text>'}
+ for(const epoch of (ion?[0,4,8,12,16]:[1,8,16,24,32]))svg+='<text x="'+x(epoch-(ion?0:1))+'" text-anchor="middle" y="205">'+epoch+'</text>';
+ series.forEach((line,idx)=>{svg+='<polyline stroke="'+(ion?'#6f569b':idx?'#007a68':'#567397')+'" stroke-width="2.5" fill="none" points="'+line.map((v,j)=>x(j)+','+y(v)).join(' ')+'"/>'});
+ el(target).innerHTML=svg+'</svg>';
+}
+el('bench').onchange=populate;el('group').onchange=update;el('metric').onchange=update;
+populate(); chart('esp',0,'ESP · kcal/(mol·e)');chart('dip',1,'偶极向量误差 · D');
+chart('ionEsp',0,'ESP · kcal/(mol·e)',true);chart('ionDip',1,'偶极向量误差 · D',true);
+el('ionVerdict').textContent='64 个独立 QM 离子上，B6 的固定电荷投影'+(DATA.passed?'通过了相对 B5x 的双指标检验。':'未通过相对 B5x 的双指标检验。')+'切换至「独立 QM · B6 离子复核」可查看分组区间。';
+</script></body></html>

@@ -64,7 +64,7 @@ the `q` key only.
 
 `ff.realize(system)` fills native molpy type tables so `molpy.io`
 can write this object directly. See
-[Force-field export](../../molix/user-guide/ff-export.md).
+[Typed systems and MolPy I/O](forcefield-system.md).
 
 To name those types by SMARTS: `molpy.io.write_smarts` on a molpy
 `Atomistic`, merge parameters inside each key (`Condenser`), then

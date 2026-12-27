@@ -1,0 +1,2 @@
+nh3 MB core2 nprim 12 scan: 56:0.00 60:1.80 64:7.66 68:17.00 72:29.19 76:43.50 80:59.10 85:78.67 90:92.76  Emin -54.26750 max|g| 1.4e+00
+nh3 MB core2 nprim 12 npar 72 JOINT E -54.26835 r 1.0169 A angle 92.01 inversion barrier 93.05 kcal/mol (rigid-scan barrier 92.76) |g| 3.9e-04 211s

@@ -46,8 +46,8 @@ lj_opls = LJ126(mixing_fn=geometric_mixing)      # or MixingRule.GEOMETRIC.mix
 
 On the Class-I path you do not pass a function at all — you declare the rule on
 the style, `def_pairstyle("lj/cut", mixing="geometric")`, and it is recorded in
-the model manifest and carried into the LAMMPS and OpenMM exports. See the
-[ff-export guide](../../molix/user-guide/ff-export.md).
+the model manifest. MolPy I/O reads the mixing convention of a native force field.
+See [Typed systems and MolPy I/O](forcefield-system.md).
 
 ## Parameter Heads
 

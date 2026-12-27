@@ -5,9 +5,8 @@
 Before installing MolNex, ensure you have:
 
 - Python >= 3.12
-- PyTorch >= 2.10 (with CUDA support recommended for GPU training)
-- `molcrafts-molpy` ≥ 0.13 with `UnitSystem` `k_B` / `openmm` preset
-  (pint-style `molix.units.units` requires them)
+- PyTorch >= 2.14 (with CUDA support recommended for GPU training)
+- The local MolPy 0.20.1 checkout with `molpy.protocols` for shared frames and force fields
 - `molcrafts-mollog` ≥ 1.3.0
 
 Check your versions:
@@ -19,20 +18,25 @@ python3 -c "import torch; print(torch.__version__)"
 
 ## Installing MolNex
 
-Clone the repository and install in editable mode:
+With the local `molpy` and `molnex` checkouts alongside one another, run
+these commands from `molnex`. The development lockfile uses the same
+`../molpy/molpy` source.
 
 ```bash
-git clone https://github.com/molcrafts/molnex.git
-cd molnex
-
-# Install with dev dependencies
-pip install -e ".[dev]"
+uv pip install -e ../molpy/molpy -e ".[dev]"
+python -c "import molpy as mp; from molpy.protocols import FrameLike; assert isinstance(mp.Frame(), FrameLike); print(mp.__version__, mp.__file__)"
 ```
+
+Use that environment's Python for the [static force-field workflow](molpot/user-guide/forcefield-system.md).
+The shared protocols and the complete deck writer ship in the local MolPy
+source. Rebuild its Python extension after changing its Rust code. A runner
+with the same sibling checkout uses it directly. For a hosted runner, set
+the repository variable `MOLPY_REF` to the corresponding published Git commit.
 
 To install documentation dependencies as well:
 
 ```bash
-pip install -e ".[dev,docs]"
+uv pip install -e ../molpy/molpy -e ".[dev,docs]"
 ```
 
 ## Verification

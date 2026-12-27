@@ -137,14 +137,6 @@ class NonbondedMethodRecord:
         lattice sum" state to test for — an open-boundary model leaves this
         field ``None`` and is truncated at :attr:`coulomb_cutoff` instead.
 
-        The question is asked by every export target, each of which then needs
-        its own reciprocal-space solver (LAMMPS' ``kspace_style``, OpenMM's
-        ``PME`` — particle-mesh Ewald, the FFT-mesh flavour of the same
-        decomposition). It is answered here, on the record that holds the evidence,
-        rather than by a set of calculator names kept beside the adapters —
-        which was a second place for the vocabulary to be listed, and so a
-        second place for it to fall out of date with the potential.
-
         Returns:
             ``True`` for a periodic lattice sum, ``False`` for an open-boundary
             model or a bonded-only one.

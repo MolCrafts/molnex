@@ -17,6 +17,8 @@ from typing import Any
 
 import numpy as np
 import torch
+from molpy import Frame
+from molpy.protocols import FrameLike, borrow_frame
 from tensordict import TensorDict, TensorDictBase
 
 from molix.frame import TensorFrame, as_tensor_frame
@@ -305,7 +307,7 @@ def collate_molecules(frames: Sequence[Any], *, dtype: torch.dtype | None = None
     # within (:class:`~molix.data.profile.ProfileIndex`, ``source="row"``).
     rows: list[int] = []
     for row_idx, item in enumerate(frames):
-        if hasattr(item, "keys") and "atoms" in item:
+        if isinstance(item, (Frame, FrameLike)) or (hasattr(item, "keys") and "atoms" in item):
             flat.append(item)
             rows.append(row_idx)
         else:
@@ -331,6 +333,8 @@ def collate_molecules(frames: Sequence[Any], *, dtype: torch.dtype | None = None
 
     offset = 0
     for graph_idx, frame in enumerate(flat):
+        if not isinstance(frame, Frame) and isinstance(frame, FrameLike):
+            frame = borrow_frame(frame)
         if "atoms" not in frame:
             raise KeyError("every frame needs an atoms block")
         atoms = frame["atoms"]

@@ -1,0 +1,220 @@
+/mdata/lijichen/molcrafts/molnex/benchmarks/dimer/theory/swarm/predict/s2_sens.py:58: RuntimeWarning: invalid value encountered in scalar subtract
+  la, lb = types(Q[a]), types(Q[b]); v = np.array([dE(Q[a], pert(Q[a], 'rand-elem', eps, la)) - dE(Q[b], pert(Q[b], 'rand-elem', eps, lb)) for _ in range(NS)]); ok = np.isfinite(v)
+
+===== gauge tau = 1e-02 : energy error (kcal/mol, mean over 40 draws [max]; "nPD" = fraction of draws where Lam is no longer positive definite, bound undefined)
+ perturbation: rand-elem
+   ethylene 0     eps=1,3,10,30%:    0.139 [  0.314] nPD 0.00 |   1.023 [  2.171] nPD 0.00 |  13.190 [ 38.075] nPD 0.00 | 162.804 [943.578] nPD 0.18
+   ethylene 60    eps=1,3,10,30%:    0.124 [  0.297] nPD 0.00 |   1.237 [  4.911] nPD 0.00 |  14.919 [ 46.619] nPD 0.03 |  89.997 [214.501] nPD 0.60
+   butadiene 180  eps=1,3,10,30%:    0.257 [  0.613] nPD 0.00 |   2.362 [  4.425] nPD 0.00 |  27.054 [ 83.701] nPD 0.00 | 1312.766 [10063.758] nPD 0.68
+   butadiene 90   eps=1,3,10,30%:    0.292 [  0.496] nPD 0.00 |   2.744 [  4.621] nPD 0.00 |  34.472 [ 64.389] nPD 0.03 | 1635.388 [7331.983] nPD 0.88
+   propene        eps=1,3,10,30%:    0.224 [  0.505] nPD 0.00 |   2.149 [  6.271] nPD 0.00 |  26.482 [ 49.917] nPD 0.00 | 263.701 [1189.890] nPD 0.70
+   formaldehyde   eps=1,3,10,30%:    0.087 [  0.227] nPD 0.00 |   0.849 [  2.088] nPD 0.00 |   9.859 [ 36.792] nPD 0.00 | 170.918 [1263.306] nPD 0.18
+   methanol       eps=1,3,10,30%:    0.160 [  0.330] nPD 0.00 |   1.374 [  3.443] nPD 0.00 |  17.989 [ 70.777] nPD 0.00 | 233.354 [1171.745] nPD 0.57
+ perturbation: rand-rms
+   ethylene 0     eps=1,3,10,30%:    0.173 [  0.372] nPD 0.00 |   1.539 [  2.852] nPD 0.00 |  18.909 [ 40.915] nPD 0.00 | 220.137 [289.258] nPD 0.95
+   ethylene 60    eps=1,3,10,30%:    0.204 [  0.658] nPD 0.00 |   2.191 [ 11.591] nPD 0.00 |  29.935 [265.718] nPD 0.40 |  95.681 [119.157] nPD 0.95
+   butadiene 180  eps=1,3,10,30%:    0.537 [  1.519] nPD 0.00 |  25.726 [496.496] nPD 0.35 | 196.108 [1561.519] nPD 0.75 |     nan [    nan] nPD 1.00
+   butadiene 90   eps=1,3,10,30%:    0.462 [  0.734] nPD 0.00 |   4.161 [  5.830] nPD 0.00 | 105.810 [699.437] nPD 0.32 |     nan [    nan] nPD 1.00
+   propene        eps=1,3,10,30%:    0.328 [  0.515] nPD 0.00 |   2.949 [  5.486] nPD 0.00 |  41.464 [ 66.266] nPD 0.05 |     nan [    nan] nPD 1.00
+   formaldehyde   eps=1,3,10,30%:    0.138 [  0.318] nPD 0.00 |   1.131 [  2.881] nPD 0.00 |  14.254 [ 42.704] nPD 0.15 | 123.419 [218.210] nPD 0.82
+   methanol       eps=1,3,10,30%:    0.160 [  0.278] nPD 0.00 |   1.417 [  2.761] nPD 0.00 |  16.850 [ 60.915] nPD 0.00 | 200.877 [427.477] nPD 0.78
+ perturbation: scale+
+   ethylene 0     eps=1,3,10,30%:    0.1375 |   1.0520 |  10.3583 |  77.6055
+   ethylene 60    eps=1,3,10,30%:    0.1361 |   1.0399 |  10.2326 |  76.6481
+   butadiene 180  eps=1,3,10,30%:    0.2494 |   1.9055 |  18.7488 | 140.4381
+   butadiene 90   eps=1,3,10,30%:    0.2491 |   1.9029 |  18.7216 | 140.2307
+   propene        eps=1,3,10,30%:    0.2104 |   1.6152 |  15.9239 | 119.3510
+   formaldehyde   eps=1,3,10,30%:    0.1250 |   0.9688 |   9.5900 |  71.9673
+   methanol       eps=1,3,10,30%:    0.1516 |   1.1770 |  11.6586 |  87.5078
+ perturbation: scale-
+   ethylene 0     eps=1,3,10,30%:    0.0843 |   0.9459 |  12.0452 | 141.7525
+   ethylene 60    eps=1,3,10,30%:    0.0829 |   0.9331 |  11.8916 | 139.9746
+   butadiene 180  eps=1,3,10,30%:    0.1520 |   1.7096 |  21.7878 | 256.4651
+   butadiene 90   eps=1,3,10,30%:    0.1516 |   1.7068 |  21.7546 | 256.0798
+   propene        eps=1,3,10,30%:    0.1308 |   1.4583 |  18.5401 | 218.0939
+   formaldehyde   eps=1,3,10,30%:    0.0809 |   0.8861 |  11.2087 | 131.6769
+   methanol       eps=1,3,10,30%:    0.0988 |   1.0786 |  13.6345 | 160.1425
+ perturbation: pair scale+
+   ethylene 0     eps=1,3,10,30%:    0.0329 |   0.3580 |   4.5606 |  58.3263
+   ethylene 60    eps=1,3,10,30%:    0.0263 |   0.2947 |   3.7440 |  45.4305
+   butadiene 180  eps=1,3,10,30%:    0.0698 |   0.7700 |  10.1154 | 152.7508
+   butadiene 90   eps=1,3,10,30%:    0.0834 |   0.9314 |  12.7326 | 312.4890
+   propene        eps=1,3,10,30%:    0.0609 |   0.6750 |   8.8346 | 130.1836
+   formaldehyde   eps=1,3,10,30%:    0.0126 |   0.1552 |   2.0056 |  23.9690
+   methanol       eps=1,3,10,30%:    0.0343 |   0.4339 |   6.6460 |      inf
+ perturbation: pair scale-
+   ethylene 0     eps=1,3,10,30%:    0.0499 |   0.3884 |   3.8577 |  29.7256
+   ethylene 60    eps=1,3,10,30%:    0.0430 |   0.3299 |   3.2800 |  25.6429
+   butadiene 180  eps=1,3,10,30%:    0.1068 |   0.8231 |   8.0190 |  59.6920
+   butadiene 90   eps=1,3,10,30%:    0.1279 |   0.9768 |   9.3350 |  67.4594
+   propene        eps=1,3,10,30%:    0.0947 |   0.7277 |   7.1055 |  53.2688
+   formaldehyde   eps=1,3,10,30%:    0.0254 |   0.1864 |   1.8325 |  14.5460
+   methanol       eps=1,3,10,30%:    0.0659 |   0.4735 |   4.3368 |  30.6807
+ perturbation: atom scale+
+   ethylene 0     eps=1,3,10,30%:    0.1860 |   1.4085 |  13.2856 |  91.7574
+   ethylene 60    eps=1,3,10,30%:    0.1780 |   1.3428 |  12.7199 |  88.8007
+   butadiene 180  eps=1,3,10,30%:    0.3533 |   2.6612 |  24.8470 | 169.1329
+   butadiene 90   eps=1,3,10,30%:    0.3735 |   2.8000 |  25.8352 | 172.9069
+   propene        eps=1,3,10,30%:    0.3025 |   2.2833 |  21.3253 | 144.9032
+   formaldehyde   eps=1,3,10,30%:    0.1497 |   1.1400 |  10.9794 |  78.8185
+   methanol       eps=1,3,10,30%:    0.2157 |   1.6123 |  14.9729 | 102.4031
+ which components matter (rand-elem restricted to one type, eps = 3%; expectation from Hessian diag = 1/2 eps^2 sum H_kk Lam_k^2):
+   ethylene 0     atom ss 0.350; atom sp 0.014; atom pp 0.442; H 0.048; pair XX ss 0.013; pair XX sp 0.009; pair XX pp 0.002; pair XH 0.206 | Hess(G) eig: min 9.4e-17 median 1.4e-01 max 1.3e+00; #eig < 1e-3: 15 of 56
+   ethylene 60    atom ss 0.321; atom sp 0.010; atom pp 0.564; H 0.066; pair XX ss 0.013; pair XX sp 0.009; pair XX pp 0.010; pair XH 0.173 | Hess(G) eig: min 5.2e-09 median 1.4e-01 max 3.1e+00; #eig < 1e-3: 15 of 56
+   butadiene 180  atom ss 0.699; atom sp 0.118; atom pp 0.922; H 0.052; pair XX ss 0.037; pair XX sp 0.035; pair XX pp 0.005; pair XH 0.406 | Hess(G) eig: min -4.2e-17 median 1.6e-01 max 7.2e+00; #eig < 1e-3: 14 of 118
+   butadiene 90   atom ss 0.796; atom sp 0.184; atom pp 1.077; H 0.048; pair XX ss 0.041; pair XX sp 0.049; pair XX pp 0.006; pair XH 0.483 | Hess(G) eig: min 3.2e-05 median 1.6e-01 max 1.8e+00; #eig < 1e-3: 16 of 118
+   propene        atom ss 0.609; atom sp 0.095; atom pp 0.883; H 0.052; pair XX ss 0.020; pair XX sp 0.019; pair XX pp 0.003; pair XH 0.394 | Hess(G) eig: min 8.4e-06 median 1.4e-01 max 1.7e+00; #eig < 1e-3: 15 of 92
+   formaldehyde   atom ss 0.311; atom sp 0.003; atom pp 0.277; H 0.095; pair XX ss 0.017; pair XX sp 0.019; pair XX pp 0.021; pair XH 0.054 | Hess(G) eig: min 8.7e-09 median 9.7e-02 max 1.8e+00; #eig < 1e-3: 15 of 46
+   methanol       atom ss 0.402; atom sp 0.018; atom pp 0.452; H 0.115; pair XX ss 0.012; pair XX sp 0.025; pair XX pp 0.023; pair XH 0.236 | Hess(G) eig: min 1.0e-07 median 1.1e-01 max 1.1e+00; #eig < 1e-3: 13 of 56
+ barrier errors with INDEPENDENT rand-elem errors at the two end points (kcal/mol, rms over 40 draws); exact barriers: ethylene 0->ethylene 60 27.50; butadiene 180->butadiene 90 5.76
+   ethylene 0 -> ethylene 60  eps=1,3,10,30%:   0.090 (nPD 0.00) |   0.908 (nPD 0.00) |  21.485 (nPD 0.12) | 517.464 (nPD 0.53)
+   butadiene 180 -> butadiene 90  eps=1,3,10,30%:   0.127 (nPD 0.00) |   1.011 (nPD 0.00) |  24.708 (nPD 0.05) |     nan (nPD 1.00)
+ barrier errors with the SAME relative error pattern at both end points (scale+ / pair scale+ / pair scale-), kcal/mol:
+   ethylene 0 -> ethylene 60  scale+: +0.001 +0.012 +0.126 +0.957 ; pair scale+: +0.007 +0.063 +0.817 +12.896 ; pair scale-: +0.007 +0.058 +0.578 +4.083
+   butadiene 180 -> butadiene 90  scale+: +0.000 +0.003 +0.027 +0.207 ; pair scale+: -0.014 -0.161 -2.617 -159.738 ; pair scale-: -0.021 -0.154 -1.316 -7.767
+
+===== gauge tau = 1e-03 : energy error (kcal/mol, mean over 40 draws [max]; "nPD" = fraction of draws where Lam is no longer positive definite, bound undefined)
+ perturbation: rand-elem
+   ethylene 0     eps=1,3,10,30%:    0.237 [  0.514] nPD 0.00 |   2.589 [  6.211] nPD 0.00 |  53.740 [328.190] nPD 0.12 | 222.572 [1117.777] nPD 0.78
+   ethylene 60    eps=1,3,10,30%:    0.210 [  0.510] nPD 0.00 |   2.124 [  4.008] nPD 0.00 |  21.394 [ 41.608] nPD 0.20 | 168.096 [297.563] nPD 0.82
+   butadiene 180  eps=1,3,10,30%:    0.692 [  2.186] nPD 0.00 |   7.115 [ 16.713] nPD 0.05 |  78.581 [205.859] nPD 0.65 | 253.031 [253.031] nPD 0.97/mdata/lijichen/molcrafts/molnex/benchmarks/dimer/theory/swarm/predict/s2_sens.py:64: RuntimeWarning: invalid value encountered in scalar subtract
+  print('   %s -> %s  ' % (a, b) + ' ; '.join('%s: ' % k + ' '.join('%+.3f' % (dE(Q[a], pert(Q[a], k, e, la)) - dE(Q[b], pert(Q[b], k, e, lb))) for e in EPS) for k in ('scale+', 'pair scale+', 'pair scale-')))
+
+   butadiene 90   eps=1,3,10,30%:    0.837 [  1.820] nPD 0.00 |   8.424 [ 40.796] nPD 0.07 | 149.476 [637.978] nPD 0.82 | 595.642 [595.642] nPD 0.97
+   propene        eps=1,3,10,30%:    0.590 [  0.944] nPD 0.00 |   5.520 [ 11.144] nPD 0.00 | 374.521 [4870.214] nPD 0.57 |     nan [    nan] nPD 1.00
+   formaldehyde   eps=1,3,10,30%:    0.091 [  0.149] nPD 0.00 |   0.823 [  1.857] nPD 0.00 |  10.524 [ 28.125] nPD 0.00 | 222.396 [2656.286] nPD 0.12
+   methanol       eps=1,3,10,30%:    0.229 [  0.523] nPD 0.00 |   1.860 [  3.611] nPD 0.00 |  52.177 [474.499] nPD 0.15 | 133.434 [202.623] nPD 0.90
+ perturbation: rand-rms
+   ethylene 0     eps=1,3,10,30%:    0.359 [  0.605] nPD 0.00 |   3.780 [  6.870] nPD 0.00 | 407.061 [6995.868] nPD 0.50 | 228.470 [228.470] nPD 0.97
+   ethylene 60    eps=1,3,10,30%:    0.334 [  0.733] nPD 0.00 |   3.203 [  9.944] nPD 0.00 | 195.382 [1351.486] nPD 0.70 |     nan [    nan] nPD 1.00
+   butadiene 180  eps=1,3,10,30%:    5.418 [ 16.145] nPD 0.75 |  12.375 [ 14.999] nPD 0.90 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00
+   butadiene 90   eps=1,3,10,30%:    1.158 [  2.248] nPD 0.00 |  16.225 [104.871] nPD 0.28 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00
+   propene        eps=1,3,10,30%:    0.766 [  1.345] nPD 0.00 |   7.958 [ 13.237] nPD 0.00 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00
+   formaldehyde   eps=1,3,10,30%:    0.136 [  0.230] nPD 0.00 |   1.137 [  3.432] nPD 0.00 |  50.086 [1267.490] nPD 0.15 | 116.199 [228.025] nPD 0.70
+   methanol       eps=1,3,10,30%:    0.230 [  0.439] nPD 0.00 |   2.295 [  9.946] nPD 0.00 |  32.614 [292.457] nPD 0.22 | 224.665 [342.085] nPD 0.93
+ perturbation: scale+
+   ethylene 0     eps=1,3,10,30%:    0.1127 |   0.9782 |  10.1187 |  76.9300
+   ethylene 60    eps=1,3,10,30%:    0.1113 |   0.9662 |   9.9936 |  75.9777
+   butadiene 180  eps=1,3,10,30%:    0.2039 |   1.7699 |  18.3069 | 139.1798
+   butadiene 90   eps=1,3,10,30%:    0.2036 |   1.7674 |  18.2808 | 138.9808
+   propene        eps=1,3,10,30%:    0.1732 |   1.5044 |  15.5636 | 118.3309
+   formaldehyde   eps=1,3,10,30%:    0.1043 |   0.9074 |   9.3919 |  71.4164
+   methanol       eps=1,3,10,30%:    0.1268 |   1.1033 |  11.4200 |  86.8397
+ perturbation: scale-
+   ethylene 0     eps=1,3,10,30%:    0.1094 |   1.0216 |  12.3058 | 142.6328
+   ethylene 60    eps=1,3,10,30%:    0.1080 |   1.0088 |  12.1530 | 140.8642
+   butadiene 180  eps=1,3,10,30%:    0.1978 |   1.8480 |  22.2623 | 258.0419
+   butadiene 90   eps=1,3,10,30%:    0.1975 |   1.8454 |  22.2304 | 257.6724
+   propene        eps=1,3,10,30%:    0.1683 |   1.5718 |  18.9299 | 219.4017
+   formaldehyde   eps=1,3,10,30%:    0.1018 |   0.9493 |  11.4277 | 132.4327
+   methanol       eps=1,3,10,30%:    0.1238 |   1.1544 |  13.8962 | 161.0364
+ perturbation: pair scale+
+   ethylene 0     eps=1,3,10,30%:    0.1482 |   1.4669 |  23.6520 |      inf
+   ethylene 60    eps=1,3,10,30%:    0.0842 |   0.8084 |  10.9473 |      inf
+   butadiene 180  eps=1,3,10,30%:    0.4420 |   4.8976 |      inf |      inf
+   butadiene 90   eps=1,3,10,30%:    0.4226 |   4.6054 |      inf |      inf
+   propene        eps=1,3,10,30%:    0.2522 |   2.5591 |  52.1609 |      inf
+   formaldehyde   eps=1,3,10,30%:    0.0186 |   0.1742 |   2.0811 |  24.4037
+   methanol       eps=1,3,10,30%:    0.0968 |   1.0372 |  59.3743 |      inf
+ perturbation: pair scale-
+   ethylene 0     eps=1,3,10,30%:    0.1443 |   1.1973 |  10.9110 |  68.6708
+   ethylene 60    eps=1,3,10,30%:    0.0852 |   0.7236 |   7.0671 |  49.6448
+   butadiene 180  eps=1,3,10,30%:    0.3990 |   3.1119 |  24.8315 | 135.5196
+   butadiene 90   eps=1,3,10,30%:    0.3859 |   3.0357 |  24.6918 | 137.9438
+   propene        eps=1,3,10,30%:    0.2420 |   1.9803 |  17.5426 | 107.6714
+   formaldehyde   eps=1,3,10,30%:    0.0196 |   0.1700 |   1.7857 |  14.4561
+   methanol       eps=1,3,10,30%:    0.0935 |   0.7450 |   6.4460 |  40.5033
+ perturbation: atom scale+
+   ethylene 0     eps=1,3,10,30%:    0.2528 |   2.0772 |  18.5027 | 111.4855
+   ethylene 60    eps=1,3,10,30%:    0.1940 |   1.6297 |  15.3825 | 100.2567
+   butadiene 180  eps=1,3,10,30%:    0.5916 |   4.6331 |  37.6299 | 209.5201
+   butadiene 90   eps=1,3,10,30%:    0.5785 |   4.5595 |  37.4591 | 210.1788
+   propene        eps=1,3,10,30%:    0.4083 |   3.3231 |  29.0781 | 172.7585
+   formaldehyde   eps=1,3,10,30%:    0.1234 |   1.0631 |  10.7418 |  78.2054
+   methanol       eps=1,3,10,30%:    0.2177 |   1.7879 |  16.3899 | 107.0694
+ which components matter (rand-elem restricted to one type, eps = 3%; expectation from Hessian diag = 1/2 eps^2 sum H_kk Lam_k^2):
+   ethylene 0     atom ss 0.553; atom sp 0.043; atom pp 1.014; H 0.016; pair XX ss 0.016; pair XX sp 0.010; pair XX pp 0.002; pair XH 0.746 | Hess(G) eig: min -3.9e-17 median 1.5e-01 max 1.8e+00; #eig < 1e-3: 15 of 56
+   ethylene 60    atom ss 0.456; atom sp 0.030; atom pp 1.018; H 0.023; pair XX ss 0.015; pair XX sp 0.009; pair XX pp 0.020; pair XH 0.422 | Hess(G) eig: min 6.6e-11 median 1.4e-01 max 3.1e+00; #eig < 1e-3: 15 of 56
+   butadiene 180  atom ss 1.217; atom sp 0.460; atom pp 2.338; H 0.025; pair XX ss 0.055; pair XX sp 0.065; pair XX pp 0.007; pair XH 1.872 | Hess(G) eig: min 3.7e-17 median 1.8e-01 max 6.5e+01; #eig < 1e-3: 12 of 118
+   butadiene 90   atom ss 1.508; atom sp 0.611; atom pp 2.811; H 0.025; pair XX ss 0.071; pair XX sp 0.093; pair XX pp 0.009; pair XH 1.841 | Hess(G) eig: min 4.0e-05 median 1.9e-01 max 4.3e+00; #eig < 1e-3: 15 of 118
+   propene        atom ss 1.086; atom sp 0.373; atom pp 2.021; H 0.025; pair XX ss 0.034; pair XX sp 0.040; pair XX pp 0.004; pair XH 1.242 | Hess(G) eig: min 5.0e-06 median 1.9e-01 max 3.1e+00; #eig < 1e-3: 13 of 92
+   formaldehyde   atom ss 0.312; atom sp 0.003; atom pp 0.279; H 0.096; pair XX ss 0.017; pair XX sp 0.019; pair XX pp 0.022; pair XH 0.054 | Hess(G) eig: min 8.8e-11 median 9.7e-02 max 1.8e+00; #eig < 1e-3: 15 of 46
+   methanol       atom ss 0.483; atom sp 0.033; atom pp 0.676; H 0.090; pair XX ss 0.015; pair XX sp 0.043; pair XX pp 0.046; pair XH 0.416 | Hess(G) eig: min 1.5e-09 median 1.1e-01 max 2.2e+00; #eig < 1e-3: 13 of 56
+ barrier errors with INDEPENDENT rand-elem errors at the two end points (kcal/mol, rms over 40 draws); exact barriers: ethylene 0->ethylene 60 27.50; butadiene 180->butadiene 90 5.76
+   ethylene 0 -> ethylene 60  eps=1,3,10,30%:   0.220 (nPD 0.00) |   1.619 (nPD 0.00) |  44.539 (nPD 0.25) |  55.627 (nPD 0.95)
+   butadiene 180 -> butadiene 90  eps=1,3,10,30%:   0.337 (nPD 0.00) |   7.214 (nPD 0.05) | 954.877 (nPD 0.93) |     nan (nPD 1.00)
+ barrier errors with the SAME relative error pattern at both end points (scale+ / pair scale+ / pair scale-), kcal/mol:
+   ethylene 0 -> ethylene 60  scale+: +0.001 +0.012 +0.125 +0.952 ; pair scale+: +0.064 +0.658 +12.705 +nan ; pair scale-: +0.059 +0.474 +3.844 +19.026
+   butadiene 180 -> butadiene 90  scale+: +0.000 +0.003 +0.026 +0.199 ; pair scale+: +0.019 +0.292 +nan +nan ; pair scale-: +0.013 +0.076 +0.140 -2.424
+
+===== gauge tau = 1e-04 : energy error (kcal/mol, mean over 40 draws [max]; "nPD" = fraction of draws where Lam is no longer positive definite, bound undefined)
+ perturbation: rand-elem
+   ethylene 0     eps=1,3,10,30%:    0.834 [  2.614] nPD 0.00 |  17.673 [239.923] nPD 0.12 | 112.498 [355.759] nPD 0.72 | 230.390 [230.390] nPD 0.97
+   ethylene 60    eps=1,3,10,30%:    0.366 [  0.783] nPD 0.00 |   3.276 [  7.276] nPD 0.03 |  35.164 [ 91.373] nPD 0.57 | 413.684 [585.519] nPD 0.95
+   butadiene 180  eps=1,3,10,30%:    2.565 [ 10.394] nPD 0.10 |  42.373 [474.580] nPD 0.57 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00
+   butadiene 90   eps=1,3,10,30%:    2.432 [  6.175] nPD 0.15 |  20.576 [ 53.111] nPD 0.88 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00
+   propene        eps=1,3,10,30%:    2.233 [ 30.013] nPD 0.00 |  12.985 [ 51.183] nPD 0.60 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00
+   formaldehyde   eps=1,3,10,30%:    0.100 [  0.327] nPD 0.00 |   0.838 [  3.205] nPD 0.00 |   8.709 [ 18.143] nPD 0.00 |  94.548 [418.888] nPD 0.25
+   methanol       eps=1,3,10,30%:    0.260 [  0.819] nPD 0.00 |   2.308 [  9.340] nPD 0.00 |  40.874 [484.586] nPD 0.35 | 160.427 [275.478] nPD 0.88
+ perturbation: rand-rms
+   ethylene 0     eps=1,3,10,30%:    0.898 [  1.971] nPD 0.00 |  12.002 [ 62.014] nPD 0.38 | 114.331 [158.162] nPD 0.95 |     nan [    nan] nPD 1.00
+   ethylene 60    eps=1,3,10,30%:    0.531 [  1.027] nPD 0.00 |   7.605 [ 66.641] nPD 0.03 |  87.291 [109.572] nPD 0.95 |     nan [    nan] nPD 1.00
+   butadiene 180  eps=1,3,10,30%:    3.129 [  5.114] nPD 0.93 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00
+   butadiene 90   eps=1,3,10,30%:    6.629 [ 56.818] nPD 0.55 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00
+   propene        eps=1,3,10,30%:    4.242 [ 56.479] nPD 0.15 |  44.978 [219.318] nPD 0.75 |     nan [    nan] nPD 1.00 |     nan [    nan] nPD 1.00
+   formaldehyde   eps=1,3,10,30%:    0.136 [  0.410] nPD 0.00 |   1.084 [  3.476] nPD 0.00 |  15.637 [ 54.641] nPD 0.05 | 146.466 [215.621] nPD 0.78
+   methanol       eps=1,3,10,30%:    0.251 [  0.709] nPD 0.00 |   2.396 [  5.546] nPD 0.00 |  44.629 [150.460] nPD 0.62 | 312.231 [312.231] nPD 0.97
+ perturbation: scale+
+   ethylene 0     eps=1,3,10,30%:    0.1102 |   0.9708 |  10.0947 |  76.8624
+   ethylene 60    eps=1,3,10,30%:    0.1088 |   0.9588 |   9.9697 |  75.9105
+   butadiene 180  eps=1,3,10,30%:    0.1994 |   1.7564 |  18.2628 | 139.0547
+   butadiene 90   eps=1,3,10,30%:    0.1991 |   1.7539 |  18.2368 | 138.8569
+   propene        eps=1,3,10,30%:    0.1695 |   1.4933 |  15.5276 | 118.2295
+   formaldehyde   eps=1,3,10,30%:    0.1023 |   0.9013 |   9.3721 |  71.3613
+   methanol       eps=1,3,10,30%:    0.1244 |   1.0959 |  11.3961 |  86.7732
+ perturbation: scale-
+   ethylene 0     eps=1,3,10,30%:    0.1119 |   1.0292 |  12.3318 | 142.7207
+   ethylene 60    eps=1,3,10,30%:    0.1105 |   1.0164 |  12.1791 | 140.9530
+   butadiene 180  eps=1,3,10,30%:    0.2024 |   1.8619 |  22.3099 | 258.2010
+   butadiene 90   eps=1,3,10,30%:    0.2021 |   1.8592 |  22.2782 | 257.8336
+   propene        eps=1,3,10,30%:    0.1721 |   1.5831 |  18.9690 | 219.5335
+   formaldehyde   eps=1,3,10,30%:    0.1039 |   0.9556 |  11.4496 | 132.5083
+   methanol       eps=1,3,10,30%:    0.1263 |   1.1620 |  13.9225 | 161.1264
+ perturbation: pair scale+
+   ethylene 0     eps=1,3,10,30%:    0.5914 |   9.8537 |      inf |      inf
+   ethylene 60    eps=1,3,10,30%:    0.1899 |   1.9319 |  78.1493 |      inf
+   butadiene 180  eps=1,3,10,30%:    5.5203 |      inf |      inf |      inf
+   butadiene 90   eps=1,3,10,30%:    2.4534 |      inf |      inf |      inf
+   propene        eps=1,3,10,30%:    1.3803 |      inf |      inf |      inf
+   formaldehyde   eps=1,3,10,30%:    0.0192 |   0.1761 |   2.0888 |  24.4478
+   methanol       eps=1,3,10,30%:    0.1435 |   1.6722 |      inf |      inf
+ perturbation: pair scale-
+   ethylene 0     eps=1,3,10,30%:    0.4372 |   3.1728 |  21.9830 | 105.0900
+   ethylene 60    eps=1,3,10,30%:    0.1725 |   1.4185 |  12.3742 |  74.1047
+   butadiene 180  eps=1,3,10,30%:    1.2520 |   7.2082 |  39.9033 | 172.2516
+   butadiene 90   eps=1,3,10,30%:    1.0884 |   6.7751 |  39.9376 | 178.2859
+   propene        eps=1,3,10,30%:    0.6887 |   4.5419 |  29.3950 | 143.2047
+   formaldehyde   eps=1,3,10,30%:    0.0190 |   0.1683 |   1.7809 |  14.4470
+   methanol       eps=1,3,10,30%:    0.1209 |   0.9458 |   7.6474 |  45.1035
+ perturbation: atom scale+
+   ethylene 0     eps=1,3,10,30%:    0.5351 |   3.8983 |  27.4118 | 133.0065
+   ethylene 60    eps=1,3,10,30%:    0.2763 |   2.2617 |  19.5199 | 113.6016
+   butadiene 180  eps=1,3,10,30%:    1.4183 |   8.4501 |  50.1350 | 232.4904
+   butadiene 90   eps=1,3,10,30%:    1.2580 |   8.0332 |  50.0159 | 234.9266
+   propene        eps=1,3,10,30%:    0.8393 |   5.6945 |  38.7307 | 193.9501
+   formaldehyde   eps=1,3,10,30%:    0.1208 |   1.0554 |  10.7180 |  78.1440
+   methanol       eps=1,3,10,30%:    0.2418 |   1.9662 |  17.3287 | 109.5950
+ which components matter (rand-elem restricted to one type, eps = 3%; expectation from Hessian diag = 1/2 eps^2 sum H_kk Lam_k^2):
+   ethylene 0     atom ss 0.863; atom sp 0.083; atom pp 3.032; H 0.016; pair XX ss 0.024; pair XX sp 0.014; pair XX pp 0.004; pair XH 2.538 | Hess(G) eig: min 7.5e-17 median 1.5e-01 max 7.3e+00; #eig < 1e-3: 14 of 56
+   ethylene 60    atom ss 0.585; atom sp 0.048; atom pp 1.567; H 0.016; pair XX ss 0.017; pair XX sp 0.011; pair XX pp 0.022; pair XH 0.860 | Hess(G) eig: min 8.2e-13 median 1.5e-01 max 3.8e+00; #eig < 1e-3: 15 of 56
+   butadiene 180  atom ss 2.051; atom sp 0.866; atom pp 6.111; H 0.044; pair XX ss 0.086; pair XX sp 0.108; pair XX pp 0.012; pair XH 7.068 | Hess(G) eig: min 6.9e-16 median 1.9e-01 max 6.4e+02; #eig < 1e-3: 9 of 118
+   butadiene 90   atom ss 2.531; atom sp 1.527; atom pp 7.553; H 0.041; pair XX ss 0.118; pair XX sp 0.153; pair XX pp 0.025; pair XH 5.973 | Hess(G) eig: min 5.2e-05 median 2.1e-01 max 2.0e+01; #eig < 1e-3: 11 of 118
+   propene        atom ss 2.256; atom sp 0.758; atom pp 4.564; H 0.041; pair XX ss 0.080; pair XX sp 0.075; pair XX pp 0.008; pair XH 3.673 | Hess(G) eig: min 5.5e-06 median 2.0e-01 max 2.1e+01; #eig < 1e-3: 12 of 92
+   formaldehyde   atom ss 0.312; atom sp 0.003; atom pp 0.279; H 0.096; pair XX ss 0.017; pair XX sp 0.019; pair XX pp 0.022; pair XH 0.054 | Hess(G) eig: min 8.8e-13 median 9.7e-02 max 1.9e+00; #eig < 1e-3: 15 of 46
+   methanol       atom ss 0.523; atom sp 0.041; atom pp 0.818; H 0.088; pair XX ss 0.017; pair XX sp 0.053; pair XX pp 0.062; pair XH 0.545 | Hess(G) eig: min 1.8e-11 median 1.2e-01 max 3.2e+00; #eig < 1e-3: 13 of 56
+ barrier errors with INDEPENDENT rand-elem errors at the two end points (kcal/mol, rms over 40 draws); exact barriers: ethylene 0->ethylene 60 27.50; butadiene 180->butadiene 90 5.76
+   ethylene 0 -> ethylene 60  eps=1,3,10,30%:   0.666 (nPD 0.00) |  29.420 (nPD 0.10) |  60.897 (nPD 0.78) |     nan (nPD 1.00)
+   butadiene 180 -> butadiene 90  eps=1,3,10,30%:   7.077 (nPD 0.32) |   6.282 (nPD 0.95) |     nan (nPD 1.00) |     nan (nPD 1.00)
+ barrier errors with the SAME relative error pattern at both end points (scale+ / pair scale+ / pair scale-), kcal/mol:
+   ethylene 0 -> ethylene 60  scale+: +0.001 +0.012 +0.125 +0.952 ; pair scale+: +0.401 +7.922 +inf +nan ; pair scale-: +0.265 +1.754 +9.609 +30.985
+   butadiene 180 -> butadiene 90  scale+: +0.000 +0.002 +0.026 +0.198 ; pair scale+: +3.067 +nan +nan +nan ; pair scale-: +0.164 +0.433 -0.034 -6.034

@@ -1,0 +1,12 @@
+-- polar dimer (eps=-1,0)
+  exact  E=-3.18905  q=[-0.3676  0.3676]  dipole=0.3676  alpha=-d(dip)/dF=0.3271  -d2E/dF2=0.3272
+  LM-1   E=-3.18905  q=[-0.3676  0.3676]  dipole=0.3676  alpha=-d(dip)/dF=0.3271  -d2E/dF2=0.3272
+-- acrolein-like chain O=C-C=C (eps_O=-1)
+  exact  E=-5.51722  q=[-0.404   0.3081 -0.0173  0.1132]  dipole=0.6131  alpha=-d(dip)/dF=1.4902  -d2E/dF2=1.4900
+  LM-1   E=-5.63805  q=[-0.4925  0.2013  0.0375  0.2537]  dipole=1.0373  alpha=-d(dip)/dF=1.6234  -d2E/dF2=1.6215
+-- hexatriene, donor/acceptor ends
+  exact  E=-7.43592  q=[-0.4401  0.2925 -0.0718  0.1046 -0.1593  0.2742]  dipole=1.1963  alpha=-d(dip)/dF=3.6478  -d2E/dF2=3.6459
+  LM-1   E=-7.85990  q=[-0.5547  0.1454  0.0263 -0.0606 -0.098   0.5415]  dipole=2.3321  alpha=-d(dip)/dF=3.4487  -d2E/dF2=3.1269
+-- benzene-like ring? (chain 6 uniform)
+  exact  E=-6.63652  q=[-0.  0.  0. -0.  0. -0.]  dipole=-0.0000  alpha=-d(dip)/dF=3.8330  -d2E/dF2=3.8301
+  LM-1   E=-6.80000  q=[0. 0. 0. 0. 0. 0.]  dipole=0.0000  alpha=-d(dip)/dF=13.5227  -d2E/dF2=13.5232

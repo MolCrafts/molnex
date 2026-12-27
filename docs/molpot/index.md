@@ -18,6 +18,7 @@ force derivation, and potential composition.
   composition layers.
 - [ForceField](user-guide/forcefield.md): classical styles, param tables,
   `to_potentials()`, and `to_ir()`.
+- [体系级力场与 MolPy I/O](user-guide/forcefield-system.md) covers GAFF2 and OPLS-AA round trips.
 - [Gradients and Forces](user-guide/gradients.md): derive forces from energies
   with autograd.
 

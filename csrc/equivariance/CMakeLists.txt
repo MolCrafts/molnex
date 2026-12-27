@@ -66,10 +66,14 @@ target_include_directories(molnex_equivariance PRIVATE "${CMAKE_CURRENT_SOURCE_D
 # Tagged with the target architecture (libmolnex_equivariance.<arch>.so) like
 # molnex_opLib, so builds for both arches can share one search directory;
 # written to this build's binary directory, never into the source tree.
+# Target GPU architectures: sm_90 (H100 / GH200) unless the caller names
+# others, e.g. -DMOLNEX_EQUIVARIANCE_CUDA_ARCHITECTURES="80;120" for A100 + RTX 5090.
+set(MOLNEX_EQUIVARIANCE_CUDA_ARCHITECTURES "90" CACHE STRING
+  "CUDA architectures the equivariance kernels are compiled for")
 set_target_properties(molnex_equivariance PROPERTIES
   CXX_STANDARD 20 CUDA_STANDARD 20
   CXX_STANDARD_REQUIRED ON CUDA_STANDARD_REQUIRED ON
-  CUDA_ARCHITECTURES 90 POSITION_INDEPENDENT_CODE ON
+  CUDA_ARCHITECTURES "${MOLNEX_EQUIVARIANCE_CUDA_ARCHITECTURES}" POSITION_INDEPENDENT_CODE ON
   OUTPUT_NAME "molnex_equivariance.${CMAKE_SYSTEM_PROCESSOR}"
   LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(molnex_equivariance PRIVATE ${TORCH_LIBRARIES} CUDA::cudart)

@@ -29,8 +29,8 @@ dependencies = [
   "torch>=2.14",
   # TypedTensorDict backs molix.TensorFrame.
   "tensordict>=0.14",
-  # Needs UnitSystem k_B + openmm preset (current 0.13 line).
-  "molcrafts-molpy>=0.13.0",
+  # Shared single-system protocols and native engine writers from the local checkout.
+  "molcrafts-molpy>=0.20.1",
   "python-multipart",
   "molcrafts-mollog>=1.3.0",
   "numpy",
@@ -74,9 +74,13 @@ bench = ["pytest-benchmark>=4.0"]
 
 [project.scripts]
 molnex = "molix.cli:app"
+molnex-ff = "molzoo.general_ff.cli:main"
 
 [project.urls]
 Repository = "https://github.com/molcrafts/molnex"
+
+[tool.uv.sources]
+molcrafts-molpy = { path = "../molpy/molpy", editable = true }
 
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]

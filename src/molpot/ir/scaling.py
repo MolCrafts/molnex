@@ -122,9 +122,7 @@ class NonbondedScaling:
         """Return the scales nested by interaction class.
 
         Returns:
-            ``{"charge": {"s12": …, "s13": …, "s14": …}, "lj": {…}}``. Export
-            adapters flatten this into their own backend key names; this type
-            does not own a flat spelling.
+            ``{"charge": {"s12": …, "s13": …, "s14": …}, "lj": {…}}``.
         """
         return {
             kind: dict(zip(("s12", "s13", "s14"), self.triple(kind), strict=True))

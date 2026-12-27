@@ -44,7 +44,7 @@ heads assemble them from the atom and bond rows.
 | Which terms the model carries | one `Potentials`, `Potentials.from_forcefield` of `forcefield.canonical()`. A later style is a force field that declares it; a subclass overrides `load_state_dict` to accept the parent's checkpoint |
 | What a training step calls | `Rondo.predict` once per source, then per objective `Rondo.energy_at(frame, tables, styles=)` (every carried style, or a named subset), `Rondo.write_tables` (the columns, no energy) or `Rondo.partial_hessian(frame, tables)`; the step detaches the columns a loss does not name (`JointTrainStep.keep`) |
 | Energy and derivatives as one model forward | `Rondo.forward` = `molix.autograd.Derivative(Rondo.energy, wrt=("atoms.pos",), outputs=(FORCES_PRED_KEY,))`, writing `atoms.forces_pred` |
-| One molecule's static field | `Rondo.parameterize(frame, *, graph=0) -> (molpy.Frame, molpy.ForceField)` (§4) |
+| One molecule's static field | `Rondo.parameterize(frame, *, graph=0) -> (Frame, ForceField)` (§4) |
 | The configuration contract | `RondoSpec(encoder=CovalentGraphEncoderSpec, heads=HeadsSpec)`, built from the constructor keywords (§4) |
 
 ### 1.2 What Rondo does not own
@@ -440,17 +440,14 @@ loads (`strict=False`); the new head stays at its initial value.
 `energy(styles=)` asks the same `Potentials` for a subset of its styles,
 named as classes in `molpot.classical` or as the force field's style keys.
 
-**Static field.** `Rondo.parameterize(frame, *, graph=0) -> (molpy.Frame,
-molpy.ForceField)` predicts once (`no_grad`) and writes molecule `graph` as
-molpy data: every atom and every term row becomes its own type at its
-predicted parameters — nothing is averaged — on the styles, style parameters
-and `special_bonds` of `forcefield`; masses from the element, charges on the
-`atoms` block; one block per bonded namespace (`propers` as molpy's
-`dihedrals`); a `(rows, m)` column (the periodic series) becomes molrs's
-`name1 … namem`. Padding rows are not written. It runs eagerly with host
-syncs, once per topology — not a hot path. molpy serialises the pair
-(`write_lammps_data`, `LammpsForcefieldWriter`); export parity with LAMMPS is
-recorded in `rondo-enc-07-validation`.
+**Static field.** `typed_frame, ff = model.parameterize(frame)` accepts a single
+`molpy.protocols.FrameLike` carrying the encoder and heads' chemical features.
+`model.parameterize(batch, graph=i)` selects one molecule from a prepared tensor
+batch. Each atom and bonded term gets its own type with the predicted parameters.
+A single-frame input keeps its coordinates, box, atomic identities and annotations.
+The output uses the model's styles and special-bond rules. The periodic series
+uses the native indexed parameter names. Both outputs can go straight to
+`molpy.io.write_mrec` or `molpy.io.write_lammps_inputs`.
 
 **ByteFF.** `molzoo.byteff.ByteFF(Rondo)` overrides the pair styles' heads
 (`LJCutDirect`, `BondChargeCorrection`); everything else is Rondo's.

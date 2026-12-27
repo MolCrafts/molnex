@@ -11,6 +11,7 @@ from molpy.io import write_lammps_data
 from molpy.io.lammps import LammpsForcefieldWriter
 
 from molix.data import ProfileIndex
+from molix.neighbor import NeighborList
 from molrep.encoders.covalent_graph import CovalentGraphEncoder, CovalentGraphEncoderSpec
 from molrep.encoders.mace_conformer import MaceConformerEncoder, MaceConformerEncoderSpec
 from molrep.encoders.message_passing import MessagePassingEncoder, MessagePassingEncoderSpec
@@ -19,6 +20,7 @@ from tests.test_molrep.test_encoders.test_mace_conformer.conftest import TINY as
 from tests.test_molzoo.test_rondo.conftest import (
     DTYPE,
     TINY,
+    butane_frame,
     class_i_forcefield,
     excite,
     with_hessian_pairs,
@@ -341,6 +343,110 @@ class TestRondo:
         for command, rows in counts.items():
             assert sum(line.startswith(command) for line in lines) == rows, command
         write_lammps_data(bytearray(), structure, atom_style="full", units="real")
+
+    def test_parameterize_a_molecular_frame_preserves_identity_and_prices_the_prediction(
+        self, forcefield, butane_batch
+    ):
+        native = butane_frame()
+        native["dihedrals"] = native["propers"]
+        del native["propers"]
+        atoms = native["atoms"]
+        atoms["id"] = np.arange(19, 19 + atoms.n_rows)
+        atoms["name"] = np.array([f"A{i}" for i in range(atoms.n_rows)])
+        atoms["mol_id"] = np.full(atoms.n_rows, 7)
+        atoms["mass"] = np.full(atoms.n_rows, 13.008)
+        native.meta["origin"] = "source conformer"
+        native["bonds"]["type"] = np.array(["original"] * native["bonds"].n_rows)
+        native.box = mp.Box(mp.core.Cell.lengths([60, 60, 60]), pbc=[False] * 3)
+
+        class Sample:
+            def __molpy_frame__(self):
+                return native
+
+            def __molpy_forcefield__(self):
+                return forcefield
+
+        sample = Sample()
+        model = _model(sample)
+        predicted = model(butane_batch)
+        assigned, field = model.parameterize(sample)
+        for name in ("id", "name", "mol_id", "mass"):
+            np.testing.assert_array_equal(assigned["atoms"][name], atoms[name])
+        np.testing.assert_array_equal(assigned.coords, native.coords)
+        np.testing.assert_array_equal(assigned.box.matrix, native.box.matrix)
+        np.testing.assert_array_equal(assigned.box.pbc, native.box.pbc)
+        assert assigned.meta.copy()["origin"] == "source conformer"
+        assert "dihedrals" in assigned and "propers" not in assigned
+        assert "type" not in atoms
+        assert set(native["bonds"]["type"]) == {"original"}
+        assert set(assigned["pairs"]["n_bonds"]) == {1, 2, 3}
+        assert {t.params["mass"] for t in field.get_types("atom")} == {13.008}
+        energy, forces = mp.ff.PotentialCompiler(field).compile(assigned).evaluate(assigned)
+        assert energy == pytest.approx(
+            predicted["graphs", "energy"].detach().item(), abs=1e-8, rel=0
+        )
+        np.testing.assert_allclose(
+            forces, predicted["atoms", "forces_pred"].detach(), atol=1e-8, rtol=0
+        )
+        mp.io.write_mrec(bytearray(), frame=assigned, forcefield=field)
+
+    @pytest.mark.parametrize("exception", ["bond", "pair", "topology", "unpriced"])
+    def test_parameterize_rejects_existing_instance_overrides(self, forcefield, exception):
+        frame = butane_frame()
+        if exception == "bond":
+            frame["bonds"]["k"] = np.ones(frame["bonds"].n_rows)
+            column = "bonds.k"
+        elif exception == "pair":
+            frame["pairs"] = {"atomi": [0], "atomj": [1], "n_bonds": [1], "lj_scale": [0.25]}
+            column = "pairs.lj_scale"
+        elif exception == "topology":
+            frame["pairs"] = {"atomi": [0], "atomj": [1], "n_bonds": [3]}
+            column = "pairs.n_bonds"
+        else:
+            forcefield = class_i_forcefield(styles=("bond:harmonic",))
+            frame["angles"]["type"] = np.repeat("old_type", frame["angles"].n_rows)
+            column = "angles has assigned types"
+        with pytest.raises(ValueError, match=column):
+            _model(forcefield).parameterize(frame)
+
+    def test_parameterize_keeps_default_special_pairs_and_respects_missing_cells(self, forcefield):
+        model = _model(forcefield)
+        source = butane_frame()
+        pairs = mp.Topology.from_frame(source).pairs_block()
+        pairs["excluded"] = np.zeros(pairs.n_rows, dtype=bool)
+        source["pairs"] = pairs
+        source["bonds"].insert(
+            "k", np.zeros(source["bonds"].n_rows), np.zeros(source["bonds"].n_rows, dtype=bool)
+        )
+        assigned, ff = model.parameterize(source)
+        np.testing.assert_array_equal(assigned["pairs"]["excluded"], pairs["excluded"])
+        assert np.isfinite(mp.ff.PotentialCompiler(ff).compile(assigned).evaluate(assigned)[0])
+        validity = np.ones(source["atoms"].n_rows, dtype=bool)
+        validity[0] = False
+        source["atoms"].set_validity("gaff2_sigma", validity)
+        with pytest.raises(KeyError, match="gaff2_sigma"):
+            model.parameterize(source)
+
+    def test_mace_parameterize_uses_the_encoder_cutoff_for_one_reference(
+        self, forcefield, butane_batch
+    ):
+        graph = MaceConformerEncoder(MaceConformerEncoderSpec(**MACE_TINY), dtype=DTYPE)
+        heads = {
+            key: value
+            for key, value in TINY.items()
+            if key not in CovalentGraphEncoderSpec.model_fields
+        }
+        model = Rondo(forcefield, dtype=DTYPE, encoder=graph, **heads)
+        NeighborList(cutoff=graph.spec.r_max).execute(butane_batch)
+        ProfileIndex().execute(butane_batch)
+        expected, ff_expected = model.parameterize(butane_batch)
+        assigned, ff = model.parameterize(butane_frame())
+        np.testing.assert_allclose(
+            assigned["atoms"]["charge"], expected["atoms"]["charge"], atol=1e-12, rtol=0
+        )
+        assert [r.params for r in ff.get_types("bond")] == [
+            r.params for r in ff_expected.get_types("bond")
+        ]
 
     def test_forward_differentiates_positions(self, forcefield):
         model = _model(forcefield)

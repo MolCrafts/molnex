@@ -191,61 +191,9 @@ ordinary energy primitive used by the independent NPT virial derivation,
 and `MD(dtype, potential_dtype=…)` evaluates the potential at a second
 precision. Both are in the [MD guide](../../molix/user-guide/md.md).
 
-## 3. Write LAMMPS files
+## 3. Write a typed system with MolPy I/O
 
-A deck is three files: `system.data` (atoms, box, topology), a bonded include
-and a pair include. The first two are molpy's; the nonbonded section is molnex's
-own, because a field that declares pair styles has no faithful spelling on the
-molrs side — LAMMPS wants `hybrid/overlay` and one explicit `pair_coeff` per
-type pair, and molrs would write plain `hybrid`, which hands each type pair to a
-single sub-style and so drops Coulomb from every Lennard-Jones pair.
-
-```python
-from molix.ff_export import LammpsAdapter, LammpsWriter
-
-writer = LammpsWriter()
-types = ff.assign_types(batch)          # one condensation, three files
-writer.write_data("system.data", batch, types=types)
-writer.write_settings("system.in.settings", ff, batch, types=types, skip_pair_style=True)
-writer.write_pair_block(
-    "system.in.pair", LammpsAdapter().translate(ff.to_ir()), types=types
-)
-```
-
-`write_settings` calls `ff.clone().realize(batch, types=types)` then `molpy.io`
-— the assignment made above is what registers the molpy types, so a deck is
-condensed once and every file numbers its types from that one answer. There is
-no `to_molpy()`. `skip_pair_style=True` drops every `pair:*` style from that clone,
-so the include is bonded-only and the two files cannot disagree about the
-nonbonded model; it also carries no `units` line, since LAMMPS refuses `units`
-once `read_data` has made a box. `write_pair_block` then emits the `pair_style`
-line, one `pair_coeff i j` for every `i <= j` *type* pair mixed with the
-combining rule the field declares (`mixing` on `pair:lj/cut`; geometric for
-OPLS-AA), `kspace_style pppm` with `kspace_modify gewald` under a
-lattice Coulomb solver, and `special_bonds` from `ff.nonbonded_scaling`.
-
-The box comes from `batch["graphs", "cell"]` when the batch carries one and is a
-padded open box otherwise. Types are condensed on parameter equality by
-`ForceField.assign_types` — atoms sharing (mass, charge, ε, σ) are one atom type,
-interactions between the same atom types with the same constants one bonded type
-— and all three calls take that one result, so the data file's labels, the
-include's coeff names and the pair block's numbers are the same typing. The
-labels are `t1`/`b1`/`a1`/`d1`/`i1`-style, zero-padded to the type count so
-LAMMPS accepts them and molrs, which sorts labels as text, numbers the types in
-class order. Source the three files in this order:
-
-```
-units real
-atom_style full
-read_data system.data
-include system.in.settings
-include system.in.pair
-```
-
-A bonded-only field needs neither the flag nor the pair block. The field above
-is not one: `OPLSAAForceField` declares `pair:coulomb`, whose default solver is
-a lattice sum, so its deck belongs in a periodic box.
-`interface/tests/parity_classical.py` runs both shapes against a real `lmp` —
-`--case butane` (bonded-only, open boundary) agrees with molnex to 2.6e-12 in
-relative energy, `--case periodic` (8 waters plus Na⁺ and Cl⁻ in a 12 Å cube,
-switched Lennard-Jones and Ewald-split Coulomb) to 9.9e-9.
+A static MD input requires the native MolPy field and the Frame that binds each
+interaction to its type. Use `mp.io.write_mrec` to store the pair or
+`mp.io.write_lammps_inputs` on a supported field to generate a deck.
+[Typed systems and MolPy I/O](../user-guide/forcefield-system.md)

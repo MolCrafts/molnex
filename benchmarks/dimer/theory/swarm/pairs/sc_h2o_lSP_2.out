@@ -1,0 +1,2 @@
+h2o lSP core2 nprim 10 scan: 85:0.59 90:0.00 95:0.66 100:2.55 105:5.54 110:9.47 115:14.15 120:19.38  Emin -73.06453 max|g| 1.0e-04
+h2o lSP core2 nprim 10 npar 37 JOINT E -73.06594 r 0.9259 A angle 91.34 |g| 4.7e-06 97s

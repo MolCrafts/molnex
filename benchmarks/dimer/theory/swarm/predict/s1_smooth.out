@@ -1,0 +1,91 @@
+/mdata/lijichen/molcrafts/molnex/benchmarks/dimer/theory/swarm/predict/s1_smooth.py:87: RuntimeWarning: invalid value encountered in divide
+  M = M - M.mean(0); sv = np.linalg.svd(M, compute_uv=False)**2; c = np.cumsum(sv) / sv.sum()
+## (a) flat valley of the UNRESTRICTED problem: Lam = |X| + Z, Z anticommuting with sign(X), gives G = Tr|X| exactly
+   |Z|_2 = 0.00 eV   lam_min(Lam) 1.415   G - Tr|X| = -1.42e-14
+   |Z|_2 = 0.30 eV   lam_min(Lam) 1.407   G - Tr|X| = -2.84e-14
+   |Z|_2 = 1.00 eV   lam_min(Lam) 1.364   G - Tr|X| = +2.84e-14
+   |Z|_2 = 1.40 eV   lam_min(Lam) 1.344   G - Tr|X| = +2.84e-14
+   -> dimension of exactly flat family = n_occ*n_virt = 36 of 78 parameters; the optimum is a face, not a point.
+
+## (b) bond pattern: where does the un-gauged optimum sit?  lam_min(Lam_tau) and stiffest curvature vs tau
+   ethylene   lam_min/hess_max at tau=1e-2..1e-5: 1.5600/1e+00  0.5801/2e+00  0.1112/7e+00  0.0141/5e+01
+   butadiene  lam_min/hess_max at tau=1e-2..1e-5: 0.1210/7e+00  0.0131/6e+01  0.0013/6e+02  0.0001/6e+03
+   propene    lam_min/hess_max at tau=1e-2..1e-5: 0.7742/2e+00  0.3501/3e+00  0.0467/2e+01  0.0039/2e+02
+   methanol   lam_min/hess_max at tau=1e-2..1e-5: 1.1955/1e+00  0.5080/2e+00  0.3436/3e+00  0.3205/3e+00
+   alkane6    lam_min/hess_max at tau=1e-2..1e-5: 1.2723/8e-01  0.1273/5e+00  0.0156/4e+01  0.0010/3e+02
+
+## (c) continuity along scans (fixed mu=-9; units: deg or 0.01 A)
+   ethylene twist -20..75 deg         tau 1e-02  n= 96  max step |dLam|/|Lam| 0.0088  max |Lam'| 0.0086  max |Lam''| 0.00080 (per unit^k)  lam_min range 0.161..1.560  hess_max 8.9e+00  bias(E-Eex) -0.0202..-0.0077 eV, rel.-energy bias max 0.29 kcal/mol
+   ethylene CC stretch 1.20..1.60     tau 1e-02  n= 41  max step |dLam|/|Lam| 0.0081  max |Lam'| 0.0081  max |Lam''| 0.00019 (per unit^k)  lam_min range 1.097..1.880  hess_max 1.8e+00  bias(E-Eex) -0.0216..-0.0168 eV, rel.-energy bias max 0.11 kcal/mol
+   ethylene HCH bend 100..130         tau 1e-02  n= 31  max step |dLam|/|Lam| 0.0059  max |Lam'| 0.0059  max |Lam''| 0.00005 (per unit^k)  lam_min range 1.560..1.560  hess_max 1.3e+00  bias(E-Eex) -0.0206..-0.0192 eV, rel.-energy bias max 0.03 kcal/mol
+   ethylene one CH stretch .95..1.30  tau 1e-02  n= 36  max step |dLam|/|Lam| 0.0114  max |Lam'| 0.0112  max |Lam''| 0.00032 (per unit^k)  lam_min range 1.560..1.560  hess_max 1.3e+00  bias(E-Eex) -0.0204..-0.0198 eV, rel.-energy bias max 0.01 kcal/mol
+   butadiene torsion 0..180           tau 1e-02  n= 61  max step |dLam|/|Lam| 0.0227  max |Lam'| 0.0076  max |Lam''| 0.00027 (per unit^k)  lam_min range 0.121..0.694  hess_max 7.3e+00  bias(E-Eex) -0.1036..-0.0918 eV, rel.-energy bias max 0.27 kcal/mol
+   propene C=C twist 0..60            tau 1e-02  n= 31  max step |dLam|/|Lam| 0.0131  max |Lam'| 0.0066  max |Lam''| 0.00023 (per unit^k)  lam_min range 0.409..0.774  hess_max 3.5e+00  bias(E-Eex) -0.0416..-0.0356 eV, rel.-energy bias max 0.14 kcal/mol
+   propene methyl rotation            tau 1e-02  n= 41  max step |dLam|/|Lam| 0.0093  max |Lam'| 0.0031  max |Lam''| 0.00009 (per unit^k)  lam_min range 0.762..0.775  hess_max 1.7e+00  bias(E-Eex) -0.0416..-0.0415 eV, rel.-energy bias max 0.00 kcal/mol
+   formaldehyde wag -30..30           tau 1e-02  n= 31  max step |dLam|/|Lam| 0.0076  max |Lam'| 0.0038  max |Lam''| 0.00009 (per unit^k)  lam_min range 0.255..0.651  hess_max 5.2e+00  bias(E-Eex) -0.0003..-0.0001 eV, rel.-energy bias max 0.00 kcal/mol
+   methanol OH torsion                tau 1e-02  n= 37  max step |dLam|/|Lam| 0.0303  max |Lam'| 0.0060  max |Lam''| 0.00023 (per unit^k)  lam_min range 1.195..1.216  hess_max 1.1e+00  bias(E-Eex) -0.0097..-0.0091 eV, rel.-energy bias max 0.01 kcal/mol
+   ethylene twist -20..75 deg         tau 1e-03  n= 96  max step |dLam|/|Lam| 0.0087  max |Lam'| 0.0087  max |Lam''| 0.00033 (per unit^k)  lam_min range 0.186..0.666  hess_max 8.3e+00  bias(E-Eex) -0.0021..-0.0010 eV, rel.-energy bias max 0.02 kcal/mol
+   ethylene CC stretch 1.20..1.60     tau 1e-03  n= 41  max step |dLam|/|Lam| 0.0071  max |Lam'| 0.0070  max |Lam''| 0.00017 (per unit^k)  lam_min range 0.413..0.965  hess_max 2.3e+00  bias(E-Eex) -0.0022..-0.0021 eV, rel.-energy bias max 0.00 kcal/mol
+   ethylene HCH bend 100..130         tau 1e-03  n= 31  max step |dLam|/|Lam| 0.0057  max |Lam'| 0.0056  max |Lam''| 0.00007 (per unit^k)  lam_min range 0.450..0.614  hess_max 2.1e+00  bias(E-Eex) -0.0023..-0.0018 eV, rel.-energy bias max 0.01 kcal/mol
+   ethylene one CH stretch .95..1.30  tau 1e-03  n= 36  max step |dLam|/|Lam| 0.0117  max |Lam'| 0.0116  max |Lam''| 0.00033 (per unit^k)  lam_min range 0.448..0.603  hess_max 2.6e+00  bias(E-Eex) -0.0021..-0.0021 eV, rel.-energy bias max 0.00 kcal/mol
+   butadiene torsion 0..180           tau 1e-03  n= 61  max step |dLam|/|Lam| 0.0229  max |Lam'| 0.0076  max |Lam''| 0.00026 (per unit^k)  lam_min range 0.013..0.225  hess_max 6.5e+01  bias(E-Eex) -0.0455..-0.0433 eV, rel.-energy bias max 0.05 kcal/mol
+   propene C=C twist 0..60            tau 1e-03  n= 31  max step |dLam|/|Lam| 0.0139  max |Lam'| 0.0070  max |Lam''| 0.00024 (per unit^k)  lam_min range 0.262..0.350  hess_max 4.7e+00  bias(E-Eex) -0.0060..-0.0057 eV, rel.-energy bias max 0.01 kcal/mol
+   propene methyl rotation            tau 1e-03  n= 41  max step |dLam|/|Lam| 0.0087  max |Lam'| 0.0029  max |Lam''| 0.00005 (per unit^k)  lam_min range 0.349..0.350  hess_max 3.1e+00  bias(E-Eex) -0.0058..-0.0057 eV, rel.-energy bias max 0.00 kcal/mol
+   formaldehyde wag -30..30           tau 1e-03  n= 31  max step |dLam|/|Lam| 0.0076  max |Lam'| 0.0038  max |Lam''| 0.00009 (per unit^k)  lam_min range 0.246..0.642  hess_max 5.6e+00  bias(E-Eex) -0.0000..-0.0000 eV, rel.-energy bias max 0.00 kcal/mol
+   methanol OH torsion                tau 1e-03  n= 37  max step |dLam|/|Lam| 0.0386  max |Lam'| 0.0076  max |Lam''| 0.00051 (per unit^k)  lam_min range 0.446..0.508  hess_max 2.4e+00  bias(E-Eex) -0.0006..-0.0005 eV, rel.-energy bias max 0.00 kcal/mol
+
+## (d) approach to gap closing: ethylene twist to 90 deg, mu = exact mid-gap of each geometry (both spins, eV)
+  tau = 1e-02
+   phi  60.00  gap 1.4701  E-Eex -0.01338  lam_min 0.6413  hess max 2.8e+00  |dLam/dphi|/|Lam| 0.0082 per deg   nit 18
+   phi  80.00  gap 0.5044  E-Eex -0.00557  lam_min 0.1706  hess max 9.5e+00  |dLam/dphi|/|Lam| 0.0102 per deg   nit 22
+   phi  85.00  gap 0.2529  E-Eex -0.00382  lam_min 0.0870  hess max 1.8e+01  |dLam/dphi|/|Lam| 0.0154 per deg   nit 20
+   phi  88.00  gap 0.1012  E-Eex -0.00466  lam_min 0.0441  hess max 3.2e+01  |dLam/dphi|/|Lam| 0.0205 per deg   nit 21
+   phi  89.00  gap 0.0506  E-Eex -0.00706  lam_min 0.0301  hess max 4.1e+01  |dLam/dphi|/|Lam| 0.0220 per deg   nit 22
+   phi  89.50  gap 0.0253  E-Eex -0.01099  lam_min 0.0236  hess max 4.7e+01  |dLam/dphi|/|Lam| 0.0197 per deg   nit 23
+   phi  89.90  gap 0.0051  E-Eex -0.02059  lam_min 0.0204  hess max 4.8e+01  |dLam/dphi|/|Lam| 0.0088 per deg   nit 23
+   phi  89.99  gap 0.0005  E-Eex -0.02460  lam_min 0.0204  hess max 4.8e+01  |dLam/dphi|/|Lam| 0.0067 per deg   nit 23
+  tau = 1e-03
+   phi  60.00  gap 1.4701  E-Eex -0.00134  lam_min 0.5291  hess max 3.0e+00  |dLam/dphi|/|Lam| 0.0088 per deg   nit 23
+   phi  80.00  gap 0.5044  E-Eex -0.00092  lam_min 0.2201  hess max 8.5e+00  |dLam/dphi|/|Lam| 0.0091 per deg   nit 26
+   phi  85.00  gap 0.2529  E-Eex -0.00063  lam_min 0.1017  hess max 1.8e+01  |dLam/dphi|/|Lam| 0.0088 per deg   nit 24
+   phi  88.00  gap 0.1012  E-Eex -0.00028  lam_min 0.0398  hess max 4.5e+01  |dLam/dphi|/|Lam| 0.0134 per deg   nit 27
+   phi  89.00  gap 0.0506  E-Eex -0.00016  lam_min 0.0212  hess max 8.4e+01  |dLam/dphi|/|Lam| 0.0192 per deg   nit 27
+   phi  89.50  gap 0.0253  E-Eex -0.00014  lam_min 0.0118  hess max 1.5e+02  |dLam/dphi|/|Lam| 0.0240 per deg   nit 28
+   phi  89.90  gap 0.0051  E-Eex -0.00042  lam_min 0.0036  hess max 4.0e+02  |dLam/dphi|/|Lam| 0.0286 per deg   nit 30
+   phi  89.99  gap 0.0005  E-Eex -0.00161  lam_min 0.0020  hess max 5.0e+02  |dLam/dphi|/|Lam| 0.0099 per deg   nit 31
+
+## (e) covariant content of the blocks (ethylene, tau=1e-3 and 1e-2). Bond frame: z along the bond
+  tau=1e-03
+   phi= 0  C block: ss 18.767 sp=(-0.000 0.000 -3.264) pp diag (13.962 1.551 9.905) pp offdiag max 0.000
+           CC block SK invariants: ss 3.078 s-pz -1.600 pz-s 1.600 pp_sigma 0.315 pp_pi(mean) -0.299 | pi anisotropy (xx-yy)/2 -0.299, other non-SK max 0.000, non-SK norm fraction 0.109
+           CH block (H s with C s, p_perp1, p_perp2, p_sigma): 2.831 -0.060 0.000 3.490   H scalar 1.981
+   phi=30  C block: ss 18.689 sp=(0.000 -0.000 -3.208) pp diag (13.866 1.375 9.866) pp offdiag max 0.037
+           CC block SK invariants: ss 3.088 s-pz -1.603 pz-s 1.603 pp_sigma 0.325 pp_pi(mean) -0.452 | pi anisotropy (xx-yy)/2 -0.242, other non-SK max 0.499, non-SK norm fraction 0.163
+           CH block (H s with C s, p_perp1, p_perp2, p_sigma): 2.838 -0.059 0.118 3.479   H scalar 2.098
+   phi=60  C block: ss 18.396 sp=(0.000 0.000 -2.999) pp diag (13.491 0.869 9.720) pp offdiag max 0.081
+           CC block SK invariants: ss 3.124 s-pz -1.616 pz-s 1.616 pp_sigma 0.360 pp_pi(mean) -0.781 | pi anisotropy (xx-yy)/2 -0.111, other non-SK max 0.623, non-SK norm fraction 0.167
+           CH block (H s with C s, p_perp1, p_perp2, p_sigma): 2.865 -0.067 0.186 3.414   H scalar 2.538
+  tau=1e-02
+   phi= 0  C block: ss 17.371 sp=(-0.000 0.000 -2.243) pp diag (11.899 1.560 9.221) pp offdiag max 0.000
+           CC block SK invariants: ss 3.195 s-pz -1.650 pz-s 1.650 pp_sigma 0.443 pp_pi(mean) -0.397 | pi anisotropy (xx-yy)/2 -0.397, other non-SK max 0.000, non-SK norm fraction 0.138
+           CH block (H s with C s, p_perp1, p_perp2, p_sigma): 2.975 -0.146 -0.000 3.041   H scalar 4.080
+   phi=30  C block: ss 17.242 sp=(0.000 0.000 -2.150) pp diag (11.747 1.363 9.157) pp offdiag max 0.235
+           CC block SK invariants: ss 3.210 s-pz -1.655 pz-s 1.655 pp_sigma 0.457 pp_pi(mean) -0.513 | pi anisotropy (xx-yy)/2 -0.324, other non-SK max 0.441, non-SK norm fraction 0.155
+           CH block (H s with C s, p_perp1, p_perp2, p_sigma): 2.987 -0.151 0.138 3.010   H scalar 4.273
+   phi=60  C block: ss 16.910 sp=(-0.000 -0.000 -1.912) pp diag (11.379 0.788 8.992) pp offdiag max 0.477
+           CC block SK invariants: ss 3.249 s-pz -1.668 pz-s 1.668 pp_sigma 0.495 pp_pi(mean) -0.677 | pi anisotropy (xx-yy)/2 -0.150, other non-SK max 0.458, non-SK norm fraction 0.121
+           CH block (H s with C s, p_perp1, p_perp2, p_sigma): 3.018 -0.172 0.166 2.913   H scalar 4.771
+
+## (f) how many independent components vary?  PCA over thermal ensembles (sigma 0.05 A, random twist 0..60), blocks in local frames
+  tau=1e-02  (12 internal dof + twist; #PCs for 99/99.9/99.99% of variance, rms variation in eV)
+   C atom block (10)    Lam_opt: [7, 9, 10] rms 2.842 | exact |X| block: [7, 8, 10] rms 1.718 | H block itself: [1, 1, 1] rms 0.000
+   CC pair block (16)   Lam_opt: [10, 15, 16] rms 0.592 | exact |X| block: [8, 14, 16] rms 0.412 | H block itself: [1, 1, 1] rms 1.115
+   CH pair block (4)    Lam_opt: [4, 4, 4] rms 0.400 | exact |X| block: [3, 4, 4] rms 0.306 | H block itself: [1, 1, 1] rms 1.220
+   H scalar (1)         Lam_opt: [1, 1, 1] rms 0.645 | exact |X| block: [1, 1, 1] rms 1.126 | H block itself: [1, 1, 1] rms 0.000
+   CC pair block non-two-centre norm fraction over ensemble: mean 0.177 max 0.263
+  tau=1e-03  (12 internal dof + twist; #PCs for 99/99.9/99.99% of variance, rms variation in eV)
+   C atom block (10)    Lam_opt: [6, 9, 10] rms 3.269 | exact |X| block: [7, 8, 10] rms 1.705 | H block itself: [1, 1, 1] rms 0.000
+   CC pair block (16)   Lam_opt: [11, 15, 16] rms 0.580 | exact |X| block: [8, 14, 16] rms 0.394 | H block itself: [1, 1, 1] rms 1.040
+   CH pair block (4)    Lam_opt: [3, 4, 4] rms 0.520 | exact |X| block: [3, 4, 4] rms 0.322 | H block itself: [1, 1, 1] rms 1.278
+   H scalar (1)         Lam_opt: [1, 1, 1] rms 0.284 | exact |X| block: [1, 1, 1] rms 1.177 | H block itself: [1, 1, 1] rms 0.000
+   CC pair block non-two-centre norm fraction over ensemble: mean 0.176 max 0.290

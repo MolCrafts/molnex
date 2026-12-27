@@ -1,0 +1,8 @@
+gauge tau 1e-02, butadiene sigma 0.05 A, 1000 train / 150 val / 250 test, built in 65s
+  receptive field k=0 bonds (atoms seen per block: 1..2 of 10)  rel dLam 11.32%  looseness mean 226.391 std 2981.999 max 47091.384 kcal/mol  notPD 2/250 | after 1 Newton step: mean 174.257 std 2383.899
+  receptive field k=1 bonds (atoms seen per block: 2..6 of 10)  rel dLam  4.32%  looseness mean   3.788 std  3.944 max  35.974 kcal/mol  notPD 3/250 | after 1 Newton step: mean  0.304 std  1.171
+  receptive field k=2 bonds (atoms seen per block: 4..10 of 10)  rel dLam  1.54%  looseness mean   0.505 std  0.400 max   2.453 kcal/mol  notPD 0/250 | after 1 Newton step: mean -0.053 std  0.039
+  receptive field k=3 bonds (atoms seen per block: 6..10 of 10)  rel dLam  0.74%  looseness mean   0.140 std  0.125 max   0.740 kcal/mol  notPD 1/250 | after 1 Newton step: mean -0.040 std  0.032
+  receptive field k=all bonds (atoms seen per block: 10..10 of 10)  rel dLam  0.65%  looseness mean   0.128 std  0.117 max   0.920 kcal/mol  notPD 1/250 | after 1 Newton step: mean -0.045 std  0.037
+  reference: closed-form atom-level Lam: mean 300.02 std 6.54 ; constant mean Lam: mean 60.21 std 27.43 ; exact-energy std over the ensemble 90.28 kcal/mol
+total 80s

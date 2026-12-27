@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B8-M 训练曲线与资源记录</title>
+<style>
+:root{--ink:#162f37;--muted:#516672;--paper:#f1f5f3;--ink2:#164a53;--edge:#dbe4e4;--sea:#056e65;--pale:#e6f5ed;--hot:#98402f}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{width:min(1200px,94%);margin:0 auto;padding:24px 0 60px}
+section,header{background:white;border:1px solid var(--edge);border-radius:14px;padding:clamp(16px,2.6vw,32px);margin-bottom:18px}
+header{background:#123c45;color:#f3fffb;border:0;position:relative}
+p{margin:8px 0}.small,.sub{color:var(--muted);font-size:14px}.small{font-size:13px}.eyebrow{letter-spacing:.12em;color:#92e2ca;font-size:12px;font-weight:650}
+h1,h2,h3{line-height:1.3;margin:8px 0 10px}h1{font-size:clamp(24px,4vw,37px)}h2{font-size:22px}h3{font-size:17px}
+nav,.tools,.row,#legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.row{justify-content:space-between}
+button,select{font:inherit;line-height:1.65;padding:7px 12px;border:1px solid #b5c6c8;border-radius:7px;background:white;color:inherit;max-width:100%}
+button{cursor:pointer}button:hover{border-color:var(--sea)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #c9783d}
+nav{margin-top:20px}nav button{background:#254f57;color:white;border-color:#58878b}
+nav button[aria-pressed=true]{background:#d9f7e9;color:#123c45;border-color:#d9f7e9;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.kpi{background:white;border-radius:12px;border:1px solid var(--edge);padding:16px 20px}
+.kpi b{display:block;font-size:clamp(19px,2.7vw,28px);color:var(--sea);white-space:nowrap}
+label{display:flex;align-items:center;gap:8px;max-width:100%}.tools{margin:17px 0}.tools select{min-width:0}
+#chart{margin:12px 0 6px;position:relative}svg{display:block;width:100%;overflow:visible;touch-action:pan-y}
+#legend span{display:inline-flex;gap:6px;align-items:center}i{display:inline-block;width:15px;height:4px;border-radius:3px}
+#legend{font-size:13px}.slide{display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:15px}input{min-width:0;width:100%;accent-color:var(--sea)}
+.scroll{overflow-x:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+th,td{text-align:right;padding:9px clamp(6px,1vw,12px);border-bottom:1px solid var(--edge)}th{font-weight:550;color:var(--muted);background:#f6faf9}
+td:first-child,th:first-child{text-align:left}td:first-child{font-weight:600}tr.active td{background:var(--pale)}td.low{color:var(--sea)}td.high{color:var(--hot)}
+.mark{display:inline-block;background:var(--pale);color:#10564e;border-radius:7px;padding:2px 7px;font-size:13px;font-weight:600}
+details{margin-top:15px}summary{cursor:pointer;color:var(--ink2);font-weight:600}code{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+#point{min-width:76px;font-weight:600}#explain{margin:8px 0 2px}
+@media(max-width:720px){.kpis{grid-template-columns:1fr 1fr;gap:8px}.kpi{padding:10px 12px}main{padding-top:12px;width:95%}section,header{padding:15px;margin-bottom:12px}.small{font-size:12px}.kpi b{font-size:21px}.slide{gap:6px}.tools{align-items:stretch;flex-direction:column}.tools select{flex:1}.tools label{justify-content:space-between}h2{font-size:19px}td:first-child,th:first-child{position:sticky;left:0;background:white}tr.active td:first-child{background:var(--pale)}}
+@media print{body{background:white}.scroll{overflow:visible}table{font-size:10px}nav,.slide{display:none}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">MOLNEX &nbsp; / &nbsp; B8-M R1 &nbsp; / &nbsp; A100</div>
+<h1>离线参数模型的训练曲线</h1>
+<p id="intro"></p>
+<nav id="runs" aria-label="训练任务"></nav>
+</header>
+<div class="kpis" id="kpis"></div>
+<section>
+<div class="row"><h2>开发集表现</h2><span class="mark">每 256 步验证一次</span></div>
+<p class="sub" id="rule"></p>
+<div class="tools">
+<label>分支<select id="branch"></select></label><label>指标<select id="metric"></select></label>
+<button type="button" id="best">定位入选检查点</button>
+</div>
+<div id="legend"></div>
+<div id="chart"></div>
+<div class="slide"><span class="small">训练步</span><input type="range" id="step" aria-label="训练步" min="0" max="32" value="0"><output id="point" for="step"></output></div>
+<div class="scroll"><table id="detail"></table></div>
+<p class="sub" id="explain"></p>
+</section>
+<section>
+<h2>各候选的最佳检查点</h2>
+<p class="sub" id="criterion"></p>
+<div class="scroll"><table id="comparison"></table></div>
+<p class="small" id="units"></p>
+</section>
+<section>
+<h2>时间、显存和回收</h2>
+<div class="scroll"><table id="gpu"></table></div>
+<p id="expenditure"></p>
+<p class="sub">全程利用率取显卡监控记录的均值。稳定段取首个和最后一个检查点之间的采样，包含验证和保存。单步中位数排除第一次编译所在的区间。首个检查点耗时包含加载、编译、优化和首次验证。</p>
+<details><summary>核验摘要与使用边界</summary><div id="seals"></div></details>
+</section>
+</main>
+<script id="source" type="application/json">@@DATA@@</script>
+<script>@@JS@@</script>
+</body>
+</html>

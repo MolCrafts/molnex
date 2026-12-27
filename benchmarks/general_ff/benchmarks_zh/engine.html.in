@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MolNex 26A · 原生 LAMMPS 轨迹与力场误差</title>
+<style>@CSS@</style></head>
+<body>
+<header><div class="wrap line"><a href="#top" class="word" aria-label="MolNex 首页"><svg viewBox="0 0 38 36" width="34" height="34" aria-hidden="true"><path d="M5 11 19 3l14 8v15l-14 7-14-7zM5 11l14 8 14-8M19 19v14" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="19" cy="19" r="5" fill="#098479"/></svg>MolNex <em>26A</em></a>
+<nav aria-label="章节"><a href="#replay">轨迹</a><a href="#check">核对</a><a href="#gap">精度</a><a href="#speed">耗时</a></nav></div></header>
+<main class="wrap" id="top">
+<noscript>需要在支持 JavaScript 的浏览器中打开本地文件。</noscript>
+<div class="intro"><div><div class="over">B8-M R1 &nbsp; / &nbsp; 非键参数 &nbsp; / &nbsp; 2026.12.13</div>
+<h1>参数离线生成，轨迹由 LAMMPS 推进</h1>
+<p>这里展示引擎实际保存的坐标、力与能量。选择体系，拖动分子或切换步数，即可检查一次参数化后的模拟。</p></div>
+<div class="seal"><small>运行引擎</small><strong>LAMMPS</strong><span>22 Jul 2025 · Update 4</span></div></div>
+<section id="replay" aria-label="原生轨迹">
+<div class="toolbar">
+<label>体系<select id="system"><option value="water3">水三聚体</option><option value="ionic">含离子混合簇</option><option value="mix">周期混合盒</option><option value="water">周期水盒</option></select></label>
+<label>原生势函数<select id="mode"></select></label>
+<div class="meta" id="topology"></div>
+</div>
+<div class="instrument">
+<div class="scene">
+<div class="view"><canvas tabindex="0" id="mol" role="img" aria-label="可旋转的原子坐标图。方向键旋转，点击原子查看数值。"></canvas>
+<div class="legend" id="legend"></div>
+<button id="reset" type="button">重置视角</button>
+<div class="modes"><label><input type="checkbox" id="force" checked>显示受力</label><span>拖动旋转 · 点选原子</span></div></div>
+<div class="scrub"><div class="line"><output id="time"></output><span class="dim" id="frame"></span></div>
+<div class="tools"><button id="prev" aria-label="上一帧">−</button><input id="step" type="range" aria-label="保存的轨迹帧" min="0" step="1"><button id="next" aria-label="下一帧">+</button></div></div>
+</div>
+<aside>
+<div class="line"><h2>引擎输出</h2><span>kcal/mol</span></div>
+<dl class="energy"><div><dt>势能</dt><dd id="pe"></dd></div><div><dt>其中的极化能</dt><dd id="ep"></dd></div><div><dt>总能</dt><dd id="et"></dd></div></dl>
+<div class="line mini"><b>势能随时间变化</b><span>fs</span></div>
+<svg class="spark" id="chart" viewBox="0 0 380 88" aria-label="各保存帧的势能，圆点标出当前帧" role="img"></svg>
+<div class="line pick"><label for="atom">原子</label><select id="atom"></select><span id="charge"></span></div>
+<dl class="atom"><div><dt>原子极化率</dt><dd id="polsite"></dd></div><div><dt>位置 / Å</dt><dd id="coord"></dd></div><div><dt>力 / kcal·mol⁻¹·Å⁻¹</dt><dd id="vector"></dd></div></dl>
+<button class="download" id="csv">下载所选体系的轨迹 CSV <span aria-hidden="true">↓</span></button>
+</aside>
+</div>
+<div class="foot" id="explain"></div>
+</section>
+<div class="flow">
+<article><span>01　离线选择</span><strong id="active"></strong><p id="cut"></p></article>
+<article><span>02　推理和复用</span><strong id="reuse"></strong><p id="calls"></p></article>
+<article><span>03　原生推进</span><strong>每步 0 次网络调用</strong><p id="how"></p></article>
+</div>
+<section id="check"><div class="sectionTitle"><div><div class="over">01 &nbsp; / &nbsp; 数值一致性</div><h2>LAMMPS 算得和导表前一样吗？</h2></div><span class="tag">全帧核对</span></div>
+<p>按保存坐标独立复算。下列数字是所选算例全程最大绝对差。只检验数值转译，力场与量子化学的差距见下一节。</p>
+<div class="metrics"><article>势能偏差 <b id="de"></b>kcal/mol</article><article>原子力分量偏差 <b id="df"></b>kcal/(mol·Å)</article><article>总能漂移上限 <b id="drift"></b>kcal/mol，每分子</article></div>
+<details><summary>复现命令、输入文件和日志摘要</summary><div class="detail"><p id="files"></p><pre id="command"></pre><p>使用对应的原生包，单进程运行。周期极化与有限簇互诱导需要 AMOEBA。MolPy 的 LammpsEngine 也可启动同一输入。直接调用与 MolPy 启动的六个基础算例共 550 帧，位置、力和热力学输出逐项相同。两组周期极化示例另核对 18 帧。</p><div class="hash" id="digest"></div></div></details>
+<details><summary>为什么周期极化要把邻居表和 Ewald 分裂参数分开？</summary><div class="detail"><p id="pitfalls"></p>
+<p>两次失败时引擎都正常退出。第一处将同类型和异类型原子对分别放在两份原生表中，强制分开过滤邻居。第二处指定 0.36 和 0.37 Å⁻¹，触发独立倒空间计算。没有给引擎输出添加修正。结论限定于本页二进制版本与设置。</p></div></details>
+</section>
+<section id="gap"><div class="sectionTitle"><div><div class="over">02 &nbsp; / &nbsp; 参考能量</div><h2>和 ByteFF 的差距取决于测试集</h2></div><label>选择评测组<select id="panel"></select></label></div>
+<div class="comparison"><div><h3 id="sets"></h3><p id="size"></p><div id="scores"></div></div>
+<div class="finding"><span id="contrast"></span><strong id="delta"></strong><div id="ci"></div><p id="reading"></p></div></div>
+<p class="foot">单位为 kcal/mol。二体取每个分子对的平均绝对误差再等权平均，三体取对所有三聚体绝对误差的均值。差值均按左侧模型减右侧模型计算，负数有利于左侧。95% 配对区间按分子对或晶体重采样。次要分析未校正多重比较。</p>
+</section>
+<section id="speed"><div class="sectionTitle"><div><div class="over">03 &nbsp; / &nbsp; 单核 CPU</div><h2>参数化一次，原生计算每一步</h2></div><label>选择计时方式<select id="bench"><option value="packed">离线批量导表</option><option value="individual">离线逐图导表</option><option value="nve">周期静态 NVE</option><option value="fixed">固定坐标单点</option></select></label></div><h3 id="costTitle"></h3><div id="cost"></div><p class="foot" id="costNote"></p></section>
+<section class="end"><h2>适用范围与来源</h2><p>示例采用固定分子几何、0.1 fs 步长和零初速度，用于工程核对。图中球半径和力箭头按显示比例绘制。选中的是原子上的相互作用力，刚体积分器还会施加约束。S 与 P 分别拟合了短程参数，二者之差不能直接解释为极化能。周期极化仅验到分子内任意两原子相距不超过 3 条键 的小分子。没有验证柔性有键力场和长期液相物性。</p>
+<div class="links"><a href="https://docs.lammps.org/fix_rigid.html">LAMMPS 刚体</a><a href="https://docs.lammps.org/pair_amoeba.html">AMOEBA</a><a href="https://www.nature.com/articles/s41467-026-73566-3">ByteFF-Pol 论文</a><a href="https://github.com/ByteDance-Seed/byteff2/tree/663451d65c72d6c1d556494ab8c0897bbdc0383a">ByteFF 源码</a><a href="https://zenodo.org/records/5676266">DES370K</a><a href="https://zenodo.org/records/22196992">SPLINTER</a><a href="https://github.com/Honza-R/NCIAtlas/">NCIAtlas</a><a href="https://doi.org/10.1021/acs.jctc.5b00281">3B-69</a></div>
+<details><summary>数据文件 SHA-256</summary><div class="hash" id="sources"></div></details></section>
+<footer>MolNex &nbsp; / &nbsp; 26A 实验记录<a href="#top">返回页首 ↑</a></footer>
+</main>
+<script type="application/json" id="data">@DATA@</script><script>@JS@</script></body></html>

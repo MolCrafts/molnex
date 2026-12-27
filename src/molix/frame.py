@@ -1,10 +1,9 @@
-"""The one container the model reads: :class:`TensorFrame`.
+"""The molecular :class:`Frame` and the model's batched :class:`TensorFrame`.
 
-MolNex speaks exactly two data shapes. At rest a molecule is a molpy
-``Frame`` (``mp.Frame``); in the model it is a ``TensorFrame`` (``mn.TensorFrame``)
-— a :class:`~tensordict.TypedTensorDict` whose declared fields *are* the
-post-collate batch schema. The names differ so a reader never has to guess
-which side of :func:`~molix.data.collate.collate_molecules` they are on.
+``Frame`` is MolPy's native molecular frame. Its blocks, validity masks,
+box and metadata are available directly to MolNex and MolPy I/O.
+:func:`~molix.data.collate.collate_molecules` packs numeric model inputs
+from frames into a :class:`~tensordict.TypedTensorDict` for training.
 
 ``TensorFrame`` adds no storage and no behaviour: it is a typed view over a
 ``TensorDictBase`` backend. :meth:`~tensordict.TypedTensorDict.from_tensordict`
@@ -22,9 +21,10 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any, NotRequired, TypeVar
 
+from molpy import Frame
 from tensordict import TensorDict, TensorDictBase, TypedTensorDict
 
-__all__ = ["TensorFrame", "as_tensor_frame"]
+__all__ = ["Frame", "TensorFrame", "as_tensor_frame"]
 
 
 T = TypeVar("T")
@@ -114,8 +114,7 @@ def as_tensor_frame(system: TensorDictBase | Mapping[str, Any]) -> TensorFrame:
     behaviour (CLAUDE.md § TensorDict Contract) and the conversion has no other
     owning type. molpot imports it from here — the dependency runs
     ``molix ← molrep ← molzoo / molpot`` — as do molix's own readers
-    (:class:`~molix.data.charge.TotalCharge`, :mod:`molix.md.driver`,
-    :class:`~molix.ff_export.LammpsWriter`): one spelling, no twin per package.
+    including :class:`~molix.data.charge.TotalCharge` and :mod:`molix.md.driver`.
 
     ``check=False`` is deliberate: this is a *view*, not a validator. A batch
     with no ``atoms`` namespace is refused by the reader that needs it, which

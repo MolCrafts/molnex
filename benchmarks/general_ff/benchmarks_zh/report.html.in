@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="referrer" content="no-referrer">
+<title>MolNex 与 ByteFF 的同样本比较 · 26A</title>
+<style>@CSS@</style>
+</head>
+<body>
+<header><div class="wrap mast">
+<a class="brand" href="#top" aria-label="回到页首">
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 22V10l11-6 11 6v12l-11 6L5 22Zm0-12 11 6 11-6M16 16v12" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="4" fill="#009381"/><circle cx="5" cy="10" r="3.3" fill="currentColor"/></svg>
+MolNex <span>/ 26A</span></a>
+<nav aria-label="报告章节"><a href="#total">总能</a><a href="#pressure">短程</a><a href="#charge">静电</a><a href="#transfer">迁移</a><a href="#method">口径</a></nav>
+<button type="button" id="save" class="quiet">下载数据</button>
+</div></header>
+<main class="wrap" id="top">
+<noscript>请在支持 JavaScript 的浏览器中打开本地文件以查看全部数据。</noscript>
+<section class="hero">
+<div><div class="eyebrow"><i></i> 非键力场评测 · 2026 年 12 月 13 日</div>
+<h1>我们和 ByteFF<br>差在哪里？</h1>
+<p class="lead">孤立分子的电势和偶极，B8-M 误差较低。放到两个分子之间，最大的差距出现在靠得很近的构型。新化学环境仍会放大误差。</p>
+<p class="muted">同一分子图只生成一次参数。MD 逐步调用原生势函数。<br>本页固定在 26A 版本，另列后续开发集诊断。</p>
+</div>
+<div class="summary"><div class="summary-top"><span>ByteFF-Pol 公开验证组</span><small>3,771 对</small></div>
+<div id="overview"></div>
+<div class="scoreline"><div><b id="gap"></b><small>剩余 MAE 差值</small></div><div><b id="closed"></b><small>相对 25 P 缩小</small></div></div>
+<p>全部 75,512 帧，分子对等权。单位 kcal/mol，越低越好。</p></div>
+</section>
+<div class="note"><strong>发布建议</strong><span>保留 B8-M 八轮版作为默认。R1 是冻结的 24 轮主干。26A 的极化分支在 NCIAtlas 独立主检中退化，继续按研究版本使用。</span></div>
+
+<section id="total">
+<div class="title"><span>01</span><div><h2>总非键能的差距取决于测试集</h2>
+<p>默认显示与两种 ByteFF 共同支持的分子对。可以切换数据集、子集和计分方式。各数据集的量化方法和构型分布不同。</p></div></div>
+<div class="panel">
+<div class="tools"><label>验证组<select id="dataset"></select></label><label>范围<select id="subset"></select></label><label>计分方式<select id="metric"></select></label></div>
+<div class="capture"><span id="support"></span><span>kcal/mol · 越低越好</span></div>
+<div class="twocol"><div id="energy-chart" class="plot"></div>
+<div class="interpret"><label>差值对照<select id="contrast"></select></label><div id="ci" aria-live="polite"></div></div></div>
+<p id="scope" class="detail"></p>
+<details><summary>查看数值、尾部误差和偏差</summary>
+<div id="energy-table" class="table"></div><p class="muted">P95 与最大值按逐帧绝对误差统计。偏差为预测减参考。P 为互相极化，S 为固定电荷与球形穿透，两个分支各有独立短程表。</p></details>
+</div>
+<h3>共同支持域内的四组结果</h3>
+<div class="table" id="across"></div>
+<p class="muted">均为分子对等权 MAE。最后一列为 26A P 减 ByteFF-Pol-25 的配对 95% 区间。NCIAtlas 共同域内的 MAE 较低，但 RMSE 差值区间包含零。独立主检与 25 P 比较，见第 04 节。</p>
+</section>
+
+<section id="pressure">
+<div class="title"><span>02</span><div><h2>哪一段距离值得优先改？</h2>
+<p>按公开验证组的参考相互作用能分箱。10 到 100 kcal/mol 的排斥构型只占约 6%，却贡献了大部分分子对等权 MAE 差距。这个分箱以参考能量为准，和按原子间距筛选的结果分开。</p></div></div>
+<div class="panel">
+<div class="capture"><strong>各能量区间对全组差值的贡献</strong><span>分子对等权 · kcal/mol</span></div>
+<div id="burden"></div><p id="attribution" class="detail"></p>
+</div>
+<div class="paircards"><article><h3>全部构型</h3><p class="number" id="all-score"></p><p>按分子对平均。含 610 帧参考能量大于 100 kcal/mol 的极端构型。</p></article>
+<article><h3>论文阈值</h3><p class="number" id="paper-score"></p><p id="paper-range"></p></article></div>
+<p class="muted">两栏顺序均为 26A P 与 ByteFF-Pol-25。官方样本按作者阈值直接复现的 MAE 为 0.36165。共同域排除了部分单原子片段，且按模型可用性取交集。阈值改变时，计分方式也变了。</p>
+</section>
+
+<section id="charge">
+<div class="title"><span>03</span><div><h2>静电要分成两项看</h2>
+<p>先看孤立分子在量化电势面上的拟合，再看两个分子重叠时的静电相互作用。二者对应的参考值和单位不同。</p></div></div>
+<div class="panel">
+<h3>孤立分子 · PBE0</h3>
+<div class="tools"><label>构象<select id="pose"></select></label><label>净电荷<select id="net"></select></label><label>电势面<select id="surface"></select></label></div>
+<div class="capture"><span id="molecule-n"></span><span>误差按分子等权</span></div>
+<div id="molecular" class="table"></div>
+<p class="detail">电势为每分子网格的 RMSE，单位 kcal/(mol·e)。偶极为矢量误差的模，单位 D。使用相同参数表评估第二构象。完整物理表包含随局部轴旋转的永久多极。极化对照计入单体诱导偶极。</p>
+</div>
+<div class="panel">
+<div class="capture"><h3>分子间静电 · SPLINTER</h3><label>子集<select id="contact"></select></label></div>
+<div class="capture"><span id="contact-n"></span><span>分子对等权 MAE · kcal/mol</span></div>
+<div id="cloud" class="plot"></div>
+<p class="detail">球形穿透修正了近距离电子云重叠。在共同域，R1 只用有效点电荷时略逊于 ByteFF-26。加入穿透后更接近 SAPT0 静电分量。不同力场分解方式不同，不能由静电分数推断总能排名。</p>
+</div>
+</section>
+
+<section id="transfer">
+<div class="title"><span>04</span><div><h2>独立迁移检验没有通过</h2>
+<p>从 NCIAtlas 排除既往评测或训练里相同的无序分子对和连接骨架后，保留 1,657 对、12,219 个构型。主检比较新旧极化分支。下表保留全部支持样本。</p></div></div>
+<div class="table" id="transfer-table"></div>
+<p class="detail">主检中 26A P 的 MAE 增加 0.322，95% 配对区间为 [0.242, 0.402]。逐对 RMSE 均值增加 0.389，区间为 [0.284, 0.494] kcal/mol。在排斥集 R739×5 上有改善，在 σ 孔相互作用集 SH250×10 上退化。静态分支的整体变化与极化分支不同。表格中的硫组排除了同时含磷的样本。</p>
+<article class="finding"><div><div class="eyebrow">补充诊断 · 开发集</div><h3>含磷近接触的两个偏差方向相反</h3><p>在另行构造的 128 对含磷小分子中，各取最近的一个构型。静电平均偏吸引，总能却偏排斥。仅校正电荷可能进一步放大总能误差。</p></div><div id="counter"></div></article>
+<p class="muted">本节补充诊断使用 ωB97M-V/def2-TZVPD 计算的孤立片段密度库仑能和同几何总能。不能从这个差值唯一确定交换、色散、极化和电荷转移各自的误差。</p>
+</section>
+
+<section id="method">
+<div class="title"><span>05</span><div><h2>比较口径与使用边界</h2>
+<p>同样本比较限制了元素覆盖。不同参考方法的结果不合并排名，失败和不显著结果均保留。</p></div></div>
+<div class="methods">
+<article><h3>同图、同位姿、同单位</h3><p>本项目只用分子图生成静态表。25 和 26A 都冻结 R1，拟合短程排斥和阻尼色散。26A 加入主干特征和接触原子类别。两版均用 DES370K 的 2,004 对拟合、240 对选模。未用 ByteFF 的权重或预测训练。</p>
+<p>ByteFF-26 使用官方五模型参数均值。ByteFF-Pol-25 沿用作者单精度计算，并从复合体能量中扣除同坐标孤立单体能量。将其诱导求解全部改成双精度会改变结果，本报告采用已核对的单精度值。</p></article>
+<article><h3>能支持多大的结论</h3><p>置信区间按分子对或分子骨架配对重采样 4,096 次，种子 137。两个主指标的区间上端都小于零才称为双指标改善。子组用于诊断，未校正多重比较。SPLINTER 另报按片段交叉抽样的区间。</p>
+<p>这里只比较非键相互作用。缺少独立的成键、扭转、凝聚相和长时间动力学验证。已验证的静态周期刚体样例使用 LAMMPS 原生表，极化样例仅验证气相刚体对。</p></article>
+</div>
+<details class="panel"><summary>数据、软件和复现摘要</summary>
+<ul class="sources">
+<li><a href="https://github.com/ByteDance-Seed/byteff2/tree/663451d65c72d6c1d556494ab8c0897bbdc0383a">ByteDance-Seed / byteff2</a> · <a href="https://huggingface.co/ByteDance-Seed/byteff2/tree/v1.1.0">官方权重 v1.1.0</a> · <a href="https://www.nature.com/articles/s41467-026-73566-3">ByteFF-Pol 论文</a>。原版 75,951 帧直接调用与离线参数回放的 RMS 差为 0.0000122 kcal/mol。</li>
+<li><a href="https://zenodo.org/records/5676266">DES370K</a> · D. E. Shaw Research。表中只列本实验保留的分子对。与拟合集来源相同。</li>
+<li><a href="https://zenodo.org/records/22196992">SPLINTER v1</a> · 主参考为未缩放的 aug SAPT0。重复片段会影响置信区间。</li>
+<li><a href="https://github.com/Honza-R/NCIAtlas/tree/1816bfc72609d7deb1d4f93ab9e27eb13bb44bec">NCIAtlas</a> · 采用各子集作者的参考相互作用能。主检保留跨系列重复构型，另有去重对照。</li>
+</ul>
+<p>数据下载仅包含分组汇总值与输入摘要，未包含原始分子数据和其他团队的模型权重。所有数值可在离线页面直接查看。</p><pre id="hashes"></pre></details>
+</section>
+<footer>MolNex · B8-M / R1 / 26A <a href="#top">回到页首 ↑</a></footer>
+</main>
+<script id="values" type="application/json">@DATA@</script>
+<script>@VIEWER@</script>
+</body>
+</html>

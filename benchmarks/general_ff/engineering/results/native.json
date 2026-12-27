@@ -1,0 +1,1288 @@
+{
+  "environment": {
+    "affinity": [
+      305
+    ],
+    "close_pair": true,
+    "cpu": "AMD EPYC 9965 192-Core Processor",
+    "engineering_sha256": "25ad35b01069ba98814344a8dd856a8e839465abd4b9927ba8745e36345fccd7",
+    "extended": {
+      "sha256": "d4fbcb68786df88ce67614cc9aa769381316d7a5f04532ecc8d898dc59f82e67",
+      "version": "Large-scale Atomic/Molecular Massively Parallel Simulator - 30 Sep 2026"
+    },
+    "harness_sha256": "d8aa8e8858285452724a3ec321d97fdc078ae4bd983c180a89dc2a90c8a5208c",
+    "launcher_sha256": "d47b85a9b0d7d87db547f31d55a84892bd699e88e6ac75f944fbac83fe711fca",
+    "molpy": "0.20.1",
+    "molpy_binary_sha256": "1b13a2d7db035a32e39d600728a87efdbd05c6e521a1416a2ccd0c5df93508ac",
+    "numpy": "2.5.5",
+    "ordinary_sha256": "1924cd2cf7917cf3794a8859202f30ce07d26b305190c8579456f426e85f8377",
+    "platform": "Linux-5.15.0-119-generic-x86_64-with-glibc2.39",
+    "python": "3.12.16",
+    "research_manifests": {
+      "general-ff-classical": "7f5bb91affb4ae2a576ba894466bebb3bf4b6da37db4c9026897a45513f34116",
+      "general-ff-compact-v2": "edabea3f57f22d072abff57e567b6f715d449c4178c2d22f910c4feb4d14b8b5",
+      "molpy-runtime": "15a185fd88bc9aa925e80770599f986afed0b801c69c0b508fa9e224b6f0b89b"
+    },
+    "runtime_manifest_sha256": "77e7c32e208c962890e69e86c00b142e8474a19662b05875aed62623a41fadf8",
+    "scipy": "1.18.1",
+    "script_sha256": "c68a3365ef5cb80440aa85f74c009850fd936990f2e1f088c46cbceaa4a9cf4c",
+    "stock": {
+      "sha256": "404aa95a56f27f2a9a862a7ba17cf555828dc0b35d2525eb11f24b0d2bc742ca",
+      "version": "Large-scale Atomic/Molecular Massively Parallel Simulator - 30 Sep 2026"
+    },
+    "threads": {
+      "MKL_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1"
+    },
+    "torch": "2.14.0+cpu",
+    "torch_interop": 1,
+    "torch_threads": 1
+  },
+  "results": {
+    "calibrated": {
+      "joint-gaff2": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 3.055333763768431e-13,
+          "max_force_component_kcal_mol_A": 1.0080825063596421e-13,
+          "max_table_delta": 1.1368683772161603e-13,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.2737367544323206e-13,
+          "max_force_component_kcal_mol_A": 6.661338147750939e-14,
+          "max_table_delta": 2.4234086959395995e-15,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "joint-gaff2-moments": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.984279490192421e-13,
+          "max_force_component_kcal_mol_A": 1.5976109324356003e-13,
+          "max_table_delta": 5.684341886080802e-14,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.4158453015843406e-13,
+          "max_force_component_kcal_mol_A": 1.6642243139131097e-13,
+          "max_table_delta": 9.33975119465913e-15,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "joint-gaff2-separated": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.8421709430404007e-13,
+          "max_force_component_kcal_mol_A": 7.105427357601002e-14,
+          "max_table_delta": 1.1368683772161603e-13,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.913225216616411e-13,
+          "max_force_component_kcal_mol_A": 5.551115123125783e-14,
+          "max_table_delta": 2.1316282072803006e-14,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "joint-opls-aa": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.4210854715202004e-13,
+          "max_force_component_kcal_mol_A": 1.4210854715202004e-13,
+          "max_table_delta": 3.410605131648481e-13,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.8474111129762605e-13,
+          "max_force_component_kcal_mol_A": 7.771561172376096e-14,
+          "max_table_delta": 1.942890293094024e-15,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "joint-opls-aa-moments": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.5631940186722204e-13,
+          "max_force_component_kcal_mol_A": 8.915090887740007e-14,
+          "max_table_delta": 1.4210854715202004e-14,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.8474111129762605e-13,
+          "max_force_component_kcal_mol_A": 8.881784197001252e-14,
+          "max_table_delta": 4.497270611469872e-15,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "joint-opls-aa-separated": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.4210854715202004e-13,
+          "max_force_component_kcal_mol_A": 1.1102230246251565e-13,
+          "max_table_delta": 1.1368683772161603e-13,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.9895196601282805e-13,
+          "max_force_component_kcal_mol_A": 8.260059303211165e-14,
+          "max_table_delta": 9.381384558082573e-15,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "spice-gaff2": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.8421709430404007e-13,
+          "max_force_component_kcal_mol_A": 2.007283228522283e-13,
+          "max_table_delta": 1.1368683772161603e-13,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.5579538487363607e-13,
+          "max_force_component_kcal_mol_A": 1.8429702208777599e-13,
+          "max_table_delta": 5.207206194013381e-15,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "spice-gaff2-moments": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.8421709430404007e-13,
+          "max_force_component_kcal_mol_A": 7.593925488436071e-14,
+          "max_table_delta": 7.105427357601002e-15,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.4868995751603507e-13,
+          "max_force_component_kcal_mol_A": 7.549516567451064e-14,
+          "max_table_delta": 1.2677359162438506e-14,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "spice-gaff2-separated": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.8421709430404007e-13,
+          "max_force_component_kcal_mol_A": 6.639133687258436e-14,
+          "max_table_delta": 1.1368683772161603e-13,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 3.339550858072471e-13,
+          "max_force_component_kcal_mol_A": 7.838174553853605e-14,
+          "max_table_delta": 4.642120021713936e-15,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "spice-opls-aa": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.7053025658242404e-13,
+          "max_force_component_kcal_mol_A": 2.240430063693566e-13,
+          "max_table_delta": 6.252776074688882e-13,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.7053025658242404e-13,
+          "max_force_component_kcal_mol_A": 1.800781745942004e-13,
+          "max_table_delta": 8.604228440844963e-16,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "spice-opls-aa-moments": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.5631940186722204e-13,
+          "max_force_component_kcal_mol_A": 9.414691248821327e-14,
+          "max_table_delta": 1.4210854715202004e-14,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.9895196601282805e-13,
+          "max_force_component_kcal_mol_A": 7.460698725481052e-14,
+          "max_table_delta": 1.8925833122906965e-15,
+          "nve": {},
+          "singles": 1
+        }
+      },
+      "spice-opls-aa-separated": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 1.5631940186722204e-13,
+          "max_force_component_kcal_mol_A": 8.526512829121202e-14,
+          "max_table_delta": 1.1368683772161603e-13,
+          "nve": {},
+          "singles": 1
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "mixture",
+          "force_case": "mixture",
+          "max_energy_component_kcal_mol": 2.0605739337042905e-13,
+          "max_force_component_kcal_mol_A": 7.815970093361102e-14,
+          "max_table_delta": 2.282896094385478e-15,
+          "nve": {},
+          "singles": 1
+        }
+      }
+    },
+    "compact": {
+      "batched": {
+        "effective-0-off-off": {
+          "energy_error_kcal_mol": 2.220446049250313e-14,
+          "energy_kcal_mol": -0.15883095113036472,
+          "files": 2,
+          "force_error_kcal_mol_A": 6.217248937900877e-15,
+          "input_match": false,
+          "max_table_delta": 5.412337245047638e-16,
+          "net_force_kcal_mol_A": 1.8943180357666733e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-0-off-off": {
+          "energy_error_kcal_mol": 3.552713678800501e-15,
+          "energy_kcal_mol": -0.1773268923165503,
+          "files": 2,
+          "force_error_kcal_mol_A": 3.774758283725532e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 2.4424906541753444e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-1-all-off": {
+          "energy_error_kcal_mol": 4.8031023602845835e-14,
+          "energy_kcal_mol": -0.0701662944092174,
+          "files": 4,
+          "force_error_kcal_mol_A": 9.880984919163893e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 1.9984014443252818e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-1-all-on": {
+          "energy_error_kcal_mol": 4.131937847429157e-14,
+          "energy_kcal_mol": 0.011955936667340517,
+          "files": 4,
+          "force_error_kcal_mol_A": 3.802513859341161e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 3.4486302702418925e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-1-local-off": {
+          "energy_error_kcal_mol": 4.8031023602845835e-14,
+          "energy_kcal_mol": -0.0701662944092174,
+          "files": 4,
+          "force_error_kcal_mol_A": 9.880984919163893e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 1.9984014443252818e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-1-local-on": {
+          "energy_error_kcal_mol": 4.6254666763445584e-14,
+          "energy_kcal_mol": -0.039376614087335504,
+          "files": 4,
+          "force_error_kcal_mol_A": 7.105427357601002e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 3.226585665316861e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-1-off-off": {
+          "energy_error_kcal_mol": 4.8031023602845835e-14,
+          "energy_kcal_mol": -0.0701662944092174,
+          "files": 4,
+          "force_error_kcal_mol_A": 9.880984919163893e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 1.9984014443252818e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-2-all-off": {
+          "energy_error_kcal_mol": 3.265790415873937e-14,
+          "energy_kcal_mol": -0.022391710852489588,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.2656542480726785e-14,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-2-all-on": {
+          "energy_error_kcal_mol": 1.2465029008978945e-13,
+          "energy_kcal_mol": 0.05026849093630492,
+          "files": 4,
+          "force_error_kcal_mol_A": 8.992806499463768e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 2.942091015256665e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-2-local-off": {
+          "energy_error_kcal_mol": 3.265790415873937e-14,
+          "energy_kcal_mol": -0.022391710852489588,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.2656542480726785e-14,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": false
+        },
+        "physical-2-local-on": {
+          "energy_error_kcal_mol": 5.688591958596945e-14,
+          "energy_kcal_mol": 0.006041009525591612,
+          "files": 4,
+          "force_error_kcal_mol_A": 5.995204332975845e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 3.0531133177191805e-16,
+          "run": true,
+          "table_match": false
+        },
+        "physical-2-off-off": {
+          "energy_error_kcal_mol": 3.265790415873937e-14,
+          "energy_kcal_mol": -0.022391710852489588,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.2656542480726785e-14,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": false
+        },
+        "shared-1-all-off": {
+          "energy_error_kcal_mol": 4.8031023602845835e-14,
+          "energy_kcal_mol": -0.0701662944092174,
+          "files": 4,
+          "force_error_kcal_mol_A": 9.880984919163893e-15,
+          "input_match": false,
+          "max_table_delta": 5.551115123125783e-16,
+          "net_force_kcal_mol_A": 1.9984014443252818e-15,
+          "run": true,
+          "table_match": false
+        },
+        "shared-1-all-on": {
+          "energy_error_kcal_mol": 2.1456794674357127e-14,
+          "energy_kcal_mol": 0.015363410843842296,
+          "files": 4,
+          "force_error_kcal_mol_A": 6.439293542825908e-15,
+          "input_match": false,
+          "max_table_delta": 5.551115123125783e-16,
+          "net_force_kcal_mol_A": 2.1094237467877974e-15,
+          "run": true,
+          "table_match": false
+        },
+        "shared-1-local-off": {
+          "energy_error_kcal_mol": 4.8031023602845835e-14,
+          "energy_kcal_mol": -0.0701662944092174,
+          "files": 4,
+          "force_error_kcal_mol_A": 9.880984919163893e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 1.9984014443252818e-15,
+          "run": true,
+          "table_match": false
+        },
+        "shared-1-local-on": {
+          "energy_error_kcal_mol": 5.0105752880114096e-14,
+          "energy_kcal_mol": -0.041344539090435006,
+          "files": 4,
+          "force_error_kcal_mol_A": 4.3298697960381105e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 2.9004576518332215e-15,
+          "run": true,
+          "table_match": false
+        },
+        "shared-2-all-off": {
+          "energy_error_kcal_mol": 3.265790415873937e-14,
+          "energy_kcal_mol": -0.022391710852489588,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.2656542480726785e-14,
+          "input_match": false,
+          "max_table_delta": 5.551115123125783e-16,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": false
+        },
+        "shared-2-all-on": {
+          "energy_error_kcal_mol": 2.1996293675385914e-15,
+          "energy_kcal_mol": 0.05580807914272956,
+          "files": 4,
+          "force_error_kcal_mol_A": 7.771561172376096e-15,
+          "input_match": false,
+          "max_table_delta": 5.551115123125783e-16,
+          "net_force_kcal_mol_A": 9.055256544598933e-16,
+          "run": true,
+          "table_match": false
+        },
+        "shared-2-local-off": {
+          "energy_error_kcal_mol": 3.265790415873937e-14,
+          "energy_kcal_mol": -0.022391710852489588,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.2656542480726785e-14,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": false
+        },
+        "shared-2-local-on": {
+          "energy_error_kcal_mol": 1.7554100534278305e-14,
+          "energy_kcal_mol": 0.0038659670827367876,
+          "files": 4,
+          "force_error_kcal_mol_A": 5.773159728050814e-15,
+          "input_match": false,
+          "max_table_delta": 3.3306690738754696e-16,
+          "net_force_kcal_mol_A": 4.496403249731884e-15,
+          "run": true,
+          "table_match": false
+        }
+      },
+      "default": {
+        "effective-0-off-off": {
+          "energy_error_kcal_mol": 3.197442310920451e-14,
+          "energy_kcal_mol": -0.1588309511304189,
+          "files": 2,
+          "force_error_kcal_mol_A": 3.4416913763379853e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 1.8943180357666733e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-0-off-off": {
+          "energy_error_kcal_mol": 2.4868995751603507e-14,
+          "energy_kcal_mol": -0.17732689231652898,
+          "files": 2,
+          "force_error_kcal_mol_A": 4.440892098500626e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 4.440892098500626e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-1-all-off": {
+          "energy_error_kcal_mol": 4.536648834374546e-14,
+          "energy_kcal_mol": -0.07016629440922006,
+          "files": 4,
+          "force_error_kcal_mol_A": 6.8833827526759706e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-1-all-on": {
+          "energy_error_kcal_mol": 1.9114917981788437e-14,
+          "energy_kcal_mol": 0.011955936667318312,
+          "files": 4,
+          "force_error_kcal_mol_A": 3.774758283725532e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 3.95516952522712e-16,
+          "run": true,
+          "table_match": true
+        },
+        "physical-1-local-off": {
+          "energy_error_kcal_mol": 4.536648834374546e-14,
+          "energy_kcal_mol": -0.07016629440922006,
+          "files": 4,
+          "force_error_kcal_mol_A": 6.8833827526759706e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-1-local-on": {
+          "energy_error_kcal_mol": 6.224187831804784e-14,
+          "energy_kcal_mol": -0.03937661408731952,
+          "files": 4,
+          "force_error_kcal_mol_A": 3.774758283725532e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 4.288236432614667e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-1-off-off": {
+          "energy_error_kcal_mol": 4.536648834374546e-14,
+          "energy_kcal_mol": -0.07016629440922006,
+          "files": 4,
+          "force_error_kcal_mol_A": 6.8833827526759706e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-2-all-off": {
+          "energy_error_kcal_mol": 1.578251418443699e-14,
+          "energy_kcal_mol": -0.022391710852506463,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.1324274851176597e-14,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 1.304512053934559e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-2-all-on": {
+          "energy_error_kcal_mol": 8.290590436388356e-14,
+          "energy_kcal_mol": 0.05026849093626318,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.1823875212257917e-14,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 3.5561831257524545e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-2-local-off": {
+          "energy_error_kcal_mol": 1.578251418443699e-14,
+          "energy_kcal_mol": -0.022391710852506463,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.1324274851176597e-14,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 1.304512053934559e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-2-local-on": {
+          "energy_error_kcal_mol": 8.924284922162684e-15,
+          "energy_kcal_mol": 0.0060410095256395735,
+          "files": 4,
+          "force_error_kcal_mol_A": 5.509481759702339e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 1.429412144204889e-15,
+          "run": true,
+          "table_match": true
+        },
+        "physical-2-off-off": {
+          "energy_error_kcal_mol": 1.578251418443699e-14,
+          "energy_kcal_mol": -0.022391710852506463,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.1324274851176597e-14,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 1.304512053934559e-15,
+          "run": true,
+          "table_match": true
+        },
+        "shared-1-all-off": {
+          "energy_error_kcal_mol": 4.536648834374546e-14,
+          "energy_kcal_mol": -0.07016629440922006,
+          "files": 4,
+          "force_error_kcal_mol_A": 6.8833827526759706e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": true
+        },
+        "shared-1-all-on": {
+          "energy_error_kcal_mol": 3.1226757291058505e-14,
+          "energy_kcal_mol": 0.015363410843832526,
+          "files": 4,
+          "force_error_kcal_mol_A": 4.579669976578771e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 7.91033905045424e-16,
+          "run": true,
+          "table_match": true
+        },
+        "shared-1-local-off": {
+          "energy_error_kcal_mol": 4.536648834374546e-14,
+          "energy_kcal_mol": -0.07016629440922006,
+          "files": 4,
+          "force_error_kcal_mol_A": 6.8833827526759706e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 2.4841240175987878e-15,
+          "run": true,
+          "table_match": true
+        },
+        "shared-1-local-on": {
+          "energy_error_kcal_mol": 3.855943342401247e-14,
+          "energy_kcal_mol": -0.04134453909044655,
+          "files": 4,
+          "force_error_kcal_mol_A": 4.107825191113079e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 1.3877787807814457e-15,
+          "run": true,
+          "table_match": true
+        },
+        "shared-2-all-off": {
+          "energy_error_kcal_mol": 1.578251418443699e-14,
+          "energy_kcal_mol": -0.022391710852506463,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.1324274851176597e-14,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 1.304512053934559e-15,
+          "run": true,
+          "table_match": true
+        },
+        "shared-2-all-on": {
+          "energy_error_kcal_mol": 1.907501934184097e-14,
+          "energy_kcal_mol": 0.055808079142746436,
+          "files": 4,
+          "force_error_kcal_mol_A": 6.106226635438361e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 3.361894096443052e-15,
+          "run": true,
+          "table_match": true
+        },
+        "shared-2-local-off": {
+          "energy_error_kcal_mol": 1.578251418443699e-14,
+          "energy_kcal_mol": -0.022391710852506463,
+          "files": 4,
+          "force_error_kcal_mol_A": 1.1324274851176597e-14,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 1.304512053934559e-15,
+          "run": true,
+          "table_match": true
+        },
+        "shared-2-local-on": {
+          "energy_error_kcal_mol": 7.795023307388682e-14,
+          "energy_kcal_mol": 0.0038659670827971837,
+          "files": 4,
+          "force_error_kcal_mol_A": 3.774758283725532e-15,
+          "input_match": true,
+          "max_table_delta": 0.0,
+          "net_force_kcal_mol_A": 3.635980405647388e-15,
+          "run": true,
+          "table_match": true
+        }
+      }
+    },
+    "example": {
+      "joint-gaff2": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "three",
+          "force_case": "sulfone",
+          "max_energy_component_kcal_mol": 7.314280344417057e-05,
+          "max_force_component_kcal_mol_A": 3.097786965611249e-05,
+          "max_table_delta": 0.00012854677129325864,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 7.5388646276990565,
+              "max_drift_kcal_mol": 0.00035844466619039395,
+              "relative_to_peak_ke": 0.00035844466619039395,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 122.08521846543378,
+              "max_drift_kcal_mol": 0.0009182405690104645,
+              "relative_to_peak_ke": 0.0005046486150210046,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 131.63729357898663,
+              "max_drift_kcal_mol": 0.0036073508283296363,
+              "relative_to_peak_ke": 0.0007661148640124627,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        },
+        "default": {
+          "byte_identical": true,
+          "energy_case": "reordered",
+          "force_case": "ester",
+          "max_energy_component_kcal_mol": 6.394884621840902e-14,
+          "max_force_component_kcal_mol_A": 1.9895196601282805e-13,
+          "max_table_delta": 0.0,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 7.538864619150679,
+              "max_drift_kcal_mol": 0.000358444665941704,
+              "relative_to_peak_ke": 0.000358444665941704,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 122.08520370355795,
+              "max_drift_kcal_mol": 0.000918240478871013,
+              "relative_to_peak_ke": 0.0005046486265013197,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 131.63729357898666,
+              "max_drift_kcal_mol": 0.003607350828338518,
+              "relative_to_peak_ke": 0.0007661148640143489,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        }
+      },
+      "joint-internal": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "three",
+          "force_case": "sulfone",
+          "max_energy_component_kcal_mol": 7.310118320447145e-05,
+          "max_force_component_kcal_mol_A": 3.0368255451662662e-05,
+          "max_table_delta": 3.5376031320311085e-05,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 8.81607352248345,
+              "max_drift_kcal_mol": 0.0004941109798775045,
+              "relative_to_peak_ke": 0.0004941109798775045,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 127.4560839401458,
+              "max_drift_kcal_mol": 0.0009639554004969852,
+              "relative_to_peak_ke": 0.0005074486061031867,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 124.11802095790965,
+              "max_drift_kcal_mol": 0.0031665622203913557,
+              "relative_to_peak_ke": 0.0007132431935866793,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        },
+        "default": {
+          "byte_identical": true,
+          "energy_case": "reordered",
+          "force_case": "nitrile",
+          "max_energy_component_kcal_mol": 9.947598300641403e-14,
+          "max_force_component_kcal_mol_A": 3.126388037344441e-13,
+          "max_table_delta": 0.0,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 8.81607351412014,
+              "max_drift_kcal_mol": 0.0004941109799716514,
+              "relative_to_peak_ke": 0.0004941109799716514,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 127.4560653009108,
+              "max_drift_kcal_mol": 0.0009639552826072872,
+              "relative_to_peak_ke": 0.000507448618252814,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 124.11802095790962,
+              "max_drift_kcal_mol": 0.003166562220402014,
+              "relative_to_peak_ke": 0.0007132431935890801,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        }
+      },
+      "joint-opls-aa": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "three",
+          "force_case": "sulfone",
+          "max_energy_component_kcal_mol": 4.477545574133046e-05,
+          "max_force_component_kcal_mol_A": 3.217778791508863e-05,
+          "max_table_delta": 0.00012854677129325864,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 8.475322379757017,
+              "max_drift_kcal_mol": 0.0003555864553987931,
+              "relative_to_peak_ke": 0.0003555864553987931,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 125.45290073417932,
+              "max_drift_kcal_mol": 0.0008768499723554868,
+              "relative_to_peak_ke": 0.00046896483526468206,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 134.01360645095306,
+              "max_drift_kcal_mol": 0.0035947470490178546,
+              "relative_to_peak_ke": 0.0007499009319519379,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        },
+        "default": {
+          "byte_identical": true,
+          "energy_case": "sulfone",
+          "force_case": "sulfone",
+          "max_energy_component_kcal_mol": 8.526512829121202e-14,
+          "max_force_component_kcal_mol_A": 1.5631940186722204e-13,
+          "max_table_delta": 0.0,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 8.475322370199246,
+              "max_drift_kcal_mol": 0.00035558645565458846,
+              "relative_to_peak_ke": 0.00035558645565458846,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 125.45287906027959,
+              "max_drift_kcal_mol": 0.0008768498824629489,
+              "relative_to_peak_ke": 0.00046896486820836684,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 134.0136064509536,
+              "max_drift_kcal_mol": 0.0035947470489965383,
+              "relative_to_peak_ke": 0.0007499009319474881,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        }
+      },
+      "spice-gaff2": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "three",
+          "force_case": "sulfone",
+          "max_energy_component_kcal_mol": 0.00012023783538950283,
+          "max_force_component_kcal_mol_A": 1.60776244229055e-05,
+          "max_table_delta": 0.00012999136265534617,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 10.172676356417305,
+              "max_drift_kcal_mol": 0.0006291617639817559,
+              "relative_to_peak_ke": 0.0005607781297472783,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 145.7484963479835,
+              "max_drift_kcal_mol": 0.0011622376523128253,
+              "relative_to_peak_ke": 0.0005350403700829264,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 137.15531615564808,
+              "max_drift_kcal_mol": 0.004018374726229901,
+              "relative_to_peak_ke": 0.0008190723025131385,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        },
+        "default": {
+          "byte_identical": true,
+          "energy_case": "sulfone",
+          "force_case": "nitrile",
+          "max_energy_component_kcal_mol": 1.1368683772161603e-13,
+          "max_force_component_kcal_mol_A": 2.8421709430404007e-13,
+          "max_table_delta": 0.0,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 10.172676356323128,
+              "max_drift_kcal_mol": 0.0006291617640670211,
+              "relative_to_peak_ke": 0.0005607781298284675,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 145.74850418125627,
+              "max_drift_kcal_mol": 0.0011622377523821115,
+              "relative_to_peak_ke": 0.0005350403873943713,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 137.15531615564808,
+              "max_drift_kcal_mol": 0.004018374726245888,
+              "relative_to_peak_ke": 0.0008190723025163971,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        }
+      },
+      "spice-internal": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "three",
+          "force_case": "sulfone",
+          "max_energy_component_kcal_mol": 0.00012008976405297744,
+          "max_force_component_kcal_mol_A": 1.2632792433464601e-05,
+          "max_table_delta": 3.094408606330035e-05,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 12.232488367984947,
+              "max_drift_kcal_mol": 0.0008110260135136826,
+              "relative_to_peak_ke": 0.000601151516498711,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 151.59945451608965,
+              "max_drift_kcal_mol": 0.0012154307394105501,
+              "relative_to_peak_ke": 0.000537933103809344,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 129.67380147078413,
+              "max_drift_kcal_mol": 0.003457660687804065,
+              "relative_to_peak_ke": 0.0007454432416694442,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        },
+        "default": {
+          "byte_identical": true,
+          "energy_case": "reordered",
+          "force_case": "nitrile",
+          "max_energy_component_kcal_mol": 1.1723955140041653e-13,
+          "max_force_component_kcal_mol_A": 2.984279490192421e-13,
+          "max_table_delta": 0.0,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 12.232488367893312,
+              "max_drift_kcal_mol": 0.0008110260135207881,
+              "relative_to_peak_ke": 0.000601151516508481,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 151.59946003224547,
+              "max_drift_kcal_mol": 0.0012154308174530115,
+              "relative_to_peak_ke": 0.0005379331187764347,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 129.6738014707842,
+              "max_drift_kcal_mol": 0.003457660687793407,
+              "relative_to_peak_ke": 0.0007454432416671459,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        }
+      },
+      "spice-opls-aa": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "three",
+          "force_case": "sulfone",
+          "max_energy_component_kcal_mol": 7.775895226203033e-05,
+          "max_force_component_kcal_mol_A": 1.2383361109868929e-05,
+          "max_table_delta": 0.00012999136265534617,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 10.635637277953302,
+              "max_drift_kcal_mol": 0.0006226048582220756,
+              "relative_to_peak_ke": 0.0005307780587622523,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 142.2204881128746,
+              "max_drift_kcal_mol": 0.0011123382392206338,
+              "relative_to_peak_ke": 0.0005247716880421916,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 139.4592270117281,
+              "max_drift_kcal_mol": 0.0040046192139353565,
+              "relative_to_peak_ke": 0.0008027834770158536,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        },
+        "default": {
+          "byte_identical": true,
+          "energy_case": "sulfone",
+          "force_case": "nitrile",
+          "max_energy_component_kcal_mol": 5.684341886080802e-14,
+          "max_force_component_kcal_mol_A": 2.8421709430404007e-13,
+          "max_table_delta": 0.0,
+          "nve": {
+            "mixture": {
+              "dt_fs": 0.1,
+              "max_K": 10.635637262488151,
+              "max_drift_kcal_mol": 0.0006226048582007593,
+              "relative_to_peak_ke": 0.0005307780595158779,
+              "steps": 512
+            },
+            "nitrile": {
+              "dt_fs": 0.1,
+              "max_K": 142.2204942134634,
+              "max_drift_kcal_mol": 0.001112338336412222,
+              "relative_to_peak_ke": 0.000524771711384372,
+              "steps": 512
+            },
+            "phenol": {
+              "dt_fs": 0.1,
+              "max_K": 139.45922701172807,
+              "max_drift_kcal_mol": 0.00400461921395312,
+              "relative_to_peak_ke": 0.0008027834770194148,
+              "steps": 512
+            }
+          },
+          "singles": 18
+        }
+      }
+    },
+    "ordinary": {
+      "joint-gaff2": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "m0026",
+          "force_case": "m0066",
+          "max_energy_component_kcal_mol": 0.0001028025520781739,
+          "max_force_component_kcal_mol_A": 3.097786965611249e-05,
+          "max_table_delta": 0.00012854677129325864,
+          "nve": {},
+          "singles": 96
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "m0094",
+          "force_case": "m0051",
+          "max_energy_component_kcal_mol": 2.5579538487363607e-13,
+          "max_force_component_kcal_mol_A": 2.8421709430404007e-13,
+          "max_table_delta": 1.4210854715202004e-14,
+          "nve": {},
+          "singles": 96
+        }
+      },
+      "joint-internal": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "m0026",
+          "force_case": "m0066",
+          "max_energy_component_kcal_mol": 0.0001020355529135486,
+          "max_force_component_kcal_mol_A": 3.0368255451662662e-05,
+          "max_table_delta": 3.5376031320311085e-05,
+          "nve": {},
+          "singles": 96
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "m0025",
+          "force_case": "m0005",
+          "max_energy_component_kcal_mol": 1.9895196601282805e-13,
+          "max_force_component_kcal_mol_A": 4.2543746303636e-13,
+          "max_table_delta": 4.440892098500626e-16,
+          "nve": {},
+          "singles": 96
+        }
+      },
+      "joint-opls-aa": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "m0026",
+          "force_case": "m0066",
+          "max_energy_component_kcal_mol": 0.00016410108059972117,
+          "max_force_component_kcal_mol_A": 3.217778791508863e-05,
+          "max_table_delta": 0.00012854677129325864,
+          "nve": {},
+          "singles": 96
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "m0026",
+          "force_case": "m0051",
+          "max_energy_component_kcal_mol": 2.4158453015843406e-13,
+          "max_force_component_kcal_mol_A": 2.8421709430404007e-13,
+          "max_table_delta": 1.2212453270876722e-15,
+          "nve": {},
+          "singles": 96
+        }
+      },
+      "spice-gaff2": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "m0017",
+          "force_case": "m0007",
+          "max_energy_component_kcal_mol": 0.00012023783538950283,
+          "max_force_component_kcal_mol_A": 2.9916780420080613e-05,
+          "max_table_delta": 0.00012999136265534617,
+          "nve": {},
+          "singles": 96
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "m0026",
+          "force_case": "m0049",
+          "max_energy_component_kcal_mol": 2.2737367544323206e-13,
+          "max_force_component_kcal_mol_A": 2.8421709430404007e-13,
+          "max_table_delta": 1.4210854715202004e-14,
+          "nve": {},
+          "singles": 96
+        }
+      },
+      "spice-internal": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "m0017",
+          "force_case": "m0051",
+          "max_energy_component_kcal_mol": 0.00012008976405297744,
+          "max_force_component_kcal_mol_A": 2.4980599000912207e-05,
+          "max_table_delta": 3.094408606330035e-05,
+          "nve": {},
+          "singles": 96
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "m0094",
+          "force_case": "m0049",
+          "max_energy_component_kcal_mol": 1.438849039914203e-13,
+          "max_force_component_kcal_mol_A": 2.984279490192421e-13,
+          "max_table_delta": 4.440892098500626e-16,
+          "nve": {},
+          "singles": 96
+        }
+      },
+      "spice-opls-aa": {
+        "batched": {
+          "byte_identical": false,
+          "energy_case": "m0026",
+          "force_case": "m0007",
+          "max_energy_component_kcal_mol": 0.00016961780215751787,
+          "max_force_component_kcal_mol_A": 2.9916780420080613e-05,
+          "max_table_delta": 0.00012999136265534617,
+          "nve": {},
+          "singles": 96
+        },
+        "default": {
+          "byte_identical": false,
+          "energy_case": "m0094",
+          "force_case": "m0049",
+          "max_energy_component_kcal_mol": 1.4210854715202004e-13,
+          "max_force_component_kcal_mol_A": 2.8421709430404007e-13,
+          "max_table_delta": 4.440892098500626e-16,
+          "nve": {},
+          "singles": 96
+        }
+      }
+    }
+  }
+}

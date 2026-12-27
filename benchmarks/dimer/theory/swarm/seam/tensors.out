@@ -1,0 +1,34 @@
+== M1 channel-by-channel two-centre energies: derivative-of-S closed form vs 3D quadrature
+  q-q          R=1.3: closed -0.555660856  quadrature -0.555660856  diff -1.2e-15   point-multipole -0.592308
+  q-q          R=2.6: closed -0.296144255  quadrature -0.296144255  diff +6.3e-15   point-multipole -0.296154
+  q-mu         R=1.3: closed +0.435002682  quadrature +0.435002682  diff +6.3e-15   point-multipole +0.716038
+  q-mu         R=2.6: closed +0.178491513  quadrature +0.178491513  diff +4.8e-15   point-multipole +0.179009
+  mu-mu        R=1.3: closed +0.310799636  quadrature +0.310799636  diff -1.9e-15   point-multipole +0.982854
+  mu-mu        R=2.6: closed +0.122619101  quadrature +0.122619101  diff +1.3e-14   point-multipole +0.122857
+  q-Theta      R=1.3: closed +0.212193980  quadrature +0.212193980  diff +1.2e-15   point-multipole +0.745401
+  q-Theta      R=2.6: closed +0.091447401  quadrature +0.091447401  diff +1.6e-14   point-multipole +0.093175
+  mu-Theta     R=1.3: closed +0.143059525  quadrature +0.143059525  diff -2.0e-15   point-multipole +1.658921
+  mu-Theta     R=2.6: closed +0.102578918  quadrature +0.102578918  diff +3.1e-14   point-multipole +0.103683
+  Theta-Theta  R=1.3: closed -0.785756910  quadrature -0.785756910  diff +6.0e-15   point-multipole -4.730411
+  Theta-Theta  R=2.6: closed -0.146666625  quadrature -0.146666625  diff -5.2e-14   point-multipole -0.147825
+  q-inv        R=1.3: closed +0.154294431  quadrature +0.154294431  diff +0.0e+00   point-multipole +0.000000
+  q-inv        R=2.6: closed +0.000934918  quadrature +0.000934918  diff -9.0e-15   point-multipole +0.000000
+  inv-inv      R=1.3: closed -0.038929531  quadrature -0.038929531  diff -8.5e-15   point-multipole -0.000000
+  inv-inv      R=2.6: closed +0.013418086  quadrature +0.013418086  diff -3.0e-15   point-multipole -0.000000
+  mu-inv       R=1.3: closed +0.399445977  quadrature +0.399445977  diff -1.3e-14   point-multipole +0.000000
+  mu-inv       R=2.6: closed +0.000618317  quadrature +0.000618317  diff -1.5e-14   point-multipole +0.000000
+== M2 far-field invariance: beyond a_i + a_j the energy is the point-multipole energy, whatever the invisible part
+  R=4.4 (a_i+a_j max = 4.5): full -0.072701134977  visible-only -0.072701135042  point -0.072701135063  quadrature(full) -0.072701135
+  R=4.6 (a_i+a_j max = 4.5): full -0.077569492040  visible-only -0.077569492040  point -0.077569492040  quadrature(full) -0.077569492
+  R=6.0 (a_i+a_j max = 4.5): full -0.086514748157  visible-only -0.086514748157  point -0.086514748157  quadrature(full) -0.086514748
+== M3 invisible q-s term equals -4 pi q s G(R) (bump overlap), strictly zero beyond a+b
+  R=1.0: +0.2756971513   -4 pi q s G = +0.2756971513
+  R=3.0: +0.0000507457   -4 pi q s G = +0.0000507457
+  R=4.6: -0.0000000000   -4 pi q s G = +0.0000000000
+== M4 energy and force continuity at the breakpoints (full multipole set, incl. quadrupole-quadrupole)
+  Theta-Theta at R=4.00: E left -1.715204e-02 right -1.715204e-02
+  Theta-Theta at R=4.00: dE/dR left +2.145612e-02 right +2.142397e-02
+  Theta-Theta at R=4.00: d2E/dR2 left -3.228796e-02 right -3.208241e-02
+  Theta-Theta at R=0.20: E left +1.581190e+00 right +1.581190e+00
+  Theta-Theta at R=0.20: dE/dR left -1.578987e+00 right -1.586057e+00
+  Theta-Theta at R=0.20: d2E/dR2 left -7.080999e+00 right -7.059642e+00

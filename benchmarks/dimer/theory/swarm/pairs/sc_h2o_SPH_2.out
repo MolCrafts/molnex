@@ -1,0 +1,2 @@
+h2o SPH core2 nprim 16 scan: 85:0.85 90:0.00 95:3.42 100:10.64 105:21.06 110:33.91 115:48.59 120:64.42  Emin -73.68871 max|g| 2.8e+00
+h2o SPH core2 nprim 16 npar 57 JOINT E -73.68873 r 0.9470 A angle 90.00 |g| 1.4e+00 293s

@@ -235,7 +235,7 @@ class MixingRule(StrEnum):
     A closed vocabulary, because the rule is model identity: it is declared as
     the ``mixing`` option of the ``pair:lj/cut`` style, carried by
     :class:`~molpot.ir.nonbonded.NonbondedMethodRecord` into the IR and the
-    model manifest, and read back by both export adapters. A string outside this
+    model manifest. A string outside this
     enum is refused where it is *declared*
     (:meth:`~molpot.forcefield.ForceField.def_pairstyle`), never at evaluation.
 

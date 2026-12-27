@@ -1,0 +1,2 @@
+nh3 SPH core2 nprim 17 scan: 56:6.83 60:10.89 64:0.00 68:0.94 72:3.85 76:7.89 80:12.20 85:16.57 90:34.17  Emin -54.36629 max|g| 2.7e-01
+nh3 SPH core2 nprim 17 npar 62 JOINT E -54.36629 r 1.0020 A angle 102.22 inversion barrier 34.17 kcal/mol (rigid-scan barrier 34.17) |g| 2.7e-01 376s

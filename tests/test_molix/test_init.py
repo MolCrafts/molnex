@@ -7,16 +7,11 @@ from pathlib import Path
 
 import molix
 
-#: The one documented molix -> molpot edge (CLAUDE.md, ``.claude/notes/architecture.md``).
-_EXCEPTIONS = {"ff_export"}
-
 
 def test_molix_imports_no_science_package() -> None:
     root = Path(molix.__file__).resolve().parent
     offenders: list[str] = []
     for path in sorted(root.rglob("*.py")):
-        if path.relative_to(root).parts[0] in _EXCEPTIONS:
-            continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names: list[str] = []
             if isinstance(node, ast.Import):

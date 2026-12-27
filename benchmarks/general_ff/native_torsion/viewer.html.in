@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>静态参数驱动的柔性扭转 · MolNex 79</title>
+<style>
+:root{--paper:#f5f6f1;--ink:#122f35;--mid:#52686b;--mint:#00735e;--light:#e4eee9;--gold:#ac481c;--rule:#dce4df}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:20px 30px 42px}
+header,.line,.track,.tools,.keys{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid #bdccc6;padding:2px 0 13px;font-size:13px;letter-spacing:.05em}
+header b{font-size:16px;letter-spacing:.07em}header span,small,p,footer{color:var(--mid)}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3.4vw,40px);letter-spacing:-.03em;line-height:1.24;margin:24px 0 8px}
+h2{font-size:18px}small,.note{font-size:13px}.tools{margin:20px 0 16px;justify-content:start;gap:16px}
+label{color:var(--mid);font-size:13px;display:flex;flex-direction:column;gap:5px;min-width:0}
+button,select{font:inherit;border:1px solid #cad7d1;border-radius:7px;height:38px;padding:0 12px;color:var(--ink);background:white;cursor:pointer;max-width:100%}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #e6905a;outline-offset:2px}
+select{font-size:15px}button:hover,select:hover{background:#f3faf7}button:disabled,select:disabled{opacity:.48;cursor:default}
+.tools label{flex:1}.tools label:nth-child(3){flex:1.6}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:15px}
+section{min-width:0;background:#fff;border:1px solid var(--rule);border-radius:16px;padding:20px;box-shadow:0 4px 10px #132e3303}
+.view{background:#102e35;color:#f4fffc;border:0;display:flex;flex-direction:column}
+.view small,.view p{color:#bcd5d5}.view button{background:#1a4148;border-color:#446069;color:white;font-size:13px;height:32px;padding:0 11px}.view button:hover{background:#27535b}
+#time{font-size:21px;font-weight:650;color:#97ecd5}#model,#trace{display:block;width:100%;touch-action:none}
+#model{height:310px;flex:1 0 285px;cursor:grab}#model:active{cursor:grabbing}
+#probe{min-height:45px;font-size:13px;padding:8px 0}#probe b{color:#abf6df}
+.track{flex-wrap:nowrap;gap:10px}.track input{flex:auto;min-width:10px;accent-color:#97ecd5}.track button{width:36px;font-size:22px;font-weight:500;line-height:1}
+.track+small{margin-top:9px}
+.keys{justify-content:start;font-size:13px;color:var(--mid);gap:16px;margin:9px 0}.keys i{display:inline-block;width:13px;height:3px;vertical-align:middle;margin-right:6px}
+#trace{height:auto;cursor:crosshair}
+#diff{font-size:12px;height:29px;padding:0 10px;border-color:#cce5dc;color:var(--mint)}#diff[aria-pressed=true]{background:var(--mint);color:white}#metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 15px}
+#metrics div,.pair div{display:flex;flex-direction:column;padding:10px 11px;border-radius:9px;background:#eef5f1;min-width:0}
+strong{font-size:clamp(17px,1.7vw,23px);letter-spacing:-.025em;font-weight:630}
+#metrics strong{color:var(--mint)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:13px 0}
+.pair strong{font-size:20px}
+hr{border:none;border-top:1px solid var(--rule);margin:16px 0}
+table{width:100%;border-collapse:collapse;margin:10px 0}th,td{text-align:right;border-bottom:1px solid #e9eeeb;padding:5px 6px;font-size:14px;font-weight:480}
+th:first-child{text-align:left;color:var(--mid)}thead th{font-size:12px;color:var(--mid)}tr.total th,tr.total td{font-weight:bold;color:var(--ink);background:#f2f6f4}
+.stamp{color:var(--mint);background:var(--light);border-radius:5px;padding:3px 8px;font-size:12px;letter-spacing:.02em}
+footer{font-size:13px;margin-top:22px}summary{cursor:pointer;color:var(--ink)}footer p{margin-top:7px}code{overflow-wrap:anywhere}
+@media(max-width:840px){.grid{grid-template-columns:minmax(0,1fr)}main{padding:15px 18px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tools label:nth-child(3){grid-column:1/-1;grid-row:2}.tools label:last-child{grid-column:1/-1}#model{height:284px}#probe{min-height:0}#trace{max-height:270px}.line{gap:8px}}
+@media(max-width:480px){main{padding:12px}header{gap:3px;flex-direction:column;align-items:start}h1{margin:20px 0 9px}section{padding:14px}small,.note{font-size:12px}h2{font-size:16px}.pair strong{font-size:17px}.pair{gap:7px}#metrics{gap:5px}#metrics div,.pair div{padding:8px}#metrics strong{font-size:16px}select{font-size:14px;padding:0 7px}#model{flex-basis:238px;height:238px}#time{font-size:18px}th,td{font-size:13px;padding:5px 3px}thead th{font-size:11px}}
+</style>
+<main>
+<header><b>MolNex　/　B8-M</b><span>79　·　LAMMPS　/　22 条 NVE 轨迹</span></header>
+<h1>分子如何在静态力场表下扭转</h1>
+<p>每盒两种分子，各有两份。模型只在导表时计算两个分子图，随后由 LAMMPS 计算力并积分。选择一条四原子路径，比较不同模型从相同初态出发时的扭转变化。</p>
+<div class="tools">
+<label>混合体系<select id="system"><option value="ethanol">乙醇 + 水</option><option value="methanol">甲醇 + 水</option><option value="dme">二甲醚 + 水</option><option value="ethane">乙烷 + 水</option></select></label>
+<label>非键设置<select id="profile"></select></label>
+<label>四原子路径<select id="path"></select></label>
+<label>时间步长<select id="step"><option value="256">0.05 fs</option><option value="512">0.025 fs</option></select></label>
+</div>
+<div class="grid">
+<section class="view">
+<div class="line"><h2 id="caption">真实存帧</h2><span id="time"></span></div>
+<div class="line"><small id="counter"></small><div><button id="whole">查看全盒</button> <button id="reset">重置视角</button></div></div>
+<svg id="model" viewBox="0 0 480 300" role="img" aria-label="可拖动旋转的原生分子构型"></svg>
+<p id="probe"></p>
+<div class="track"><button aria-label="上一帧" id="prev">‹</button><input type="range" id="slider" aria-label="选择存帧" min="0" max="8" step="1" value="5"><button aria-label="下一帧" id="next">›</button></div>
+<small>拖动旋转，点原子查看电荷和力。金色标出二面角路径。按未折回坐标绘制，未放大形变。</small>
+</section>
+<section>
+<div class="line"><h2 id="plotTitle">相对初态的二面角变化</h2><button id="diff" aria-pressed="false">放大两条轨迹的差值</button></div>
+<div id="legend" class="keys"></div>
+<svg id="trace" viewBox="0 0 480 235" role="img" aria-label="各存帧相对初态的扭转变化"></svg>
+<div id="metrics"><div><small>本帧角度</small><strong id="now"></strong></div><div><small>相对初态</small><strong id="delta"></strong></div><div><small>最大绝对变化</small><strong id="peak"></strong></div></div>
+<p id="angleInfo" class="note"></p>
+<hr>
+<div class="line"><h2>每分子总能漂移</h2><small>kcal/mol</small></div>
+<div class="pair"><div><small>0.05 fs 最大绝对值</small><strong id="coarse"></strong></div><div><small>0.025 fs 最大绝对值</small><strong id="fine"></strong></div></div>
+<p id="ratio" class="note"></p>
+</section>
+</div>
+<div class="grid">
+<section><div class="line"><h2>本帧能量分解</h2><small>全盒 kcal/mol</small></div>
+<table><thead><tr><th>能量项</th><th>本帧</th><th>相对初态</th></tr></thead><tbody id="terms"></tbody></table>
+<p class="note">径向表含穿透、排斥和色散。右列按同一条轨迹的初始状态计算。配套短程表随静电阶数和极化设置而改变。</p></section>
+<section><div class="line"><h2>1–4 项到底贡献了多少</h2><span class="stamp">固定初态 · P2 · 严格网格</span></div>
+<p class="note" style="margin-top:10px">将相隔三条键的原子对从完全排除切换到静电与穿透 5/6、排斥与色散 1/2。表内是全盒单点的能量差，单位为 kcal/mol。此处固定使用 P2，对照只随分子种类改变。</p>
+<table><thead><tr><th>1–4 开关</th><th>原生差值</th><th>独立参考</th></tr></thead><tbody id="contrast"></tbody></table>
+<p class="note" id="effect"></p><hr>
+<div class="line"><h2>选中轨迹的离线导表</h2><span class="stamp">积分时 0 次推理</span></div>
+<p class="note" id="size" style="margin-top:10px"></p>
+</section>
+</div>
+<footer><details><summary>验证方法、适用范围与文件摘要</summary>
+<p>MolPy 0.20.1 启动 LAMMPS 22 Jul 2025 Update 4，周期边长 28 Å。22 条轨迹各 12.8 fs，共有 198 个实际存帧，图中连线仅用于读数。角度变化按 [−180°, 180°) 折回。二面角从坐标重新计算，与独立能量及导数检查的记录核对。</p>
+<p>键角和二面角来自宿主。非键参数主要由分子间数据拟合，分子内部分是迁移试验。P 开启互极化，S 关闭互极化。0、1、2 对应单极、偶极、四极。二阶用 60A，低阶用 30A。不同模式的差异可能混合多种因素。短轨迹只能验证实现与数值行为。</p>
+<p>原生输入和记录为 <code>general-ff-79-torsion.zip</code>，SHA-256 为 <code>@@SHA@@</code>。</p>
+</details></footer>
+</main>
+<script type="application/json" id="records">@@DATA@@</script>
+<script>@@SCRIPT@@</script>
+</html>

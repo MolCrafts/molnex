@@ -1,0 +1,63 @@
+assumed cost of one symmetric 4x4 eigendecomposition: 576 flops
+
+alkane C10H22 (n=62, 32 atoms, 10 heavy)  tau=1e-01  E-Eex -1.128 eV  cond(Lam) 6
+   max |U| block element vs bond distance 0..7: 2.9e-01 6.6e-01 1.2e-01 2.1e-02 1.7e-03 2.4e-04 3.4e-05 5.3e-06
+   G error (kcal/mol) if the converged U is truncated to r bonds (no longer a bound): r=1: -113.77  r=2: -1.87  r=3: -0.01  r=4: -0.00  r=6: -0.00
+   PCG on the Lyapunov equation: error of the zeroth (atom-block closed-form) solve 854.8 kcal/mol; iterations to 1 / 0.1 / 0.01 kcal/mol: [3, 4, 5]
+   U range r=2  : 7 atom-neighbours in U per atom; ~2832 flops per atom per iteration = 5 x eig4;  total to 0.1 kcal/mol (4 its): 25 x eig4 per atom  [heavy atom only: x3.2]
+   U range r=3  : 12 atom-neighbours in U per atom; ~4272 flops per atom per iteration = 7 x eig4;  total to 0.1 kcal/mol (4 its): 37 x eig4 per atom  [heavy atom only: x3.2]
+   U range r=4  : 16 atom-neighbours in U per atom; ~5532 flops per atom per iteration = 10 x eig4;  total to 0.1 kcal/mol (4 its): 48 x eig4 per atom  [heavy atom only: x3.2]
+   U range r=all: 32 atom-neighbours in U per atom; ~9364 flops per atom per iteration = 16 x eig4;  total to 0.1 kcal/mol (4 its): 81 x eig4 per atom  [heavy atom only: x3.2]
+   reference: dense eigh of H for this molecule: 9 n^3 / atoms = 67030 flops per atom = 116 x eig4
+
+alkane C10H22 (n=62, 32 atoms, 10 heavy)  tau=1e-02  E-Eex -0.509 eV  cond(Lam) 23
+   max |U| block element vs bond distance 0..7: 3.0e-01 6.7e-01 1.2e-01 2.7e-02 2.1e-03 7.8e-04 1.7e-04 2.3e-05
+   G error (kcal/mol) if the converged U is truncated to r bonds (no longer a bound): r=1: -83.93  r=2: -1.17  r=3: -0.01  r=4: -0.00  r=6: -0.00
+   PCG on the Lyapunov equation: error of the zeroth (atom-block closed-form) solve 1680.2 kcal/mol; iterations to 1 / 0.1 / 0.01 kcal/mol: [4, 5, 7]
+   U range r=2  : 7 atom-neighbours in U per atom; ~2832 flops per atom per iteration = 5 x eig4;  total to 0.1 kcal/mol (5 its): 29 x eig4 per atom  [heavy atom only: x3.2]
+   U range r=3  : 12 atom-neighbours in U per atom; ~4272 flops per atom per iteration = 7 x eig4;  total to 0.1 kcal/mol (5 its): 44 x eig4 per atom  [heavy atom only: x3.2]
+   U range r=4  : 16 atom-neighbours in U per atom; ~5532 flops per atom per iteration = 10 x eig4;  total to 0.1 kcal/mol (5 its): 58 x eig4 per atom  [heavy atom only: x3.2]
+   U range r=all: 32 atom-neighbours in U per atom; ~9364 flops per atom per iteration = 16 x eig4;  total to 0.1 kcal/mol (5 its): 98 x eig4 per atom  [heavy atom only: x3.2]
+   reference: dense eigh of H for this molecule: 9 n^3 / atoms = 67030 flops per atom = 116 x eig4
+
+alkane C10H22 (n=62, 32 atoms, 10 heavy)  tau=1e-03  E-Eex -0.367 eV  cond(Lam) 268
+   max |U| block element vs bond distance 0..7: 3.0e-01 6.7e-01 1.2e-01 4.1e-02 6.9e-03 5.4e-03 2.3e-03 3.6e-04
+   G error (kcal/mol) if the converged U is truncated to r bonds (no longer a bound): r=1: -69.87  r=2: -1.55  r=3: -0.02  r=4: -0.02  r=6: -0.00
+   PCG on the Lyapunov equation: error of the zeroth (atom-block closed-form) solve 3002.3 kcal/mol; iterations to 1 / 0.1 / 0.01 kcal/mol: [9, 13, 17]
+   U range r=2  : 7 atom-neighbours in U per atom; ~2832 flops per atom per iteration = 5 x eig4;  total to 0.1 kcal/mol (13 its): 69 x eig4 per atom  [heavy atom only: x3.2]
+   U range r=3  : 12 atom-neighbours in U per atom; ~4272 flops per atom per iteration = 7 x eig4;  total to 0.1 kcal/mol (13 its): 104 x eig4 per atom  [heavy atom only: x3.2]
+   U range r=4  : 16 atom-neighbours in U per atom; ~5532 flops per atom per iteration = 10 x eig4;  total to 0.1 kcal/mol (13 its): 134 x eig4 per atom  [heavy atom only: x3.2]
+   U range r=all: 32 atom-neighbours in U per atom; ~9364 flops per atom per iteration = 16 x eig4;  total to 0.1 kcal/mol (13 its): 228 x eig4 per atom  [heavy atom only: x3.2]
+   reference: dense eigh of H for this molecule: 9 n^3 / atoms = 67030 flops per atom = 116 x eig4
+
+polyene C10H12 (n=52, 22 atoms, 10 heavy)  tau=1e-01  E-Eex -1.909 eV  cond(Lam) 36
+   max |U| block element vs bond distance 0..7: 2.5e-01 8.1e-01 1.5e-01 2.8e-02 3.4e-03 4.3e-04 8.3e-05 1.4e-05
+   G error (kcal/mol) if the converged U is truncated to r bonds (no longer a bound): r=1: -108.47  r=2: -2.31  r=3: -0.03  r=4: -0.00  r=6: -0.00
+   PCG on the Lyapunov equation: error of the zeroth (atom-block closed-form) solve 688.8 kcal/mol; iterations to 1 / 0.1 / 0.01 kcal/mol: [3, 4, 5]
+   U range r=2  : 6 atom-neighbours in U per atom; ~3281 flops per atom per iteration = 6 x eig4;  total to 0.1 kcal/mol (4 its): 28 x eig4 per atom  [heavy atom only: x2.2]
+   U range r=3  : 9 atom-neighbours in U per atom; ~4703 flops per atom per iteration = 8 x eig4;  total to 0.1 kcal/mol (4 its): 41 x eig4 per atom  [heavy atom only: x2.2]
+   U range r=4  : 12 atom-neighbours in U per atom; ~5941 flops per atom per iteration = 10 x eig4;  total to 0.1 kcal/mol (4 its): 52 x eig4 per atom  [heavy atom only: x2.2]
+   U range r=all: 22 atom-neighbours in U per atom; ~9565 flops per atom per iteration = 17 x eig4;  total to 0.1 kcal/mol (4 its): 83 x eig4 per atom  [heavy atom only: x2.2]
+   reference: dense eigh of H for this molecule: 9 n^3 / atoms = 57521 flops per atom = 100 x eig4
+
+polyene C10H12 (n=52, 22 atoms, 10 heavy)  tau=1e-02  E-Eex -1.341 eV  cond(Lam) 359
+   max |U| block element vs bond distance 0..7: 2.5e-01 8.3e-01 1.5e-01 2.9e-02 4.7e-03 1.6e-03 2.2e-04 1.3e-04
+   G error (kcal/mol) if the converged U is truncated to r bonds (no longer a bound): r=1: -91.38  r=2: -1.35  r=3: -0.03  r=4: -0.00  r=6: -0.00
+   PCG on the Lyapunov equation: error of the zeroth (atom-block closed-form) solve 1183.8 kcal/mol; iterations to 1 / 0.1 / 0.01 kcal/mol: [4, 6, 7]
+   U range r=2  : 6 atom-neighbours in U per atom; ~3281 flops per atom per iteration = 6 x eig4;  total to 0.1 kcal/mol (6 its): 40 x eig4 per atom  [heavy atom only: x2.2]
+   U range r=3  : 9 atom-neighbours in U per atom; ~4703 flops per atom per iteration = 8 x eig4;  total to 0.1 kcal/mol (6 its): 57 x eig4 per atom  [heavy atom only: x2.2]
+   U range r=4  : 12 atom-neighbours in U per atom; ~5941 flops per atom per iteration = 10 x eig4;  total to 0.1 kcal/mol (6 its): 72 x eig4 per atom  [heavy atom only: x2.2]
+   U range r=all: 22 atom-neighbours in U per atom; ~9565 flops per atom per iteration = 17 x eig4;  total to 0.1 kcal/mol (6 its): 116 x eig4 per atom  [heavy atom only: x2.2]
+   reference: dense eigh of H for this molecule: 9 n^3 / atoms = 57521 flops per atom = 100 x eig4
+
+polyene C10H12 (n=52, 22 atoms, 10 heavy)  tau=1e-03  E-Eex -1.234 eV  cond(Lam) 3791
+   max |U| block element vs bond distance 0..7: 2.5e-01 8.3e-01 1.5e-01 3.4e-02 3.0e-02 1.5e-02 4.7e-03 2.1e-03
+   G error (kcal/mol) if the converged U is truncated to r bonds (no longer a bound): r=1: -84.02  r=2: -1.19  r=3: -0.24  r=4: -0.05  r=6: -0.00
+   PCG on the Lyapunov equation: error of the zeroth (atom-block closed-form) solve 1927.1 kcal/mol; iterations to 1 / 0.1 / 0.01 kcal/mol: [9, 13, 16]
+   U range r=2  : 6 atom-neighbours in U per atom; ~3281 flops per atom per iteration = 6 x eig4;  total to 0.1 kcal/mol (13 its): 80 x eig4 per atom  [heavy atom only: x2.2]
+   U range r=3  : 9 atom-neighbours in U per atom; ~4703 flops per atom per iteration = 8 x eig4;  total to 0.1 kcal/mol (13 its): 114 x eig4 per atom  [heavy atom only: x2.2]
+   U range r=4  : 12 atom-neighbours in U per atom; ~5941 flops per atom per iteration = 10 x eig4;  total to 0.1 kcal/mol (13 its): 144 x eig4 per atom  [heavy atom only: x2.2]
+   U range r=all: 22 atom-neighbours in U per atom; ~9565 flops per atom per iteration = 17 x eig4;  total to 0.1 kcal/mol (13 its): 232 x eig4 per atom  [heavy atom only: x2.2]
+   reference: dense eigh of H for this molecule: 9 n^3 / atoms = 57521 flops per atom = 100 x eig4
+
+atom-only Lam (star level, block diagonal): closed form. alkane C10H22: eig 181 + bond rotations 221 = 401 flops per atom = 0.70 x eig4 per atom (2.23 x eig4 per heavy atom)

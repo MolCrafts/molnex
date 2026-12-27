@@ -43,16 +43,20 @@ References:
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from types import MappingProxyType
 
 import numpy as np
 import torch
-from molpy import Block, Element, Frame
+from molpy import Block, Element, Frame, Topology
 from molpy.ff.forcefield import ForceField
-from tensordict import TensorDict
+from molpy.protocols import ForceFieldLike, FrameLike, borrow_forcefield, borrow_frame
+from tensordict import TensorDict, TensorDictBase
 
 from molix.autograd import Derivative, Potential
+from molix.data.collate import collate_molecules
+from molix.data.profile import ProfileIndex
+from molix.neighbor import NeighborList
 from molix.schema import ATOMIC_ENERGY_KEY, ENERGY_KEY, FORCES_PRED_KEY, POS_KEY
 from molpot.classical import TERMS, Term
 from molpot.forcefield.partial_hessian import TermHessian
@@ -147,7 +151,7 @@ class Rondo(Potential):
 
     def __init__(
         self,
-        forcefield: ForceField,
+        forcefield: ForceFieldLike,
         *,
         dtype: torch.dtype,
         encoder: CovalentGraphEncoder | MaceConformerEncoder | MessagePassingEncoder | None = None,
@@ -168,7 +172,7 @@ class Rondo(Potential):
         #: only when no encoder was injected; an injected one carries its own.
         self.spec = spec
         # Plain attribute: the IR is data, not a module.
-        self.forcefield = forcefield.canonical()
+        self.forcefield = borrow_forcefield(forcefield).canonical()
         self.graph: CovalentGraphEncoder | MaceConformerEncoder | MessagePassingEncoder = (
             CovalentGraphEncoder(spec.encoder, dtype=dtype) if encoder is None else encoder
         )
@@ -358,7 +362,57 @@ class Rondo(Potential):
                 for name, value in columns.items():
                     frame[namespace, name] = value
 
-    def parameterize(self, frame: TensorDict, *, graph: int = 0) -> tuple[Frame, ForceField]:
+    def _prediction_batch(self, frame: Frame) -> TensorDict:
+        """The numeric input of this checkpoint for one unpadded molecular frame."""
+        if "propers" in frame and "dihedrals" in frame:
+            raise ValueError("supply proper torsions in one block: propers or dihedrals")
+        inputs = Frame(box=frame.box)
+        for key, value in frame.meta.copy().items():
+            if isinstance(value, (int, float)):
+                inputs.meta[key] = value
+        for namespace in ("atoms", *_MOLPY_BLOCKS):
+            key = "dihedrals" if namespace == "propers" and "dihedrals" in frame else namespace
+            if key not in frame:
+                continue
+            block = frame[key]
+            if "mask" in block and (block.validity("mask") is not None or not block["mask"].all()):
+                raise ValueError(
+                    f"{key}.mask contains padding; a molecular frame supplies live rows only"
+                )
+            # Atom names, string type labels and other identity data stay on
+            # the molecular frame. The model reads the numeric chemistry.
+            numeric = {}
+            for name in block.keys():
+                column = block[name]
+                validity = block.validity(name)
+                if column.dtype.kind in "biuf" and (validity is None or validity.all()):
+                    numeric[name] = column
+            inputs[namespace] = numeric
+        parameter = next(self.parameters())
+        batch = collate_molecules([inputs], dtype=parameter.dtype).to(parameter.device)
+        if "pair:coul/cut" in self.potentials:
+            total = batch["graphs"].get("total_charge", None)
+            if total is None:
+                formal = batch["atoms"].get("formal_charge", None)
+                if formal is None:
+                    raise ValueError(
+                        "charge prediction needs frame.meta.total_charge or atoms.formal_charge"
+                    )
+                total = formal.sum().reshape(1)
+            batch["graphs", "total_charge"] = total.to(parameter.dtype)
+        if isinstance(self.graph, MaceConformerEncoder):
+            pbc = np.asarray(frame.box.pbc) if frame.box is not None else np.zeros(3, dtype=bool)
+            if pbc.any() and not pbc.all():
+                raise ValueError(
+                    "the MACE reference neighbour list requires all or no periodic axes"
+                )
+            NeighborList(cutoff=self.graph.spec.r_max, pbc=bool(pbc.all())).execute(batch)
+            ProfileIndex(source="row").execute(batch)
+        return batch
+
+    def parameterize(
+        self, frame: FrameLike | TensorDictBase, *, graph: int = 0
+    ) -> tuple[Frame, ForceField]:
         """One molecule's static force field: its parameters predicted once, as molpy data.
 
         Every atom and every term row of *graph* becomes its own molpy type at
@@ -372,15 +426,24 @@ class Rondo(Potential):
         path.
 
         Args:
-            frame: Collated batch as :meth:`predict` reads it. Padding rows
-                (ghost atoms, dead terms on them) are not written.
-            graph: The molecule to write.
+            frame: One molecular frame carrying the numeric chemistry required by
+                the encoder and heads, or the existing collated tensor batch.
+                Molecular frames retain coordinates, box, atom identity and
+                topology annotations. Existing inline parameters and explicit
+                pair overrides require an explicit choice before predicting new ones.
+            graph: The molecule in a batch. A single frame uses graph zero.
 
         Returns:
             ``(structure, forcefield)``: an ``atoms`` block (positions, charge,
             mass, ``type``) and one block per bonded namespace with ``type``
             columns (``propers`` as molpy's ``dihedrals``); the typed field.
         """
+        source = None
+        if not isinstance(frame, TensorDictBase):
+            if graph != 0:
+                raise IndexError("a single molecular frame has only graph 0")
+            source = borrow_frame(frame)
+            frame = self._prediction_batch(source)
         with torch.no_grad():
             tables = self.predict(frame)
         atoms = frame["atoms"]
@@ -389,35 +452,57 @@ class Rondo(Potential):
         local[own] = torch.arange(own.numel(), device=own.device, dtype=local.dtype)
         local = local.cpu()
         field = ForceField(name=f"{self.forcefield.name}-static", units=self.forcefield.units)
-        lj, coul = self.forcefield.special_bonds
-        field.set_special_bonds(lj=list(lj), coul=list(coul))
+        if self.forcefield.special_bonds is not None:
+            lj, coul = self.forcefield.special_bonds
+            field.set_special_bonds(lj=lj, coul=coul)
         atom_style = field.def_style("atom", "full")
-        mass = [Element.by_number(int(z)).mass for z in atoms["Z"][own].tolist()]
+        mass = np.array([Element.by_number(int(z)).mass for z in atoms["Z"][own].tolist()])
+        if source is not None and "mass" in source["atoms"]:
+            native_atoms = source["atoms"]
+            valid = native_atoms.validity("mass")
+            mass = (
+                native_atoms["mass"]
+                if valid is None
+                else np.where(valid, native_atoms["mass"], mass)
+            )
         types = [atom_style.def_type(f"atom{i}", mass=m) for i, m in enumerate(mass)]
-        pos = atoms["pos"][own].detach().cpu().double().numpy()
-        columns = {
-            "id": np.arange(1, len(types) + 1),
-            "type": np.array([t.name for t in types]),
-            "x": pos[:, 0],
-            "y": pos[:, 1],
-            "z": pos[:, 2],
-            "mass": np.array(mass),
-            "mol_id": np.ones(len(types), dtype=np.int64),
-        }
-        structure = Frame()
+        if source is None:
+            structure = Frame()
+            structure.coords = atoms["pos"][own].detach().cpu().double().numpy()
+            structure["atoms"]["id"] = np.arange(1, len(types) + 1)
+            structure["atoms"]["mol_id"] = np.ones(len(types), dtype=np.int64)
+        else:
+            structure = source.copy()
+            if "propers" in structure:
+                structure["dihedrals"] = structure["propers"]
+                del structure["propers"]
+            predicted_blocks = {
+                _MOLPY_BLOCKS.get(term.namespace, term.namespace) for term in self._terms.values()
+            }
+            for name in set(structure.keys()) - predicted_blocks - {"atoms", "pairs"}:
+                block = structure[name]
+                if "atomi" in block and self._supplied_column(block, ("type", "type_id")):
+                    raise ValueError(
+                        f"{name} has assigned types but the model declares no head for it"
+                    )
+        self._set_types(structure["atoms"], [t.name for t in types])
+        structure["atoms"]["mass"] = mass
         for key in self.potentials.keys():
             category, name = key.split(":", 1)
-            source = next(s for s in self.forcefield.get_styles(category) if s.name == name)
-            style = field.def_style(category, name, params=dict(source.params))
+            declaration = self.forcefield.get_style(category, name)
+            assert declaration is not None
+            style = field.def_style(category, name, params=declaration.params)
             params = {
                 column: value.detach().cpu().double()
                 for column, value in self._terms[key].potential_params(tables).items()
             }
             if category == "pair":
                 if "charge" in params:
-                    columns["charge"] = params.pop("charge")[own.cpu()].numpy()
+                    structure["atoms"]["charge"] = params.pop("charge")[own.cpu()].numpy()
                 for i, atom_type in enumerate(types if params else ()):
                     style.def_type(atom_type.name, atom_type, **_row(params, int(own[i])))
+                if source is not None:
+                    self._check_inline(source, "atoms", params)
                 continue
             namespace = self._terms[key].namespace
             block = frame[namespace]
@@ -431,11 +516,79 @@ class Rondo(Potential):
             for label, row in zip(names, rows, strict=True):
                 ends = (types[int(local[atom])] for atom in index[row])
                 style.def_type(label, *ends, **_row(params, row))
-            ends = local[index[rows]].numpy()
-            listed = {end: ends[:, m] for m, end in enumerate(_ENDS[: index.shape[1]])}
-            structure[_MOLPY_BLOCKS[namespace]] = Block({**listed, "type": np.array(names)})
-        structure["atoms"] = Block(columns)
+            block_name = _MOLPY_BLOCKS[namespace]
+            if source is None:
+                ends = local[index[rows]].numpy()
+                structure[block_name] = {
+                    end: ends[:, m] for m, end in enumerate(_ENDS[: index.shape[1]])
+                }
+            elif rows:
+                self._check_inline(structure, block_name, _row(params, rows[0]))
+            self._set_types(structure[block_name], names)
+        if field.get_styles("pair") or "pairs" in structure:
+            self._bind_special_pairs(structure)
         return structure, field
+
+    @staticmethod
+    def _set_types(block: Block, names: list[str]) -> None:
+        if "type_id" in block:
+            del block["type_id"]
+        block["type"] = np.asarray(names, dtype=str)
+
+    @staticmethod
+    def _supplied_column(block: Block, parameters: Iterable[str]) -> str | None:
+        for name in parameters:
+            if block.n_rows and name in block:
+                valid = block.validity(name)
+                if valid is None or valid.any():
+                    return name
+        return None
+
+    @staticmethod
+    def _check_inline(frame: Frame, block: str, parameters: Iterable[str]) -> None:
+        name = Rondo._supplied_column(frame[block], parameters)
+        if name is not None:
+            raise ValueError(
+                f"{block}.{name} supplies instance overrides for the predicted force field"
+            )
+
+    @staticmethod
+    def _bind_special_pairs(frame: Frame) -> None:
+        """Use the model's bond-graph exclusions and retain equivalent annotated rows."""
+        expected = Topology.from_frame(frame).pairs_block()
+        if "pairs" not in frame:
+            frame["pairs"] = expected
+            return
+        Rondo._check_inline(
+            frame, "pairs", ("epsilon", "sigma", "charge_product", "lj_scale", "coul_scale")
+        )
+        pairs = frame["pairs"]
+        if "excluded" in pairs:
+            excluded = pairs["excluded"]
+            valid = pairs.validity("excluded")
+            if (excluded if valid is None else excluded[valid]).any():
+                raise ValueError(
+                    "pairs.excluded supplies explicit exclusions for the predicted force field"
+                )
+        if Rondo._pair_rows(frame["pairs"]) != Rondo._pair_rows(expected):
+            raise ValueError(
+                "pairs.n_bonds must list the model's complete set of 1–2, 1–3 and 1–4 pairs"
+            )
+
+    @staticmethod
+    def _pair_rows(block: Block) -> list[tuple[int, int, int]]:
+        """Unoriented endpoint rows and shortest-path distances, retaining duplicates."""
+        keys = ("atomi", "atomj", "n_bonds")
+        if not set(keys).issubset(block.keys()):
+            raise ValueError("each special pair needs atomi, atomj and n_bonds")
+        for name in keys:
+            valid = block.validity(name)
+            if valid is not None and not valid.all():
+                raise ValueError(f"pairs.{name} contains missing values")
+        return sorted(
+            (min(i, j), max(i, j), distance)
+            for i, j, distance in zip(*(block[name].tolist() for name in keys), strict=True)
+        )
 
     def _styles(self, styles: Sequence[str | type[Term]] | None) -> tuple[str, ...]:
         if styles is None:

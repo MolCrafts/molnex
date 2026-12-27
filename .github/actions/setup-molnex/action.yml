@@ -15,7 +15,14 @@ runs:
         BUILD: ${{ inputs.build }}
       run: |
         set -euo pipefail
+        # Match the sibling source layout of the development lockfile.
+        if [ ! -e ../molpy ]; then
+          git init -q ../molpy
+          git -C ../molpy fetch -q --depth=1 https://github.com/MolCrafts/molpy.git "${MOLPY_REF:-2c44990eb935bfb1da2ca0009931d7112ac0c7f7}"
+          git -C ../molpy checkout -q --detach FETCH_HEAD
+        fi
         uv venv
+        uv pip install -e ../molpy/molpy
         uv pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.10"
         if [ "$BUILD" = true ]; then
           uv pip install "scikit-build-core>=0.10" "cmake>=4" ninja

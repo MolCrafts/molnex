@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 from molpy import Frame
+from molpy.protocols import FrameLike, borrow_frame
 
 from molix.data.dataset import BaseDataset
 
@@ -33,8 +34,8 @@ def _group_of(frame: Frame) -> str:
     return "ungrouped"
 
 
-def _as_collection(record: Sequence[Frame]) -> tuple[Frame, ...]:
-    frames = tuple(record)
+def _as_collection(record: Sequence[FrameLike]) -> tuple[Frame, ...]:
+    frames = tuple(borrow_frame(frame) for frame in record)
     if not frames:
         raise ValueError("a record must contain at least one Frame")
     return frames
@@ -53,7 +54,7 @@ class FrameDataset(BaseDataset):
 
     def __init__(
         self,
-        records: Sequence[Sequence[Frame]],
+        records: Sequence[Sequence[FrameLike]],
         *,
         task_labels: Sequence[str],
         group_ids: Sequence[str],
@@ -71,7 +72,7 @@ class FrameDataset(BaseDataset):
     @classmethod
     def from_records(
         cls,
-        records: Sequence[Sequence[Frame]],
+        records: Sequence[Sequence[FrameLike]],
         *,
         task: str,
         group_of: Callable[[Frame], str] | None = None,

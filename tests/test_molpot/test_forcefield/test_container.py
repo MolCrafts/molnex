@@ -26,11 +26,8 @@ from tests.conftest import (
 #: Floating dtype the described model runs at.
 DTYPE = torch.float64
 
-#: Per-species ``(ε kcal/mol, σ Å, q e, mass amu)`` of the periodic parity case
-#: — TIP3P water with OPLS-shaped ions, copied from
-#: ``interface/tests/parity_classical.py`` rather than imported (``interface/``
-#: is not on the unit import path), so the box typed here is the one the LAMMPS
-#: parity run exports.
+#: Per-species (ε kcal/mol, σ Å, q e, mass amu) of the water/ion system
+#: also exercised by regressions/classical-forcefield.py.
 WATER_ION_SPECIES: dict[str, tuple[float, float, float, float]] = {
     "O": (0.1521, 3.1507, -0.834, 15.999),
     "H": (0.0, 0.0, 0.417, 1.008),
@@ -253,17 +250,7 @@ class TestForceField:
         assert float(angle.params["theta0"]) == pytest.approx(theta0_deg)
 
     def test_realize_registers_the_assignment_it_is_given(self):
-        """One typing per export, computed once and passed down.
-
-        :meth:`~molpot.forcefield.ForceField.realize` and
-        :class:`~molix.ff_export.LammpsWriter` both need the same
-        :class:`~molpot.forcefield.TypeAssignment`: the include's coefficient
-        lines are stated per type and the data file's atoms are labelled by
-        type, so two condensations of the same system are two numberings that
-        can differ once and produce a deck whose ``pair_coeff`` reads another
-        type's ``ε`` / ``σ``. Passing the assignment in is what makes "the same
-        one" a fact rather than a convention — the writer already holds one by
-        the time it realizes a clone.
+        """An explicit assignment fixes which native types realize registers.
 
         The assignment handed over here is deliberately **not** what this field
         would compute (which is four atom types — see

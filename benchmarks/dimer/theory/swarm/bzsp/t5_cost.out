@@ -1,0 +1,52 @@
+spectral range of X = H - mu in the test set (eV): min |x| = 0.000, max |x| = 21.46
+
+== A. error of RELATIVE energies (kcal/mol) from the quadrature alone (messages at the fixed point, so the functional is exact) ==
+   nodes                                     ethylene 0->60         ethylene 0->90      butadiene 180->90  octatetraene 180->120           CH4 109->125     benzene Kekule .04
+   Gauss-Legendre y=c(t/(1-t))^3, n=6                8.6074                 9.0350                 0.4234                 1.6103                -2.3208                -2.2861
+   Gauss-Legendre y=c(t/(1-t))^3, n=8                2.5761                 2.2918                 0.7932                 0.1538                -0.9474                -0.8486
+   Gauss-Legendre y=c(t/(1-t))^3, n=12               -0.0473                 0.0017                 0.2636                 0.1061                -0.0690                -0.0587
+   Gauss-Legendre y=c(t/(1-t))^3, n=16               -0.0052                -0.0055                 0.0235                -0.0045                 0.0101                -0.0024
+   Gauss-Legendre y=c(t/(1-t))^3, n=24               -0.0001                -0.0001                -0.0004                -0.0001                 0.0005                 0.0003
+   Gauss-Legendre y=c(t/(1-t))^3, n=32               -0.0000                -0.0000                 0.0000                -0.0000                -0.0000                -0.0000
+   Gauss-Legendre y=c(t/(1-t))^3, n=48                0.0000                -0.0000                -0.0000                 0.0000                 0.0000                 0.0000
+   trapezoid in ln y [0.02,400], n=6                 0.4178                -0.9739                -1.4545                -1.1218                 0.0845                 0.0627
+   trapezoid in ln y [0.02,400], n=8                -0.3041                -1.8211                -0.2229                -0.3530                 0.1081                 0.1845
+   trapezoid in ln y [0.02,400], n=12               -0.3557                -2.2301                -0.0806                -0.3362                -0.0182                 0.1908
+   trapezoid in ln y [0.02,400], n=16               -0.4054                -2.4892                -0.0950                -0.3837                -0.0193                 0.2186
+   trapezoid in ln y [0.02,400], n=24               -0.4595                -2.7576                -0.1077                -0.4348                -0.0218                 0.2477
+   fitted [0.50,22] n=4 (max rel 1.2e-03)               -0.0498                -0.0599                -0.1193                 0.4675                 0.0671                 0.0930
+   fitted [0.50,22] n=5 (max rel 1.6e-04)                0.0052                 0.0042                -0.0065                 0.2143                 0.0037                 0.0047
+   fitted [0.50,22] n=6 (max rel 2.0e-05)               -0.0001                -0.0002                 0.0020                 0.0837                -0.0029                -0.0010
+   fitted [0.50,22] n=8 (max rel 3.4e-07)                0.0000                 0.0000                 0.0000                 0.0140                 0.0000                 0.0000
+   fitted [0.50,22] n=10 (max rel 1.4e-08)                0.0000                 0.0000                 0.0000                -0.0018                 0.0000                 0.0000
+   fitted [0.05,22] n=4 (max rel 1.5e-02)                0.4270                 0.4588                 0.9918                 0.3944                -0.6582                -0.0683
+   fitted [0.05,22] n=5 (max rel 3.4e-03)               -0.0096                 0.0063                -0.0313                 0.0177                -0.0858                 0.1255
+   fitted [0.05,22] n=6 (max rel 8.1e-04)               -0.0447                -0.0571                -0.0563                -0.0479                 0.0657                 0.0703
+   fitted [0.05,22] n=8 (max rel 4.5e-05)                0.0032                 0.0045                -0.0034                 0.0002                -0.0057                -0.0024
+   fitted [0.05,22] n=10 (max rel 2.5e-06)                0.0000                 0.0000                -0.0002                 0.0000                 0.0004                 0.0001
+
+== B. same, fitted nodes, with T = 1 and T = 2 sweeps (total error of relative energies incl. truncation) ==
+   fitted n=6, T=0                                   0.4767                -0.2203                -1.2643                -6.6997                 0.0657                -0.3009
+   fitted n=6, T=1                                  -0.0447                -0.0571                -0.0553                -2.0157                 0.0657                -0.4052
+   fitted n=6, T=2                                  -0.0447                -0.0571                -0.0563                 0.8741                 0.0657                -0.5888
+   fitted n=8, T=0                                   0.5183                -0.1659                -1.2219                -6.6528                -0.0057                -0.3756
+   fitted n=8, T=1                                   0.0032                 0.0045                -0.0023                -1.9539                -0.0057                -0.4777
+   fitted n=8, T=2                                   0.0032                 0.0045                -0.0034                 0.9315                -0.0057                -0.6595
+
+== C. measured primitive costs (numpy batched, single thread), per call on one 4x4 block ==
+   real symmetric 4x4 eigh (with vectors) 2148 ns | eigvalsh 1084 ns | complex inv 567 ns | sandwich B g B^T 320 ns | complex slogdet 377 ns | complex general eig 10782 ns
+   => one message update (sandwich + inverse) = 0.41 eigh(4x4);  one closure (general complex eig + 2 products) ~ 5.3 eigh(4x4)
+
+== D. dense diagonalisation vs estimated BZ cost for all-trans polyenes C_nH_n+2 (5 orbitals per CH unit) ==
+   BZ estimate per carbon and node: T sweeps x [~3 C->x 4x4 inverses + ~2 C-C sandwiches] + functional [1 site det + ~1 C-C bond det(1-Pg) incl. product]; H messages are scalars (neglected)
+   n_freq= 8 T=0 sqrt closure:   282.7 us per carbon =   132 x eigh(4x4)
+   n_freq= 8 T=1 free start  :    27.3 us per carbon =    13 x eigh(4x4)
+   n_freq= 8 T=2 free start  :    46.0 us per carbon =    21 x eigh(4x4)
+   n_freq= 8 T=2 sqrt closure:   320.1 us per carbon =   149 x eigh(4x4)
+   n_freq=16 T=2 sqrt closure:   640.3 us per carbon =   298 x eigh(4x4)
+   n_C=   8 N_orb=   42: dense eigvalsh      16.7 us/carbon, eigh (vectors, needed for forces)      29.4 us/carbon | BZ(8 nodes, T=2, free start) est. 46.0 us/carbon
+   n_C=  16 N_orb=   82: dense eigvalsh      18.0 us/carbon, eigh (vectors, needed for forces)      35.3 us/carbon | BZ(8 nodes, T=2, free start) est. 46.0 us/carbon
+   n_C=  32 N_orb=  162: dense eigvalsh      31.2 us/carbon, eigh (vectors, needed for forces)      68.1 us/carbon | BZ(8 nodes, T=2, free start) est. 46.0 us/carbon
+   n_C=  64 N_orb=  322: dense eigvalsh      64.2 us/carbon, eigh (vectors, needed for forces)     153.0 us/carbon | BZ(8 nodes, T=2, free start) est. 46.0 us/carbon
+   n_C= 128 N_orb=  642: dense eigvalsh     169.0 us/carbon, eigh (vectors, needed for forces)     406.2 us/carbon | BZ(8 nodes, T=2, free start) est. 46.0 us/carbon
+   n_C= 256 N_orb= 1282: dense eigvalsh     513.4 us/carbon, eigh (vectors, needed for forces)    1392.9 us/carbon | BZ(8 nodes, T=2, free start) est. 46.0 us/carbon

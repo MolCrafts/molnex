@@ -98,25 +98,8 @@ def _representatives(assignment: Sequence[int], n_classes: int) -> tuple[int, ..
 def _type_labels(prefix: str, count: int) -> tuple[str, ...]:
     """``count`` LAMMPS type labels ``<prefix>1``…, zero-padded to a common width.
 
-    Two constraints shape these strings, and both are measured rather than
-    assumed:
-
-    **A label may not begin with a digit.** They leave molnex as LAMMPS *type
-    labels* — molpy writes them into the ``Atom Type Labels`` section of the data
-    file and onto the ``*_coeff`` lines of the include — and a bare ``"1"`` /
-    ``"1-2"`` stops ``read_data`` at ``ERROR: Invalid type label 1-2``, so no
-    exported system carrying bonds can be read at all.
-
-    **They must all be the same length.** molrs numbers a data file's types by
-    sorting their labels *as text*, and decimal strings sort in numeric order
-    only when equally long: unpadded ``t1 … t26`` sorts ``t1, t10, …, t19, t2,
-    t20, …``, so LAMMPS type ``2`` is the tenth type and every numeric
-    ``pair_coeff i j``
-    (:meth:`molix.ff_export.LammpsWriter.write_pair_block`) reads another type's
-    Lennard-Jones well depth ``ε`` (kcal/mol) and diameter ``σ`` (Å). Measured on
-    a 26-atom water/ion box exported that way, ``E_vdwl`` — LAMMPS' name for the
-    summed Lennard-Jones energy — came out ``-0.2251 kcal/mol`` against molnex's
-    ``-0.8163 kcal/mol``, no warning.
+    The prefix makes each label a legal LAMMPS type name. Zero padding
+    ensures sorting labels as text keeps the assignment's numeric order.
 
     Args:
         prefix: Class letter — ``t`` atoms, ``b`` bonds, ``a`` angles,
@@ -160,24 +143,9 @@ def _bonded_keys(
 class TypeAssignment:
     """Which LAMMPS type every atom and interaction of one system belongs to.
 
-    The output of :meth:`ForceField.assign_types` and the **one** numbering the
-    exporter uses: :meth:`ForceField.realize` registers a molpy type per class
-    from it and :class:`~molix.ff_export.LammpsWriter` labels the data file's
-    atoms and interactions from the same object, so the coefficient lines of the
-    include and the type labels of the data file cannot disagree.
-
-    Pure data — indices, labels and the one parameter a type is *named* by, no
-    behaviour. The coefficients themselves stay on the ForceField, which is
-    where they can be trained; this type only says which of them are the same.
-
-    ``atom_charges`` is the exception that proves the rule, and it is here
-    because it is read on both sides of the molpy seam: it is part of the atom
-    key (two atoms are one type only if their charge matches), *and* it is the
-    fourth column of the data file's ``Atoms # full`` section. Read a second
-    time on the writer's side those two disagree the moment the charges live on
-    the field rather than on the system — a deck whose types exist *because* the
-    atoms differ in charge, and whose atoms are then all neutral, which LAMMPS
-    runs without a word (routed from ``composable-a0-debt-04``).
+    :meth:`ForceField.realize` uses this assignment to register a MolPy type
+    per class. The atom charges and labels also identify the values to put
+    on a typed Frame.
 
     Attributes:
         atom_type: Class of every atom, 0-based, indexing ``atom_labels``.
@@ -194,15 +162,7 @@ class TypeAssignment:
         proper_type: Class of every proper torsion of ``system["propers"]``.
         proper_labels: Label of every proper type (``d1``…, for *dihedral*).
 
-    Impropers have no fields here. They were typed and labelled (``i1``…) until
-    2026-09-08 with nothing on either side of the seam reading either one —
-    :meth:`ForceField.realize` registers no improper type and
-    :class:`~molix.ff_export.LammpsWriter` writes no improper section, both
-    because molpy's LAMMPS include writer takes the harmonic form only. A
-    numbering no file states is not a smaller version of the gap, it is a
-    second thing to keep in step with the first; the day the form is
-    registered, the fields come back beside their writer (see
-    :meth:`ForceField.assign_types` for the limitation itself).
+    This Class-I assignment covers atoms, bonds, angles and proper torsions.
     """
 
     atom_type: tuple[int, ...]
@@ -538,7 +498,7 @@ class ForceField(MolpyForceField):
         copy), the per-style options (:meth:`style_options`), the exclusion
         policy (:attr:`nonbonded_scaling`, re-assigned through the setter so
         molpy's ``special_bonds`` arrays are mirrored on the clone too), and the
-        molpy style registry, which is rebuilt by re-declaring each name.
+        MolPy definitions, including their type rows and style parameters.
 
         **By reference** — the mlip pair term (``def_pairstyle(module)``). This
         is a clone of the *container*, not of the network: the clone evaluates
@@ -560,19 +520,18 @@ class ForceField(MolpyForceField):
         Returns:
             A new container of this class describing the same model.
         """
-        # molrs __new__ only accepts (name, units); set Python fields after.
-        # Subclass __init__ may already register styles — skip those.
-        out = type(self)(self.name, self.units)
-        out.nonbonded_scaling = self.nonbonded_scaling
-        for key in self.style_names():
-            if out.has_style(key):
-                continue
-            cat, _, sname = key.partition(":")
-            getattr(out, f"def_{cat}style")(sname)
+        # Start with an empty native definition, even for subclasses whose
+        # constructors register preset styles and special-bond scales.
+        out = MolpyForceField.__new__(type(self), self.name, self.units)
+        out.merge(self)
+        out.__dict__.update(self.__dict__)
         out._style_options = {k: dict(v) for k, v in self._style_options.items()}
         out._params = {cat: dict(p) for cat, p in self._params.items()}
-        out._mlip = self._mlip
         return out
+
+    def copy(self) -> Self:
+        """Copy the native definition and the MolPot parameter tables as in :meth:`clone`."""
+        return self.clone()
 
     def to_dtype(self, dtype: torch.dtype) -> Self:
         """Copy-on-write: the same field with every float parameter table at ``dtype``.
@@ -798,23 +757,8 @@ class ForceField(MolpyForceField):
         atoms carrying the same mass, charge and Lennard-Jones pair
         (``ε`` kcal/mol, ``σ`` Å) are one atom type, and two interactions between
         the same atom types with the same force constants are one bonded type.
-        molnex exported one type per atom and one per interaction until
-        2026-09-08 — *identity typing*, the ``composable-a0`` shortcut. That is
-        correct and quadratic: with the explicit ``pair_coeff i j`` lines
-        :meth:`molix.ff_export.LammpsWriter.write_pair_block` has to write, 26
-        atoms cost 351 coefficient lines and 1000 atoms half a million, plus a
-        type label apiece in the data file (ledger debt **F25**). Condensing
-        costs one pass over the system and leaves that block ``T(T+1)/2`` lines
-        in the number of *distinct* types — ten lines for the 26-atom water/ion
-        box of ``interface/tests/parity_classical.py``, which has four.
-
-        This is the **single owner** of the mapping. :meth:`realize` registers
-        one molpy type per class from it, and
-        :class:`~molix.ff_export.LammpsWriter` labels the data file's atoms and
-        interactions from the same object. Two independent condensations are two
-        numberings that can differ once, and the deck states its coefficients by
-        number — a numbering that slips is a ``pair_coeff`` line reading another
-        type's ``ε`` / ``σ``, which LAMMPS accepts without a word.
+        :meth:`realize` uses these classes to populate the native MolPy
+        type tables.
 
         **What enters a key.** Exactly the parameters :meth:`realize` would hand
         to molpy's ``def_type``, compared as bit-exact fp64: mass, charge and the
@@ -834,19 +778,7 @@ class ForceField(MolpyForceField):
         assignment (:attr:`TypeAssignment.atom_charges`), because the data file
         has to state the same ones it typed the atoms by — see that attribute.
 
-        **Impropers are not typed at all.** :meth:`realize` registers no
-        improper type — molpy's LAMMPS include writer takes the harmonic form
-        only, and ``improper:periodic``, the form :class:`OPLSAAForceField`
-        declares, has no spelling to be registered under — and
-        :class:`~molix.ff_export.LammpsWriter` writes no improper section, so a
-        field whose impropers carry energy exports a deck that omits that term
-        (ledger debt **F25**). They *were* keyed here, by their atom types
-        alone, and labelled ``i1``… for a writer that has never read either;
-        that numbering was deleted on 2026-09-08 rather than kept warm, since
-        an unread class map is one more thing to keep in step with the file it
-        does not appear in. It returns when the form does — with parameters in
-        :meth:`_proper_params`' shape, so the types split by force constant
-        like every other bonded class.
+        This Class-I path does not type impropers.
 
         Args:
             system: Post-collate nested batch, read through its typed view
@@ -938,18 +870,9 @@ class ForceField(MolpyForceField):
         atom types, so a composed name would collide and one of the two
         ``bond_coeff`` lines would silently disappear.
 
-        Mutates this container in place, which is why the writers clone first
-        (:meth:`molix.ff_export.LammpsWriter.write_settings` realizes
-        ``forcefield.clone()``): a realized field carries the types of *that*
-        system and is no longer a template for any other.
-
-        **One condensation per deck.** A caller that already holds the
-        assignment — every exporter does, because the data file has to label
-        the same classes this registers — passes it as ``types`` and this
-        computes none. It used to condense unconditionally, so writing one deck
-        ran :meth:`assign_types` three times over the same system (once for the
-        caller, once for the writer's own equality guard, once here) to reach
-        the answer it was handed.
+        This method mutates the field. Use :meth:`clone` first to retain a
+        reusable template, and supply an existing assignment when the frame
+        already carries its labels.
 
         Args:
             system: Post-collate nested batch; see :meth:`assign_types` for the
@@ -1652,8 +1575,7 @@ class OPLSAAForceField(ForceField):
     ``σ = 3.5 Å`` with ``2.5 Å`` gives ``2.958 Å`` rather than ``3.0 Å`` — so
     the rule the parameters were fitted with has to be the rule they are
     evaluated with, and it now rides on the model's
-    :class:`~molpot.ir.nonbonded.NonbondedMethodRecord` into every manifest and
-    exported deck.
+    :class:`~molpot.ir.nonbonded.NonbondedMethodRecord` into the manifest.
 
     Units follow LAMMPS real: energy kcal/mol, length Å, charge ``e``. The
     scale factors themselves are dimensionless.

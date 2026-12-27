@@ -1,0 +1,5 @@
+# Data, not code: rebuilt by qm/gen.py and build_pool.py (too large for the repository).
+pool/
+qm/data/
+theory/swarm/aniso/**/models.npz
+theory/swarm/dimerdecomp/shapes_data.npy

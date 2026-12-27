@@ -1,0 +1,48 @@
+HF-like [bare]
+   exact            E  -210.6593  q(heavy) [-0.157]  |dip| 0.408  alpha [0.033 0.033 0.25 ]  iso 0.105  
+   pinch            E  -212.2743  q(heavy) [-0.085]  |dip| 0.234  alpha [0.024 0.024 0.517]  iso 0.189  
+   bond/share       E  -212.2743  q(heavy) [-0.085]  |dip| 0.234  alpha [0.024 0.024 0.517]  iso 0.189  res 7e-16
+   bond/own         E  -209.7380  q(heavy) [-0.227]  |dip| 0.518  alpha [0.016 0.016 0.085]  iso 0.039  res 0e+00
+   bond/own eta=.3  E  -209.2147  q(heavy) [-0.237]  |dip| 0.539  alpha [0.008 0.008 0.078]  iso 0.031  res 3e-16
+HF-like [scc ]
+   exact            E  -210.5927  q(heavy) [-0.136]  |dip| 0.392  alpha [0.034 0.034 0.233]  iso 0.100  
+   pinch            E  -212.2554  q(heavy) [-0.072]  |dip| 0.223  alpha [0.024 0.024 0.474]  iso 0.174  
+   bond/share       E  -212.2554  q(heavy) [-0.072]  |dip| 0.223  alpha [0.024 0.024 0.474]  iso 0.174  res 6e-16
+   bond/own         E  -209.5975  q(heavy) [-0.199]  |dip| 0.504  alpha [0.016 0.016 0.076]  iso 0.036  res 6e-17
+   bond/own eta=.3  E  -209.0605  q(heavy) [-0.209]  |dip| 0.525  alpha [0.008 0.008 0.07 ]  iso 0.029  res 9e-16
+water-like [bare]
+   exact            E  -211.6198  q(heavy) [-0.144]  |dip| 0.449  alpha [0.426 0.089 0.192]  iso 0.236  
+   pinch            E  -214.5772  q(heavy) [0.019]  |dip| 0.220  alpha [1.124 0.073 0.559]  iso 0.585  
+   bond/share       E  -214.5772  q(heavy) [0.019]  |dip| 0.220  alpha [1.04  0.073 0.559]  iso 0.557  res 2e-15
+   bond/own         E  -211.5397  q(heavy) [-0.211]  |dip| 0.442  alpha [0.187 0.041 0.186]  iso 0.138  res 0e+00
+   bond/own eta=.3  E  -211.0222  q(heavy) [-0.221]  |dip| 0.437  alpha [0.154 0.02  0.186]  iso 0.120  res 0e+00
+water-like [scc ]
+   exact            E  -211.5975  q(heavy) [-0.127]  |dip| 0.442  alpha [0.401 0.09  0.176]  iso 0.222  
+   pinch            E  -214.5768  q(heavy) [0.017]  |dip| 0.221  alpha [0.968 0.073 0.51 ]  iso 0.517  
+   bond/share       E  -214.5768  q(heavy) [0.017]  |dip| 0.221  alpha [0.904 0.073 0.51 ]  iso 0.496  res 3e-15
+   bond/own         E  -211.4912  q(heavy) [-0.188]  |dip| 0.433  alpha [0.174 0.041 0.173]  iso 0.129  res 6e-17
+   bond/own eta=.3  E  -210.9690  q(heavy) [-0.197]  |dip| 0.428  alpha [0.142 0.02  0.173]  iso 0.112  res 0e+00
+ethylene-like [bare]
+   exact            E  -324.8680  q(heavy) [-0.024 -0.024]  |dip| 0.000  alpha [0.777 0.43  4.283]  iso 1.830  
+   pinch            E  -327.7776  q(heavy) [0.148 0.148]  |dip| 0.000  alpha [ 4.037  1.758 11.734]  iso 5.843  
+   bond/share       E  -327.0961  q(heavy) [-0.009 -0.009]  |dip| 0.000  alpha [0.92  1.826 4.143]  iso 2.296  res 2e-16
+   bond/own         E  -327.0248  q(heavy) [-0.023 -0.023]  |dip| 0.000  alpha [0.784 1.839 3.973]  iso 2.199  res 2e-16
+   bond/own eta=.3  E  -327.0238  q(heavy) [-0.023 -0.023]  |dip| 0.000  alpha [0.785 1.839 4.222]  iso 2.282  res 4e-16
+ethylene-like [scc ]
+   exact            E  -324.8672  q(heavy) [-0.021 -0.021]  |dip| 0.000  alpha [0.653 0.431 2.693]  iso 1.259  
+   pinch            E  -327.7460  q(heavy) [0.127 0.127]  |dip| 0.000  alpha [3.033 1.761 5.382]  iso 3.392  
+   bond/share       E  -327.0960  q(heavy) [-0.008 -0.008]  |dip| 0.000  alpha [0.802 1.826 2.717]  iso 1.782  res 2e-16
+   bond/own         E  -327.0240  q(heavy) [-0.021 -0.021]  |dip| 0.000  alpha [0.687 1.839 2.632]  iso 1.719  res 2e-16
+   bond/own eta=.3  E  -327.0230  q(heavy) [-0.021 -0.021]  |dip| 0.000  alpha [0.687 1.84  2.735]  iso 1.754  res 6e-17
+propane-like [bare]
+   exact            E  -562.8871  q(heavy) [0.076 0.024 0.076]  |dip| 0.002  alpha [1.323 1.363 1.351]  iso 1.346  
+   pinch            E  -567.1103  q(heavy) [0.092 0.071 0.092]  |dip| 0.006  alpha [ 9.106  5.692 28.206]  iso 14.335  
+   bond/share       E  -567.0505  q(heavy) [0.076 0.02  0.076]  |dip| 0.000  alpha [1.482 1.492 1.524]  iso 1.499  res 1e-16
+   bond/own         E  -567.0492  q(heavy) [0.075 0.019 0.075]  |dip| 0.000  alpha [1.47  1.48  1.512]  iso 1.487  res 1e-16
+   bond/own eta=.3  E  -567.0502  q(heavy) [0.075 0.02  0.075]  |dip| 0.000  alpha [1.472 1.482 1.515]  iso 1.490  res 1e-16
+propane-like [scc ]
+   exact            E  -562.8819  q(heavy) [0.072 0.016 0.072]  |dip| 0.002  alpha [1.123 1.151 1.198]  iso 1.157  
+   pinch            E  -567.0981  q(heavy) [0.086 0.052 0.086]  |dip| 0.002  alpha [5.26  4.21  9.954]  iso 6.475  
+   bond/share       E  -567.0456  q(heavy) [0.071 0.013 0.071]  |dip| 0.001  alpha [1.314 1.319 1.398]  iso 1.344  res 1e-16
+   bond/own         E  -567.0444  q(heavy) [0.071 0.013 0.071]  |dip| 0.001  alpha [1.305 1.309 1.388]  iso 1.334  res 1e-16
+   bond/own eta=.3  E  -567.0454  q(heavy) [0.071 0.013 0.071]  |dip| 0.001  alpha [1.306 1.31  1.39 ]  iso 1.335  res 1e-16

@@ -1,0 +1,2 @@
+nh3 lSP core3 nprim 9 scan: 56:3.57 60:0.00 64:2.63 68:11.26 72:25.34 76:43.91 80:65.66 85:94.92 90:102.94  Emin -54.80753
+nh3 lSP core3 nprim 9 npar 29 JOINT E -54.80784 r 1.0102 A angle 97.54 inversion barrier 102.97 kcal/mol (rigid-scan barrier 102.94)  26s

@@ -1,0 +1,184 @@
+
+== h2o  RHF/sto-3g  AO basis with overlap (non-orthogonal form), dE in eV rel. to first geometry (1s) ==
+  method                               90       120       150       180   | abs err(first)   max|err dE|
+  exact                           -2.4592    4.4822   17.8594   27.1492   |    +0.0000     0.0000
+  min eig S bonded-only          2.37e-01  2.13e-01  2.61e-01  2.98e-01  3.11e-01
+  min eig S bonded+1-3           3.44e-01  3.46e-01  3.48e-01  3.62e-01  3.69e-01
+  gen. diag bonded-only (F,S)     -3.4116    5.1082   18.8274   27.9799   |    -3.7013     0.9679
+  gen. diag bonded+1-3            -2.4592    4.4822   17.8594   27.1492   |    +0.0000     0.0000
+  S -> 1 (F only, AO)             -3.5824    5.3179   20.2638   30.5707   |  -134.3857     3.4215
+  BZ(zS-H) bonded fp              -3.4116    5.1082   18.8274   27.9799   |    -3.7013     0.9679
+  BZ(zS-H) bonded T=0             -3.4116    5.1082   18.8274   27.9799   |    -3.7013     0.9679
+  BZ(zS-H) bonded T=1             -3.4116    5.1082   18.8274   27.9799   |    -3.7013     0.9679
+  BZ(zS-H) bonded T=2             -3.4116    5.1082   18.8274   27.9799   |    -3.7013     0.9679
+  BZ(zS-H) loopy all fp           -5.9859    7.0808   21.1343   30.4193   |    -6.4687     3.5267
+  resid loopy                    9.14e-13  7.63e-09  8.01e-03  9.54e-13  9.02e-13
+  BZ(zS-H) loopy all+tri fp       -2.4592    4.4822   17.8594   27.1492   |    +0.0000     0.0000
+  BZ(zS-H) loopy all+tri T=1    -46086.3492 33704.5403 54558.8035 57411.4030   | -60030.7253 57384.2538
+  BZ(zS-H) loopy all+tri T=2    -29047.3902 13582.6660 19513.8264 20239.6844   | -21046.7457 29044.9311
+  BZ(zS-H) loopy all+zeta fp      -2.4592    4.4822   17.8594   27.1492   |    +0.0000     0.0000
+  bonded + PT0                    -3.4116    5.1082   18.8274   27.9799   |    -3.7013     0.9679
+  bonded + PT1                    -2.3340    4.3355   17.4147   26.5309   |    +0.8407     0.6183
+  bonded + PT2                    -2.2200    4.3567   17.6225   26.8679   |    +0.3083     0.2813
+  bonded + PT2, 1-3 only          -2.2200    4.3567   17.6225   26.8679   |    +0.3083     0.2813
+
+== nh3  RHF/sto-3g  AO basis with overlap (non-orthogonal form), dE in eV rel. to first geometry (1s) ==
+  method                               75        82        90   | abs err(first)   max|err dE|
+  exact                            3.2909    6.0595    7.3204   |    +0.0000     0.0000
+  min eig S bonded-only          8.89e-02  1.11e-01  1.26e-01  1.32e-01
+  min eig S bonded+1-3           2.68e-01  2.74e-01  2.79e-01  2.81e-01
+  gen. diag bonded-only (F,S)      4.0030    7.1910    8.6141   |    -8.3226     1.2937
+  gen. diag bonded+1-3             3.2909    6.0595    7.3204   |    +0.0000     0.0000
+  S -> 1 (F only, AO)              4.7164    8.5797   10.3305   |  -145.2321     3.0101
+  BZ(zS-H) bonded fp               4.0030    7.1910    8.6141   |    -8.3226     1.2937
+  BZ(zS-H) bonded T=0              4.0030    7.1910    8.6141   |    -8.3226     1.2937
+  BZ(zS-H) bonded T=1              4.0030    7.1910    8.6141   |    -8.3226     1.2937
+  BZ(zS-H) bonded T=2              4.0030    7.1910    8.6141   |    -8.3226     1.2937
+  BZ(zS-H) loopy all fp         -424311.7216 -760045.9375 -905875.3516   | +1165955.1032 905882.6720
+  resid loopy                    8.60e-13  9.75e-13  2.21e-11  2.09e-09
+  BZ(zS-H) loopy all+tri fp     -169533.4411 -106814.4886 16104.4979   | -1359908.5210 169536.7320
+  BZ(zS-H) loopy all+tri T=1    -159607.4305 -146687.6096 -135601.5593   | -18941.9700 159610.7214
+  BZ(zS-H) loopy all+tri T=2    565235.5234 325970.7875 325950.0469   | -450330.8580 565232.2325
+  BZ(zS-H) loopy all+zeta fp       3.2905    6.1705   10.8826   |    +0.0014     3.5622
+  bonded + PT0                     4.0030    7.1910    8.6141   |    -8.3226     1.2937
+  bonded + PT1                     2.9792    5.5535    6.7387   |    +1.5785     0.5817
+  bonded + PT2                     3.2813    6.0073    7.2475   |    +0.1533     0.0729
+  bonded + PT2, 1-3 only           3.2813    6.0073    7.2475   |    +0.1533     0.0729
+
+== ch4  RHF/sto-3g  AO basis with overlap (non-orthogonal form), dE in eV rel. to first geometry (1s) ==
+  method                               95       125   | abs err(first)   max|err dE|
+  exact                            0.9026    1.0142   |    +0.0000     0.0000
+  min eig S bonded-only          1.05e-02  1.05e-02  1.05e-02
+  min eig S bonded+1-3           2.21e-01  2.24e-01  2.24e-01
+  gen. diag bonded-only (F,S)      0.3260    0.4327   |    -9.8772     0.5816
+  gen. diag bonded+1-3             0.9026    1.0142   |    +0.0000     0.0000
+  S -> 1 (F only, AO)              0.6543    0.9185   |  -149.6453     0.2482
+  BZ(zS-H) bonded fp               0.3260    0.4327   |    -9.8772     0.5816
+  BZ(zS-H) bonded T=0              0.3260    0.4327   |    -9.8772     0.5816
+  BZ(zS-H) bonded T=1              0.3260    0.4327   |    -9.8772     0.5816
+  BZ(zS-H) bonded T=2              0.3260    0.4327   |    -9.8772     0.5816
+  BZ(zS-H) loopy all fp         34992.3261 23249.0574   | +1494948.4231 34991.4235
+  resid loopy                    8.89e-13  9.23e-13  9.58e-13
+  BZ(zS-H) loopy all+tri fp     109414.6610 75979.4839   | -925931.2664 109413.7584
+  BZ(zS-H) loopy all+tri T=1    -365255.8829 -225580.6498   | +619742.2988 365256.7854
+  BZ(zS-H) loopy all+tri T=2    -225707.1330 -208141.4806   | +3483976.0980 225708.0356
+  BZ(zS-H) loopy all+zeta fp       0.9025    1.0142   |    -0.0000     0.0001
+  bonded + PT0                     0.3260    0.4327   |    -9.8772     0.5816
+  bonded + PT1                     0.9368    1.0153   |    +2.4343     0.0342
+  bonded + PT2                     0.9361    1.0862   |    -2.6412     0.0720
+  bonded + PT2, 1-3 only           0.9361    1.0862   |    -2.6412     0.0720
+
+== c2h4  RHF/sto-3g  AO basis with overlap (non-orthogonal form), dE in eV rel. to first geometry (2s) ==
+  method                               30        60        90   | abs err(first)   max|err dE|
+  exact                            1.2041    4.6966   14.2442   |    +0.0000     0.0000
+  min eig S bonded-only          3.67e-02  3.67e-02  3.67e-02  3.67e-02
+  min eig S bonded+1-3           1.98e-01  1.98e-01  1.98e-01  1.98e-01
+  gen. diag bonded-only (F,S)      0.8256    3.2253   11.5072   |   -12.6327     2.7369
+  gen. diag bonded+1-3             1.2430    4.8423   14.4571   |    -0.1057     0.2129
+  S -> 1 (F only, AO)              1.5060    5.8594   17.8238   |  -241.2449     3.5796
+  BZ(zS-H) bonded fp               0.8256    3.2253    7.4443   |   -12.6327     6.7999
+  BZ(zS-H) bonded T=0            550.5077 2322.2840 6349.9837   | +146840.1966  6335.7395
+  BZ(zS-H) bonded T=1              0.8256    3.2253    7.4443   |   -12.6327     6.7999
+  BZ(zS-H) bonded T=2              0.8256    3.2253    7.4443   |   -12.6327     6.7999
+  BZ(zS-H) loopy all fp         -5667.6165 -16802.6971 4356.8454   | +1450417.2705 16807.3937
+  resid loopy                    9.32e-13  9.07e-13  9.33e-13  9.92e-13
+  BZ(zS-H) loopy all+tri fp     -4051.1052 -11231.1488 -34606.4595   | -1072202.9600 34620.7036
+  BZ(zS-H) loopy all+tri T=1    2528.9902 6845.3829 26512.0360   | +948126.5087 26497.7919
+  BZ(zS-H) loopy all+tri T=2    84922.3352 252128.4644 178065.5745   | -8698363.6540 252123.7677
+  BZ(zS-H) loopy all+zeta fp       1.2041    4.6967   14.2442   |    +0.0000     0.0000
+  bonded + PT0                     0.8256    3.2253    7.4443   |   -12.6327     6.7999
+  bonded + PT1                     1.2825    5.0103   21.3297   |    +1.6906     7.0856
+  bonded + PT2                     1.2277    4.8264   22.0267   |    -0.7285     7.7826
+  bonded + PT2, 1-3 only           1.2748    5.0028   22.3032   |    -0.8356     8.0591
+
+== c2h6  RHF/sto-3g  AO basis with overlap (non-orthogonal form), dE in eV rel. to first geometry (3s) ==
+  method                               30         0   | abs err(first)   max|err dE|
+  exact                            0.2584    0.5206   |    +0.0000     0.0000
+  min eig S bonded-only         -3.39e-02 -3.39e-02 -3.39e-02
+  min eig S bonded+1-3           2.06e-01  2.06e-01  2.06e-01
+  gen. diag bonded-only (F,S)         nan       nan   |       +nan        nan
+  gen. diag bonded+1-3             0.2091    0.4212   |    -0.2310     0.0994
+  S -> 1 (F only, AO)              0.3235    0.6513   |  -276.8589     0.1307
+  BZ(zS-H) bonded fp            -1180.8753 -2220.4018   | +2217977.9112  2220.9223
+  BZ(zS-H) bonded T=0           -242.4365 -455.9957   | +454974.9728   456.5163
+  BZ(zS-H) bonded T=1           -1180.8753 -2220.4018   | +2217977.9112  2220.9223
+  BZ(zS-H) bonded T=2           -1180.8753 -2220.4018   | +2217977.9112  2220.9223
+  BZ(zS-H) loopy all fp         3903.1371 8076.9944   | +2289577.8490  8076.4738
+  resid loopy                    9.35e-13  9.96e-13  9.50e-13
+  BZ(zS-H) loopy all+tri fp     -23762.9127 -46399.8133   | +786338.9094 46400.3339
+  BZ(zS-H) loopy all+tri T=1    -60106.6057 -122950.4411   | -11396904.4884 122950.9617
+  BZ(zS-H) loopy all+tri T=2    -24213.4022 -48156.9665   | +4293280.9803 48157.4871
+  BZ(zS-H) loopy all+zeta fp    -2363.4022 -4443.2828   | +4437910.2224  4443.8034
+  bonded + PT0                  -1180.8753 -2220.4018   | +2217977.9112  2220.9223
+  bonded + PT1                  -1199.0205 -2216.0700   | +2211350.7293  2216.5906
+  bonded + PT2                  -888.2036 -1578.6082   | +2159637.4380  1579.1288
+  bonded + PT2, 1-3 only        -1229.9953 -2256.9295   | +2142356.5418  2257.4501
+
+== ch3oh  RHF/sto-3g  AO basis with overlap (non-orthogonal form), dE in eV rel. to first geometry (2s) ==
+  method                               30         0   | abs err(first)   max|err dE|
+  exact                            0.1740    0.3507   |    +0.0000     0.0000
+  min eig S bonded-only          5.52e-02  5.52e-02  5.52e-02
+  min eig S bonded+1-3           2.24e-01  2.24e-01  2.24e-01
+  gen. diag bonded-only (F,S)      0.1432    0.2887   |   -13.2657     0.0620
+  gen. diag bonded+1-3             0.1439    0.2898   |    -0.1937     0.0609
+  S -> 1 (F only, AO)              0.1778    0.3581   |  -258.6637     0.0075
+  BZ(zS-H) bonded fp               0.1432    0.2887   |   -13.2657     0.0620
+  BZ(zS-H) bonded T=0            -17.4161  -35.1147   | +142704.9212    35.4654
+  BZ(zS-H) bonded T=1              0.1432    0.2887   |   -13.2657     0.0620
+  BZ(zS-H) bonded T=2              0.1432    0.2887   |   -13.2657     0.0620
+  BZ(zS-H) loopy all fp         7185.6111 14524.0363   | +2041782.5251 14523.6856
+  resid loopy                    9.16e-13  9.38e-13  8.71e-13
+  BZ(zS-H) loopy all+tri fp     2285.4314 4851.6191   | -2805497.6490  4851.2684
+  BZ(zS-H) loopy all+tri T=1    16484.0451 33454.1825   | +549401.5881 33453.8319
+  BZ(zS-H) loopy all+tri T=2    -285690.3238 -574615.4853   | -16001325.4510 574615.8359
+  BZ(zS-H) loopy all+zeta fp       0.1737    0.3503   |    +0.0000     0.0004
+  bonded + PT0                     0.1432    0.2887   |   -13.2657     0.0620
+  bonded + PT1                     0.1482    0.2988   |    +1.7978     0.0519
+  bonded + PT2                     0.1717    0.3461   |    -0.1449     0.0046
+  bonded + PT2, 1-3 only           0.1405    0.2831   |    -0.2282     0.0676
+
+== h2co  RHF/sto-3g  AO basis with overlap (non-orthogonal form), dE in eV rel. to first geometry (1s) ==
+  method                               20        40   | abs err(first)   max|err dE|
+  exact                            0.2139    0.8593   |    +0.0000     0.0000
+  min eig S bonded-only          1.48e-01  1.42e-01  1.24e-01
+  min eig S bonded+1-3           2.38e-01  2.35e-01  2.25e-01
+  gen. diag bonded-only (F,S)     -0.0242   -0.1288   |    -7.3797     0.9880
+  gen. diag bonded+1-3             0.2139    0.8593   |    +0.0000     0.0000
+  S -> 1 (F only, AO)              0.3019    1.1238   |  -226.6776     0.2646
+  BZ(zS-H) bonded fp              -0.0242   -0.1288   |    -7.3797     0.9880
+  BZ(zS-H) bonded T=0             -0.0242   -0.1288   |    -7.3797     0.9880
+  BZ(zS-H) bonded T=1             -0.0242   -0.1288   |    -7.3797     0.9880
+  BZ(zS-H) bonded T=2             -0.0242   -0.1288   |    -7.3797     0.9880
+  BZ(zS-H) loopy all fp           -0.0832   -0.3690   |    -9.2126     1.2282
+  resid loopy                    6.84e-13  9.87e-13  9.78e-13
+  BZ(zS-H) loopy all+tri fp        0.1820    0.7387   |    -1.0925     0.1206
+  BZ(zS-H) loopy all+tri T=1    -9158.9681 -40675.1374   | -67417.1864 40675.9966
+  BZ(zS-H) loopy all+tri T=2    -6214.6937 -31146.0175   | -32462.7858 31146.8768
+  BZ(zS-H) loopy all+zeta fp       0.2139    0.8593   |    +0.0000     0.0000
+  bonded + PT0                    -0.0242   -0.1288   |    -7.3797     0.9880
+  bonded + PT1                     0.2553    1.0290   |    +0.9221     0.1698
+  bonded + PT2                     0.2242    0.9064   |    +0.1979     0.0471
+  bonded + PT2, 1-3 only           0.2242    0.9064   |    +0.1979     0.0471
+
+== c4h6  RHF/sto-3g  AO basis with overlap (non-orthogonal form), dE in eV rel. to first geometry (5s) ==
+  method                              120        90   | abs err(first)   max|err dE|
+  exact                            0.6397    0.7975   |    +0.0000     0.0000
+  min eig S bonded-only          1.62e-04 -1.55e-03 -3.45e-03
+  min eig S bonded+1-3           1.87e-01  1.86e-01  1.84e-01
+  gen. diag bonded-only (F,S)         nan       nan   |   -26.4738        nan
+  gen. diag bonded+1-3             0.5147    0.6305   |    -0.1412     0.1670
+  S -> 1 (F only, AO)              0.9068    1.1276   |  -466.3091     0.3300
+  BZ(zS-H) bonded fp            2178896.4148 2189669.0925   |  +321.0717 2189668.2950
+  BZ(zS-H) bonded T=0           -13893.7357 -16609.3641   | +467551.6067 16610.1617
+  BZ(zS-H) bonded T=1           74525.6363 167992.5974   | +225535.7784 167991.7999
+  BZ(zS-H) bonded T=2           2178896.4148 2189669.0925   |  +321.0717 2189668.2950
+  BZ(zS-H) loopy all fp         -106422.1207 -177842.1593   | +3065028.0075 177842.9568
+  resid loopy                    9.85e-13  7.57e-13  8.42e-13
+  BZ(zS-H) loopy all+tri fp     66337.5752 181793.0590   | -1064091.8304 181792.2615
+  BZ(zS-H) loopy all+tri T=1    -4018.6313 -210792.8582   | -1020402.1304 210793.6557
+  BZ(zS-H) loopy all+tri T=2    2202025.2676 3503711.9354   | -9819128.5105 3503711.1379
+  BZ(zS-H) loopy all+zeta fp     621.2344 1924.0180   | +4394752.3110  1923.2204
+  bonded + PT0                  2178896.4148 2189669.0925   |  +321.0717 2189668.2950
+  bonded + PT1                  1440261.6161 3375293.9723   | -1673209.9033 3375293.1748
+  bonded + PT2                  -5236938512.9191 -4946701344.4139   | +4919433506.3044 5236938513.5588
+  bonded + PT2, 1-3 only        -6885601368.7614 -6501625998.5922   | +6464562009.3626 6885601369.4010

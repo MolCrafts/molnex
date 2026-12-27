@@ -1,0 +1,5 @@
+C. long alkanes, bare, fixed mid-gap mu: alpha_zz (A^3) exact | BZ T=1 | T=2 | T=3 ;  kappa_T = dN/dmu per atom (e/eV; exact 0) ; cubic estimate 14.4*kappa_atom*sum_i (z_i-zbar)^2
+   n= 8  alpha_zz    3.657 |    3.023 |    3.644 |    3.657    err -0.634 -0.013 -0.0001   kappa/atom -2.93e-05 -6.87e-07 -6.52e-09   14.4*sum kappa_i z_i^2: -0.387 -0.006 -0.0000  (3s)
+   n=12  alpha_zz    5.494 |    3.294 |    5.456 |    5.493    err -2.200 -0.038 -0.0012   kappa/atom -2.05e-05 -2.89e-07 -1.30e-08   14.4*sum kappa_i z_i^2: -1.521 -0.024 -0.0006  (4s)
+   n=16  alpha_zz    7.331 |    2.152 |    7.251 |    7.329    err -5.179 -0.080 -0.0023   kappa/atom -1.26e-05 -2.69e-08 -3.57e-09   14.4*sum kappa_i z_i^2: -3.597 -0.058 -0.0014  (6s)
+   n=24  alpha_zz   11.006 |   -7.949 |   10.753 |   10.999    err -18.955 -0.252 -0.0067   kappa/atom +3.33e-06 +3.78e-07 +9.46e-09   14.4*sum kappa_i z_i^2: -10.042 -0.158 -0.0040  (9s)

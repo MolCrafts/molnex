@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>刚性水 · LAMMPS 定容诊断</title>
+<style>@@CSS@@</style>
+</head>
+<body>
+<main>
+<header>
+<div class="kicker"><i></i> MOLNEX <span>/</span> LAMMPS <span>/</span> 定容水对照</div>
+<h1>固定水的密度，<br class="tiny">压力会有多大？</h1>
+<p class="intro">729 个刚性水分子，密度固定为 997 kg/m³。LAMMPS 在 298.15 K 下用 <code>rigid/nvt</code> 积分，时间步长 1 fs。全过程只读导出的力场参数。</p>
+</header>
+<section id="controls" class="controls">
+<label id="periodBox">统计区间<select id="period"><option value="long">65.536–262.144 ps</option><option value="short">32.768–65.536 ps</option></select></label>
+<label>初速度<select id="seed"><option value="all">合并 3 个种子</option><option>137</option><option>1137</option><option>2137</option></select></label>
+<label>查看模型<select id="focus"></select></label>
+<button id="csv" type="button">下载区块 CSV <b>↓</b></button>
+</section>
+<section class="panel" aria-labelledby="wh">
+<div class="row"><h2 id="wh">压力与结构</h2><span id="count" class="sub"></span></div>
+<p id="insight" aria-live="polite"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="各模型平均值，可横向滚动">
+<table id="values"><thead><tr><th>参数组合</th><th>分子压力<br>atm</th><th>原生 Press<br>atm</th><th>温度<br>K</th><th>气化焓估计<br>kcal/mol</th><th>O–O 峰位<br>Å</th><th>峰高<br>g(r)</th><th>近邻数<br>r &lt; 3.3 Å</th></tr></thead><tbody></tbody></table>
+</div>
+<p class="small" id="hint"></p>
+</section>
+<div class="grid">
+<section class="panel" aria-labelledby="times">
+<div class="row"><h2 id="times">随时间变化</h2><select id="quantity" aria-label="区块指标"></select></div>
+<p class="sub" id="block"></p>
+<div id="ts" class="plot"></div>
+<label class="checkbox"><input type="checkbox" id="solo">只查看选中模型</label>
+</section>
+<section class="panel" aria-labelledby="structure">
+<div class="row"><h2 id="structure">氧原子径向分布</h2><select id="radius" aria-label="径向范围"><option value="4">首峰</option><option value="7">前两壳层</option><option value="12">0–12 Å</option></select></div>
+<p class="sub">gOO(r) · 间隔 0.02 Å · 十字为实验首峰</p>
+<div id="rdf" class="plot"></div>
+<p class="small">按同一帧内互异氧原子对计数。每条曲线覆盖整个保留区间。</p>
+</section>
+</div>
+<div id="keys" aria-label="图例，可选择高亮模型"></div>
+<section class="panel" id="swaps" hidden>
+<div class="row"><h2>换电荷，还是换 LJ？</h2><select id="swapMetric" aria-label="比较属性"></select></div>
+<p class="sub">以 ByteFF-26 单水分子的电荷和 Lennard-Jones 参数为起点，分别换成 Ew 值。每一格都来自独立轨迹。</p>
+<div class="factor">
+<div class="scroll" role="region" tabindex="0" aria-label="电荷和 LJ 对照表"><table id="factorTable"></table></div>
+<div id="effect" aria-live="polite"></div>
+</div>
+<p class="small">交互项 = 两项都换 − 只换电荷 − 只换 LJ + 原值。差值包含结构响应，不能分解成同一构型上的力。26A 的表达式不同，未参与该交换实验。</p>
+</section>
+<section class="panel">
+<h2>启动与重复性</h2>
+<p id="startup"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="种子的统计与保留区间半段对比"><table id="bySeed"></table></div>
+<p class="small">三个种子共享初始规则晶格和取向。统计区间不含左端点。半段均值和重复间差异可帮助识别漂移，不能单独证明平衡。比较两种时间窗时，静态模型取自同一条轨迹的不同片段。</p>
+</section>
+<details>
+<summary>模型、单位和参考资料</summary>
+<p>所有参数均在积分前确定。全程无网络调用。使用 LAMMPS 22 Jul 2025 Update 4。所有体系都不含分子内振动或色散尾项修正。无永久高阶多极。横向对照限定在同一时间窗内。</p>
+<ul id="notes"></ul>
+<p>分子压力使用质心速度、原子力、实空间和倒空间维里。原生 Press 列由 LAMMPS 报告。初始步的刚体约束估计有偏，保留段远离第 0 步。ΔH 估计为 RT 减去平均盒内势能除以 729，忽略量子、柔性与气相非理想修正。</p>
+<p>参照量取自 <a href="https://www.nist.gov/system/files/documents/srd/NISTIR5078-Tab1.pdf">NISTIR 5078 表 1</a> 的 25 °C 饱和蒸气压和气化焓，及 <a href="https://doi.org/10.1063/1.4790861">Skinner 等的 X 射线数据</a>，首峰 2.80 ± 0.01 Å、高 2.57 ± 0.05。参照体系、温度和分箱有差异。密度是给定值，不能据此推断常压下模型的密度。</p>
+<p id="ewnote">Ew 组使用 <a href="https://doi.org/10.1063/1.1808117">Price 与 Brooks</a> 对应的 <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10945489/">0.415 e、3.188 Å 和 0.102 kcal/mol 参数</a>，结合这里固定的几何与位移截断。<a href="https://docs.lammps.org/Howto_tip3p.html">LAMMPS 示例参数</a>中 H 为 0.417 e，两种取值有区别。</p>
+<div class="sub" id="source"></div>
+</details>
+<footer>MolNex &nbsp; / &nbsp; 离线分析 · 水分支 &nbsp; / &nbsp; 原始输入与数值另附</footer>
+</main>
+<div id="tip" role="status" hidden></div>
+<script id="data" type="application/json">@@JSON@@</script>
+<script>@@SCRIPT@@</script>
+</body></html>
