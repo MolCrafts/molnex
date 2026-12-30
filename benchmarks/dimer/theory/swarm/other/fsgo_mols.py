@@ -37,7 +37,7 @@ def relax_all(Zs, Rs0, c0, a0, internal=None):
     Rs = r.x[:3 * N].reshape(N, 3); c, a = unpack(r.x[3 * N:], n)
     return r.fun, Rs, c, a
 
-def ang(a, b, c): 
+def ang(a, b, c):
     u, v = a - b, c - b
     return np.degrees(np.arccos(u @ v / np.linalg.norm(u) / np.linalg.norm(v)))
 

@@ -1,7 +1,7 @@
 import numpy as np
 from lib import *
 print("A. uniform rings: tree (=N*4/pi) + closed-form loop term  dE = -(8/pi) int_0^inf cosh(th) Re log(1-(-i)^N e^{-N th}) dth")
-x, w = np.polynomial.legendre.leggauss(400); 
+x, w = np.polynomial.legendre.leggauss(400);
 def loopN(N, ph=None):
     # theta = s^3/(1-s) mapping to tame log at 0
     s = 0.5*(x+1); th = s**3/(1-s); dth = (3*s**2/(1-s) + s**3/(1-s)**2)*0.5*w

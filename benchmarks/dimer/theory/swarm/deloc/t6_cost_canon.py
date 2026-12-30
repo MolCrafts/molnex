@@ -18,6 +18,6 @@ print("\nC. timing (this unoptimised numpy code), ny=16, T=2, per molecule")
 for name, H in [("naphthalene", naphthalene()), ("C24 chain", chain(24))]:
     b = BZ(H); cyc = b.cycles(); t0 = time.time()
     for _ in range(20): energy(H, mu=0.0, T=2, ny=16, loops='cycles', cyc=cyc)
-    t1 = time.time(); 
+    t1 = time.time();
     for _ in range(20): np.linalg.eigvalsh(H)
     print(f"  {name}: BZ {1e3*(t1-t0)/20:.2f} ms (incl. python setup), eigvalsh {1e3*(time.time()-t1)/20:.3f} ms")

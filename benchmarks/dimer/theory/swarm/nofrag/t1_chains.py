@@ -60,7 +60,7 @@ def table(data, par, mode="gh", flow_only=False):
         rows.append((n, *np.diag(al), *np.diag(alpha(s, X, p, mode))))
     return np.array(rows)
 
-def expo(n, a, lo): 
+def expo(n, a, lo):
     m = n >= lo; return np.polyfit(np.log(n[m]), np.log(a[m]), 1)[0]
 
 if __name__ == "__main__":
