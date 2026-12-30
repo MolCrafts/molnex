@@ -28,7 +28,7 @@ for kind in ('star','bondstar'):
         print(row)
 print("\n# warm start along a torsion scan (5 deg steps), tau=0.2, 5 iterations per geometry, bondstar")
 z=None; prev=None
-L,e,_=prob(180,'bondstar'); D,_,z,_=fixed_iter(L,0.2,2000); ref=D; 
+L,e,_=prob(180,'bondstar'); D,_,z,_=fixed_iter(L,0.2,2000); ref=D;
 for phi in range(175,85,-5):
     L,e,_=prob(phi,'bondstar'); D,_,z,_=fixed_iter(L,0.2,5,z0=z)
     Dc,_,_,_=fixed_iter(L,0.2,2000,z0=z)

@@ -78,8 +78,8 @@ bench = ["pytest-benchmark>=4.0", "clarabel", "h5py", "lmdb"]
 molnex = "molix.cli:app"
 molnex-ff = "molzoo.general_ff.cli:main"
 
-# molpy comes from the sibling checkout CI places at ../molpy, at the commit
-# .github/ci.toml pins -- never from PyPI.
+# molpy comes from the sibling checkout CI places at ../molpy, at the version
+# .github/ci.toml names -- never from PyPI.
 [tool.uv.sources]
 molcrafts-molpy = { path = "../molpy/molpy", editable = true }
 

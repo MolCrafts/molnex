@@ -8,8 +8,11 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # Recorded benchmark output and vendored code stay byte for byte.
       - id: trailing-whitespace
+        exclude: &recorded ^benchmarks/.*(\.(out|json)$|/_vendor/)
       - id: end-of-file-fixer
+        exclude: *recorded
       - id: check-yaml
         args: ['--unsafe']
       - id: check-added-large-files

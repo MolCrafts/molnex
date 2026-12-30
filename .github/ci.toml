@@ -7,9 +7,9 @@ OMP_NUM_THREADS = "1"  # every pytest worker would otherwise take all cores
 [tools]
 python = "3.12"
 
-# pyproject.toml takes molpy from ../molpy: a full commit, never a branch.
+# pyproject.toml takes molpy from ../molpy: a version tag, never a branch.
 [partners]
-molpy = "MolCrafts/molpy@ba3dbf3ba339b284397d5c5155cb416a445d041a"
+molpy = "MolCrafts/molpy@0.20.1-dev.2"
 
 # Both run in the .venv as it is; .github/ci-setup.sh makes one.
 [check.types]

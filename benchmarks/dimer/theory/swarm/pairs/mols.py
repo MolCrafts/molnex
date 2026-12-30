@@ -14,7 +14,7 @@ def hydride_model(Z, Hs, lones, level, core=1):
            'MB'     shared floating minimal basis {s, 3p on heavy atom; s on each H}; 4 objects with free coefficients
     """
     funcs = []; objs = []
-    funcs.append({'t': 'S', 'c': [0, 0, 0.], 'a': 0.27 * Z * Z}); 
+    funcs.append({'t': 'S', 'c': [0, 0, 0.], 'a': 0.27 * Z * Z});
     if core == 1: objs.append({0: 1.0})
     elif core == 2:
         funcs.append({'t': 'S', 'at': 0, 'a': 0.05 * Z * Z}); objs.append({0: 1.0, 1: 0.6})
