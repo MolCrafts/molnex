@@ -22,8 +22,7 @@ from __future__ import annotations
 import torch
 
 from molpot.potentials.base import BasePotential
-from molpot.potentials.bonded_forces import dihedral_phi_grad
-from molpot.potentials.geom import dihedral_cos_sin, fourier_cos, fourier_cos_sin
+from molpot.potentials.geom import dihedral_cos_sin, fourier_cos
 
 
 def _dihedral_bond_vectors(
@@ -182,63 +181,6 @@ class ProperTorsionPeriodic(BasePotential):
         cos_arg = fourier_cos(cos_phi, sin_phi, n_t, phase_t, n_max=self.n_max)
         energy_per_proper = (k_t * (1.0 + cos_arg)).sum(dim=1)
         return self.per_graph(energy_per_proper, term_batch, num_graphs)
-
-    def energy_forces(
-        self,
-        *,
-        pos: torch.Tensor,
-        proper_index: torch.Tensor,
-        proper_types: torch.Tensor | None = None,
-        term_batch: torch.Tensor | None = None,
-        num_graphs: int,
-        k: torch.Tensor | None = None,
-        periodicity: torch.Tensor | None = None,
-        phase: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Energy and analytic forces ``F = -∂E/∂pos`` in one pass.
-
-        With ``g = Σ_m (k[t,m]/s) · n[m] · sin(n[m]φ − γ[t,m]) = −∂E/∂φ``, the
-        force is ``g · ∂φ/∂pos`` using the Blondel–Karplus gradient
-        (:func:`dihedral_phi_grad`). ``φ`` is never formed; the sine comes from
-        the same Chebyshev recurrence as the energy.
-
-        Args:
-            pos: Positions ``[N, 3]``.
-            proper_index: COO proper indices ``[4, M]``.
-            proper_types: Proper types ``[M]``, or ``None`` for
-                per-interaction tables.
-            term_batch: Graph index per torsion; ``None`` sums to a scalar.
-            num_graphs: Graph count ``B``.
-            k: Per-call barrier table; ``None`` prices the registered one.
-            periodicity: Per-call period table; ``None`` prices the registered
-                one.
-            phase: Per-call phase table; ``None`` prices the registered one.
-
-        Returns:
-            ``(energy, forces)`` — energy ``(B,)`` (or scalar) and forces
-            ``[N, 3]``.
-        """
-        _require_index_4_by_n(proper_index, "proper_index")
-        tables = {"k": k, "periodicity": periodicity, "phase": phase}
-
-        b1, b2, b3 = _dihedral_bond_vectors(pos, proper_index)
-        cos_phi, sin_phi = dihedral_cos_sin(b1, b2, b3)
-        k_t = self.rows("k", tables, proper_types)
-        phase_t = self.rows("phase", tables, proper_types)
-        n_t = self.rows("periodicity", tables, proper_types)
-        cos_arg, sin_arg = fourier_cos_sin(cos_phi, sin_phi, n_t, phase_t, n_max=self.n_max)
-        energy_per = (k_t * (1.0 + cos_arg)).sum(dim=1)
-
-        n = n_t.to(dtype=k_t.dtype)
-        g = (k_t * n * sin_arg).sum(dim=1)
-        fi, fj, fk, fl = dihedral_phi_grad(b1, b2, b3)
-        g = g.unsqueeze(-1)
-        forces = pos.new_zeros((pos.shape[0], 3))
-        forces.index_add_(0, proper_index[0], g * fi)
-        forces.index_add_(0, proper_index[1], g * fj)
-        forces.index_add_(0, proper_index[2], g * fk)
-        forces.index_add_(0, proper_index[3], g * fl)
-        return self.per_graph(energy_per, term_batch, num_graphs), forces
 
     def __repr__(self) -> str:
         n_types, n_terms = self.k.shape

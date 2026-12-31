@@ -45,7 +45,6 @@ from enum import StrEnum
 from typing import Callable
 
 import torch
-import torch.nn as nn
 
 
 def lj126_pair_energy_split(
@@ -109,9 +108,8 @@ def geometric_mean(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     """``sqrt(a b)`` elementwise, with the zero product masked.
 
     The one combining primitive every geometric mixing rule in molpot is built
-    from — :func:`lorentz_berthelot`'s ``ε``, both halves of
-    :func:`geometric_mixing`, and the geometric keys of
-    :func:`~molpot.potentials.mixing.geometric_arithmetic_mixing`.
+    from — :func:`lorentz_berthelot`'s ``ε`` and both halves of
+    :func:`geometric_mixing`.
 
     The **exact** geometric mean: nothing is added under the root. An additive
     ``1e-12`` there (removed from :func:`lorentz_berthelot` on 2026-09-07 and
@@ -300,95 +298,3 @@ _MIXING_FUNCTIONS: dict[
     MixingRule.LORENTZ_BERTHELOT: lorentz_berthelot,
     MixingRule.GEOMETRIC: geometric_mixing,
 }
-
-
-class LJ126(nn.Module):
-    """Lennard-Jones 12-6 potential over a neighbour list.
-
-    Pure physics: :meth:`forward` takes distances and *per-pair* ``ε`` / ``σ``
-    and returns energy. It mixes nothing itself. The combining rule that turns a
-    force field's per-atom tables into those per-pair values is held here as
-    :attr:`mixing_fn` and applied by the caller one step earlier —
-    :class:`~molpot.composition.PotentialComposer` is that caller in tree, which
-    evaluates ``potential.mixing_fn(atom_params, pair_index)`` and passes the
-    result in as ``epsilon_ij`` / ``sigma_ij``. Reading the rule off the
-    potential is what keeps the parameters and the rule that combined them
-    together, rather than leaving the composer to pick one.
-
-    Which rule that is belongs to the model, not to this kernel: see
-    :class:`MixingRule`, whose bound :meth:`MixingRule.mix` is itself a valid
-    ``mixing_fn``. The assembled Class-I path does not run through this class —
-    :class:`~molpot.forcefield.pair_terms.LJCutPotential` holds a
-    :class:`MixingRule` directly and applies it inside its own kernel.
-
-    Args:
-        mixing_fn: Combining rule, called as
-            ``mixing_fn(atom_params, pair_index)`` where ``atom_params`` holds
-            ``"epsilon"`` ``(N,)`` in kcal/mol and ``"sigma"`` ``(N,)`` in Å and
-            ``pair_index`` is ``(E, 2)``, returning ``"epsilon_ij"`` ``(E,)`` in
-            kcal/mol and ``"sigma_ij"`` ``(E,)`` in Å. Defaults to
-            :func:`lorentz_berthelot`, the AMBER / CHARMM rule;
-            :func:`geometric_mixing` (equivalently
-            ``MixingRule.GEOMETRIC.mix``) is the OPLS-AA one.
-        bidirectional: Set when the edge list is bidirectional — it holds both
-            ``(i, j)`` and ``(j, i)`` — so pair energies are halved to avoid
-            double counting. Leave ``False`` for a half list.
-        energy_scale: Dimensionless multiplicative factor applied to every pair
-            energy.
-
-    Attributes:
-        mixing_fn: The combining rule as passed in. Read by the composer before
-            it calls :meth:`forward`, never by :meth:`forward` itself.
-        bidirectional: Whether the edge list holds each pair twice.
-        energy_scale: The dimensionless per-pair scale factor.
-    """
-
-    def __init__(
-        self,
-        mixing_fn: Callable[
-            [dict[str, torch.Tensor], torch.Tensor],
-            dict[str, torch.Tensor],
-        ] = lorentz_berthelot,
-        bidirectional: bool = True,
-        energy_scale: float = 1.0,
-    ):
-        super().__init__()
-        self.mixing_fn = mixing_fn
-        self.bidirectional = bidirectional
-        self.energy_scale = energy_scale
-
-    def forward(
-        self,
-        *,
-        distance: torch.Tensor,
-        epsilon_ij: torch.Tensor,
-        sigma_ij: torch.Tensor,
-        pair_batch: torch.Tensor | None = None,
-        num_graphs: int,
-    ) -> torch.Tensor:
-        """Compute LJ 12-6 energy.
-
-        Args:
-            distance: Pairwise distances ``r`` ``(E,)`` in Å.
-            epsilon_ij: Per-pair well depth ``ε_ij`` ``(E,)`` in kcal/mol.
-            sigma_ij: Per-pair zero-crossing distance ``σ_ij`` ``(E,)`` in Å.
-            pair_batch: Index of the molecule (graph) each edge belongs to
-                ``(E,)``. If None, returns summed scalar.
-            num_graphs: Number of molecules ``B`` — ``graphs.batch_size[0]`` of
-                the batch.
-
-        Returns:
-            Per-graph energy ``(B,)`` in kcal/mol, or a scalar ``()`` if no
-            batching.
-        """
-        pair_energy = lj126_pair_energy(distance, epsilon_ij, sigma_ij)
-        pair_energy = pair_energy * self.energy_scale
-        if self.bidirectional:
-            pair_energy = 0.5 * pair_energy
-
-        if pair_batch is None:
-            return pair_energy.sum()
-
-        energy = torch.zeros(num_graphs, dtype=pair_energy.dtype, device=pair_energy.device)
-        energy.index_add_(0, pair_batch, pair_energy)
-        return energy

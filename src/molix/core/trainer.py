@@ -331,8 +331,7 @@ class Trainer:
         An evaluation before the train loop fires ``on_eval_step_complete``, and a
         ``CheckpointHook`` there writes ``last.pt`` — the file being resumed —
         with the unrestored step-0 state; restoring only inside :meth:`train`
-        then read that back and restarted at step 0 (rondo-enc phase 2,
-        2026-10-29).
+        then read that back and restarted at step 0 (2026-10-29).
         """
         if self._resume_from_checkpoint is None:
             return

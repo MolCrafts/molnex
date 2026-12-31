@@ -1,351 +1,97 @@
-"""Tests for nonbonded pairwise potentials: RepulsionExp6, DispersionC6, ChargeTransfer."""
+"""The ByteFF-Pol short-range pair styles against their closed forms."""
 
 from __future__ import annotations
 
-import pytest
+import math
+
+import numpy as np
 import torch
 
-from molpot.potentials.mixing import geometric_arithmetic_mixing
-from molpot.potentials.nonbonded import (
-    ChargeTransfer,
-    DispersionC6,
-    RepulsionExp6,
-    ct_mixing,
-    dispersion_mixing,
-    repulsion_mixing,
-)
+from molpot.potentials.nonbonded import PairChargeTransfer, PairDispDamped, PairRepExp
+from tests.test_molpot.test_potentials.conftest import POS
+from tests.test_molpot.test_potentials.test_pair import SPECIAL, pair_batch, weighted_pairs
 
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
+EPS = torch.tensor([0.8, 1.2, 0.9, 1.1, 0.7, 1.0, 1.3, 0.6], dtype=torch.float64)
+LAM = torch.tensor([10.0, 11.0, 12.0, 9.5, 10.5, 11.5, 12.5, 9.0], dtype=torch.float64)
+RSTAR = torch.tensor([3.6, 3.3, 3.2, 3.1, 3.5, 3.4, 3.0, 3.7], dtype=torch.float64)
+C6 = torch.tensor([300.0, 150.0, 90.0, 40.0, 250.0, 120.0, 80.0, 30.0], dtype=torch.float64)
 
 
-@pytest.fixture
-def pair_data():
-    """Minimal 2-molecule batch with 6 edges."""
-    pair_index = torch.tensor([[0, 1], [1, 0], [1, 2], [2, 1], [3, 4], [4, 3]], dtype=torch.long)
-    distance = torch.tensor([1.4, 1.4, 1.5, 1.5, 2.0, 2.0])
-    pair_batch = torch.tensor([0, 0, 0, 0, 1, 1], dtype=torch.long)
-    return distance, pair_index, pair_batch
+def reference(pair_value) -> float:
+    """Σ over each real pair once of ``w · pair_value(i, j, r)``."""
+    total = 0.0
+    for i, j, w in zip(*weighted_pairs(), strict=True):
+        total += w * pair_value(i, j, float(np.linalg.norm(POS[i] - POS[j])))
+    return total
 
 
-@pytest.fixture
-def atom_params():
-    """Per-atom parameters for 5 atoms."""
-    return {
-        "eps_rep": torch.tensor([0.1, 0.2, 0.15, 0.12, 0.18]),
-        "lam_rep": torch.tensor([10.0, 12.0, 11.0, 10.5, 11.5]),
-        "r_star": torch.tensor([1.5, 1.6, 1.55, 1.52, 1.58]),
-        "c6": torch.tensor([5.0, 6.0, 5.5, 5.2, 5.8]),
-        "eps_ct": torch.tensor([0.01, 0.02, 0.015, 0.012, 0.018]),
-        "lam_ct": torch.tensor([3.0, 3.5, 3.2, 3.1, 3.3]),
-    }
+def check_forces(potential, **params) -> None:
+    """Autograd forces agree with central differences of the energy."""
+    pos = pair_batch()["atoms", "pos"].clone().requires_grad_(True)
+
+    def energy(x: torch.Tensor) -> torch.Tensor:
+        batch = pair_batch()
+        batch["atoms", "pos"] = x
+        return potential.graph_energy(batch, **params).sum()
+
+    assert torch.autograd.gradcheck(energy, (pos,))
 
 
-# ---------------------------------------------------------------------------
-# Mixing tests
-# ---------------------------------------------------------------------------
+class TestPairRepExp:
+    def test_prices_the_closed_form(self):
+        pot = PairRepExp(cutoff=math.inf, special=SPECIAL, s_rep=1.5).double()
+        energy = pot.graph_energy(pair_batch(), eps_rep=EPS, lam_rep=LAM, r_star=RSTAR).sum()
 
+        def pair(i: int, j: int, r: float) -> float:
+            eps, lam = math.sqrt(EPS[i] * EPS[j]), math.sqrt(LAM[i] * LAM[j])
+            rs = 0.5 * float(RSTAR[i] + RSTAR[j])
+            return eps * math.exp(lam * (1.0 - r / rs)) + (1.5 / r) ** 12
 
-class TestMixing:
-    def test_geometric_arithmetic_mixing_shapes(self, atom_params, pair_data):
-        _, pair_index, _ = pair_data
-        result = geometric_arithmetic_mixing(
-            atom_params,
-            pair_index,
-            geometric_keys=["eps_rep"],
-            arithmetic_keys=["r_star"],
+        assert math.isclose(float(energy), reference(pair), rel_tol=1e-12)
+
+    def test_forces_are_the_energy_gradient(self):
+        check_forces(
+            PairRepExp(cutoff=math.inf, special=SPECIAL).double(),
+            eps_rep=EPS,
+            lam_rep=LAM,
+            r_star=RSTAR,
         )
-        assert result["eps_rep_ij"].shape == (6,)
-        assert result["r_star_ij"].shape == (6,)
-
-    def test_geometric_mean_is_symmetric(self, atom_params, pair_data):
-        _, pair_index, _ = pair_data
-        result = geometric_arithmetic_mixing(
-            atom_params,
-            pair_index,
-            geometric_keys=["eps_rep"],
-            arithmetic_keys=[],
-        )
-        # Edge 0→1 and 1→0 should have the same mixed value
-        assert torch.allclose(result["eps_rep_ij"][0], result["eps_rep_ij"][1])
-
-    def test_arithmetic_mean_is_symmetric(self, atom_params, pair_data):
-        _, pair_index, _ = pair_data
-        result = geometric_arithmetic_mixing(
-            atom_params,
-            pair_index,
-            geometric_keys=[],
-            arithmetic_keys=["r_star"],
-        )
-        assert torch.allclose(result["r_star_ij"][0], result["r_star_ij"][1])
-
-    def test_repulsion_mixing(self, atom_params, pair_data):
-        _, pair_index, _ = pair_data
-        result = repulsion_mixing(atom_params, pair_index)
-        assert "eps_rep_ij" in result
-        assert "lam_rep_ij" in result
-        assert "r_star_ij" in result
-
-    def test_dispersion_mixing(self, atom_params, pair_data):
-        _, pair_index, _ = pair_data
-        result = dispersion_mixing(atom_params, pair_index)
-        assert "c6_ij" in result
-        assert "r_star_ij" in result
-
-    def test_ct_mixing(self, atom_params, pair_data):
-        _, pair_index, _ = pair_data
-        result = ct_mixing(atom_params, pair_index)
-        assert "eps_ct_ij" in result
-        assert "lam_ct_ij" in result
-        assert "r_star_ij" in result
 
 
-# ---------------------------------------------------------------------------
-# RepulsionExp6 tests
-# ---------------------------------------------------------------------------
+class TestPairDispDamped:
+    def test_prices_the_closed_form(self):
+        pot = PairDispDamped(cutoff=math.inf, special=SPECIAL, s_disp=120.0, dtype=torch.float64)
+        energy = pot.graph_energy(pair_batch(), c6=C6, r_star=RSTAR).sum()
+
+        def pair(i: int, j: int, r: float) -> float:
+            rs = 0.5 * float(RSTAR[i] + RSTAR[j])
+            return -math.sqrt(C6[i] * C6[j]) / (120.0 * rs**6 + r**6)
+
+        assert math.isclose(float(energy), reference(pair), rel_tol=1e-12)
+
+    def test_damping_strength_is_learnable(self):
+        pot = PairDispDamped(cutoff=math.inf, special=SPECIAL, dtype=torch.float64)
+        pot.graph_energy(pair_batch(), c6=C6, r_star=RSTAR).sum().backward()
+        assert pot.log_s_disp.grad is not None and float(pot.log_s_disp.grad) != 0.0
+
+    def test_forces_are_the_energy_gradient(self):
+        pot = PairDispDamped(cutoff=math.inf, special=SPECIAL, s_disp=0.5, dtype=torch.float64)
+        check_forces(pot, c6=C6, r_star=RSTAR)
 
 
-class TestRepulsionExp6:
-    def test_output_shape_batched(self, pair_data):
-        distance, _, pair_batch = pair_data
-        pot = RepulsionExp6()
-        E = 6
-        energy = pot(
-            distance=distance,
-            eps_rep_ij=torch.full((E,), 0.1),
-            lam_rep_ij=torch.full((E,), 10.0),
-            r_star_ij=torch.full((E,), 1.5),
-            pair_batch=pair_batch,
-            num_graphs=2,
-        )
-        assert energy.shape == (2,)
+class TestPairChargeTransfer:
+    def test_prices_the_closed_form(self):
+        pot = PairChargeTransfer(cutoff=math.inf, special=SPECIAL).double()
+        lam = LAM / 10.0
+        energy = pot.graph_energy(pair_batch(), eps_ct=EPS, lam_ct=lam, r_star=RSTAR).sum()
 
-    def test_output_scalar_unbatched(self):
-        pot = RepulsionExp6(bidirectional=False)
-        energy = pot(
-            distance=torch.tensor([2.0]),
-            eps_rep_ij=torch.tensor([0.1]),
-            lam_rep_ij=torch.tensor([10.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        assert energy.shape == ()
+        def pair(i: int, j: int, r: float) -> float:
+            eps, la = math.sqrt(EPS[i] * EPS[j]), math.sqrt(lam[i] * lam[j])
+            rs = 0.5 * float(RSTAR[i] + RSTAR[j])
+            return -eps * r**-4 * math.exp(-((la * r / rs) ** 3))
 
-    def test_energy_positive(self):
-        """Repulsion energy should be positive at short range."""
-        pot = RepulsionExp6(bidirectional=False)
-        energy = pot(
-            distance=torch.tensor([1.0]),
-            eps_rep_ij=torch.tensor([0.5]),
-            lam_rep_ij=torch.tensor([12.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        assert energy.item() > 0
+        assert math.isclose(float(energy), reference(pair), rel_tol=1e-12)
 
-    def test_energy_decreases_with_distance(self):
-        pot = RepulsionExp6(bidirectional=False)
-        distances = torch.tensor([1.0, 2.0, 3.0])
-        params = {
-            "eps_rep_ij": torch.full((3,), 0.5),
-            "lam_rep_ij": torch.full((3,), 12.0),
-            "r_star_ij": torch.full((3,), 1.5),
-        }
-        energies = []
-        for i in range(3):
-            e = pot(
-                distance=distances[i : i + 1],
-                num_graphs=1,
-                **{k: v[i : i + 1] for k, v in params.items()},
-            )
-            energies.append(e.item())
-        assert energies[0] > energies[1] > energies[2]
-
-    def test_energy_scale(self, pair_data):
-        distance, _, pair_batch = pair_data
-        E = 6
-        kwargs = dict(
-            distance=distance,
-            eps_rep_ij=torch.full((E,), 0.1),
-            lam_rep_ij=torch.full((E,), 10.0),
-            r_star_ij=torch.full((E,), 1.5),
-            pair_batch=pair_batch,
-            num_graphs=2,
-        )
-        e1 = RepulsionExp6(energy_scale=1.0)(**kwargs)
-        e2 = RepulsionExp6(energy_scale=2.0)(**kwargs)
-        assert torch.allclose(e2, 2.0 * e1, atol=1e-6)
-
-    def test_bidirectional_halves_energy(self):
-        kwargs = dict(
-            distance=torch.tensor([1.5, 1.5]),
-            eps_rep_ij=torch.tensor([0.1, 0.1]),
-            lam_rep_ij=torch.tensor([10.0, 10.0]),
-            r_star_ij=torch.tensor([1.5, 1.5]),
-            num_graphs=1,
-        )
-        e_uni = RepulsionExp6(bidirectional=False)(**kwargs)
-        e_bi = RepulsionExp6(bidirectional=True)(**kwargs)
-        assert torch.allclose(e_bi, 0.5 * e_uni, atol=1e-6)
-
-
-# ---------------------------------------------------------------------------
-# DispersionC6 tests
-# ---------------------------------------------------------------------------
-
-
-class TestDispersionC6:
-    def test_output_shape_batched(self, pair_data):
-        distance, _, pair_batch = pair_data
-        pot = DispersionC6()
-        E = 6
-        energy = pot(
-            distance=distance,
-            c6_ij=torch.full((E,), 5.0),
-            r_star_ij=torch.full((E,), 1.5),
-            pair_batch=pair_batch,
-            num_graphs=2,
-        )
-        assert energy.shape == (2,)
-
-    def test_energy_negative(self):
-        """Dispersion energy should be negative (attractive)."""
-        pot = DispersionC6(bidirectional=False)
-        energy = pot(
-            distance=torch.tensor([2.0]),
-            c6_ij=torch.tensor([5.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        assert energy.item() < 0
-
-    def test_energy_approaches_zero_at_large_distance(self):
-        pot = DispersionC6(bidirectional=False)
-        e_close = pot(
-            distance=torch.tensor([2.0]),
-            c6_ij=torch.tensor([5.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        e_far = pot(
-            distance=torch.tensor([100.0]),
-            c6_ij=torch.tensor([5.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        assert abs(e_far.item()) < abs(e_close.item())
-
-    def test_energy_scale(self):
-        kwargs = dict(
-            distance=torch.tensor([2.0]),
-            c6_ij=torch.tensor([5.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        e1 = DispersionC6(bidirectional=False, energy_scale=1.0)(**kwargs)
-        e3 = DispersionC6(bidirectional=False, energy_scale=3.0)(**kwargs)
-        assert torch.allclose(e3, 3.0 * e1, atol=1e-6)
-
-
-# ---------------------------------------------------------------------------
-# ChargeTransfer tests
-# ---------------------------------------------------------------------------
-
-
-class TestChargeTransfer:
-    def test_output_shape_batched(self, pair_data):
-        distance, _, pair_batch = pair_data
-        pot = ChargeTransfer()
-        E = 6
-        energy = pot(
-            distance=distance,
-            eps_ct_ij=torch.full((E,), 0.01),
-            lam_ct_ij=torch.full((E,), 3.0),
-            r_star_ij=torch.full((E,), 1.5),
-            pair_batch=pair_batch,
-            num_graphs=2,
-        )
-        assert energy.shape == (2,)
-
-    def test_energy_positive(self):
-        """CT energy should be positive (repulsive envelope)."""
-        pot = ChargeTransfer(bidirectional=False)
-        energy = pot(
-            distance=torch.tensor([2.0]),
-            eps_ct_ij=torch.tensor([0.01]),
-            lam_ct_ij=torch.tensor([3.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        assert energy.item() > 0
-
-    def test_energy_decreases_at_long_range(self):
-        """Past the peak, CT energy decreases with distance."""
-        pot = ChargeTransfer(bidirectional=False)
-        params = {
-            "eps_ct_ij": torch.tensor([0.01]),
-            "lam_ct_ij": torch.tensor([0.5]),
-            "r_star_ij": torch.tensor([1.0]),
-        }
-        e_close = pot(distance=torch.tensor([4.0]), num_graphs=1, **params)
-        e_far = pot(distance=torch.tensor([8.0]), num_graphs=1, **params)
-        assert e_close.item() > e_far.item()
-
-    def test_bidirectional(self):
-        kwargs = dict(
-            distance=torch.tensor([2.0, 2.0]),
-            eps_ct_ij=torch.tensor([0.01, 0.01]),
-            lam_ct_ij=torch.tensor([3.0, 3.0]),
-            r_star_ij=torch.tensor([1.5, 1.5]),
-            num_graphs=1,
-        )
-        e_uni = ChargeTransfer(bidirectional=False)(**kwargs)
-        e_bi = ChargeTransfer(bidirectional=True)(**kwargs)
-        assert torch.allclose(e_bi, 0.5 * e_uni, atol=1e-6)
-
-
-# ---------------------------------------------------------------------------
-# Gradient tests
-# ---------------------------------------------------------------------------
-
-
-class TestGradients:
-    def test_repulsion_grad_wrt_distance(self):
-        pot = RepulsionExp6(bidirectional=False)
-        d = torch.tensor([2.0], requires_grad=True)
-        energy = pot(
-            distance=d,
-            eps_rep_ij=torch.tensor([0.1]),
-            lam_rep_ij=torch.tensor([10.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        energy.backward()
-        assert d.grad is not None
-        assert d.grad.shape == (1,)
-
-    def test_dispersion_grad_wrt_distance(self):
-        pot = DispersionC6(bidirectional=False)
-        d = torch.tensor([2.0], requires_grad=True)
-        energy = pot(
-            distance=d,
-            c6_ij=torch.tensor([5.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        energy.backward()
-        assert d.grad is not None
-
-    def test_ct_grad_wrt_distance(self):
-        pot = ChargeTransfer(bidirectional=False)
-        d = torch.tensor([2.0], requires_grad=True)
-        energy = pot(
-            distance=d,
-            eps_ct_ij=torch.tensor([0.01]),
-            lam_ct_ij=torch.tensor([3.0]),
-            r_star_ij=torch.tensor([1.5]),
-            num_graphs=1,
-        )
-        energy.backward()
-        assert d.grad is not None
+    def test_forces_are_the_energy_gradient(self):
+        pot = PairChargeTransfer(cutoff=math.inf, special=SPECIAL).double()
+        check_forces(pot, eps_ct=EPS, lam_ct=LAM / 10.0, r_star=RSTAR)

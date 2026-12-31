@@ -171,3 +171,12 @@ def test_fft_modes():
     match = "Invalid option 'faster' for the `ifft_norm` parameter."
     with pytest.raises(ValueError, match=match):
         KSpaceFilter(cell, ns, KSpaceKernel(), ifft_norm="faster")
+
+
+@pytest.mark.gpu
+def test_a_frozen_mesh_follows_the_module_to_cuda():
+    """Built and bound on the CPU, moved with ``.to``: a CUDA cell is accepted."""
+    cell = 6.0 * torch.eye(3, dtype=torch.float64)
+    kfilter = KSpaceFilter(cell, (8, 8, 8), TestKernel.DemoKernel(1.0)).to("cuda")
+    assert kfilter.ns_mesh.device.type == "cuda"
+    assert kfilter.kfilter(cell.cuda()).shape == (8, 8, 5)

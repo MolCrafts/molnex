@@ -8,8 +8,7 @@ geometry of one conformer per molecule, so a force field built on it has
 **static** parameters: every conformer of a profile is priced with the
 parameters of the profile's first conformer, and no parameter depends on the
 positions being differentiated. The positions are read detached
-(``pairs.pair_diff``), so no ∂parameter/∂R term enters any force. Spec:
-``.claude/specs/rondo-enc-02-mace.md``.
+(``pairs.pair_diff``), so no ∂parameter/∂R term enters any force.
 
 Primitives, composed by :meth:`MaceConformerEncoder.forward`:
 

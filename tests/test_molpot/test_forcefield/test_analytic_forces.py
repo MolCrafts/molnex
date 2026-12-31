@@ -1,12 +1,8 @@
-"""Analytic bonded-term forces against autograd, and one training-shaped backward.
+"""A training-shaped backward through the assembled container.
 
-The bonded terms keep a closed-form ``energy_forces`` for raw-tensor callers;
-these tests pin that the closed forms are bit-compatible with autograd
-(energy) and within float64 round-off (forces), and that the force still
-back-propagates into the parameters. The assembled container derives every
-force through ``molix.autograd.Derivative``; the one container case kept here
-is the training-shaped ``loss = E + mean(F²)`` backward over frozen nonbonded
-terms.
+Every force comes from ``molix.autograd.Derivative`` (the closed-form
+``energy_forces`` second path was removed on 2026-10-30); the case pinned here
+is ``loss = E + mean(F²)`` back-propagating once over frozen nonbonded terms.
 """
 
 from __future__ import annotations
@@ -16,10 +12,6 @@ from tensordict import TensorDict
 
 from molix.schema import ENERGY_KEY, FORCES_KEY
 from molpot.forcefield import ForceField
-from molpot.potentials.angles import AngleHarmonic
-from molpot.potentials.bonds import BondHarmonic
-from molpot.potentials.dihedrals import ProperTorsionPeriodic
-from molpot.potentials.impropers import ImproperPeriodic
 from tests.conftest import place_edges
 from tests.test_molpot.test_forcefield.conftest import with_graphs
 
@@ -40,131 +32,6 @@ def _autograd_forces(pot: torch.nn.Module, pos: torch.Tensor, **kwargs) -> torch
     energy = pot(pos=leaf, **kwargs)
     (grad,) = torch.autograd.grad(energy, leaf)
     return -grad
-
-
-class TestBondedEnergyForces:
-    def test_bond_matches_autograd(self) -> None:
-        pot = BondHarmonic(
-            k=torch.tensor([120.0], dtype=DTYPE), r0=torch.tensor([1.09], dtype=DTYPE)
-        )
-        pos = torch.tensor([[0.0, 0.0, 0.0], [1.2, 0.3, 0.4]], dtype=DTYPE)
-        index = torch.tensor([[0], [1]], dtype=torch.long)
-        types = torch.tensor([0], dtype=torch.long)
-
-        energy, forces = pot.energy_forces(
-            pos=pos, bond_index=index, bond_types=types, num_graphs=1
-        )
-        expected_energy = pot(pos=pos, bond_index=index, bond_types=types, num_graphs=1)
-        expected_forces = _autograd_forces(
-            pot, pos, bond_index=index, bond_types=types, num_graphs=1
-        )
-
-        assert torch.allclose(energy, expected_energy, atol=_TOL, rtol=0.0)
-        assert torch.allclose(forces, expected_forces, atol=_TOL, rtol=0.0)
-
-    def test_angle_matches_autograd(self) -> None:
-        pot = AngleHarmonic(
-            k=torch.tensor([80.0], dtype=DTYPE), theta0=torch.tensor([1.91], dtype=DTYPE)
-        )
-        pos = torch.tensor([[1.0, 0.2, 0.0], [0.0, 0.0, 0.0], [0.1, 1.0, 0.3]], dtype=DTYPE)
-        index = torch.tensor([[0], [1], [2]], dtype=torch.long)
-        types = torch.tensor([0], dtype=torch.long)
-
-        energy, forces = pot.energy_forces(
-            pos=pos, angle_index=index, angle_types=types, num_graphs=1
-        )
-        expected_energy = pot(pos=pos, angle_index=index, angle_types=types, num_graphs=1)
-        expected_forces = _autograd_forces(
-            pot, pos, angle_index=index, angle_types=types, num_graphs=1
-        )
-
-        assert torch.allclose(energy, expected_energy, atol=_TOL, rtol=0.0)
-        assert torch.allclose(forces, expected_forces, atol=_TOL, rtol=0.0)
-
-    def test_angle_near_linear_float32_stays_finite(self) -> None:
-        """float32 near-linear angle: analytic force must not NaN.
-
-        The squared sine ``|u × v|²`` is evaluated as the cross-product norm,
-        matching the energy path. The algebraic identity ``uu*vv - uv*uv``
-        cancels catastrophically here (``-5.96e-8`` in float32) and its
-        ``sqrt`` is NaN even after the ``1e-12`` softening.
-        """
-        pot = AngleHarmonic(
-            k=torch.tensor([80.0], dtype=torch.float32),
-            theta0=torch.tensor([1.91], dtype=torch.float32),
-        )
-        u = torch.tensor([[0.57310677, 0.54094744, -0.39190584]], dtype=torch.float32)
-        v = torch.tensor([[-0.57321101, -0.54081559, 0.39198062]], dtype=torch.float32)
-        pos = torch.cat([u, torch.zeros_like(u), v], dim=0)
-        index = torch.tensor([[0], [1], [2]], dtype=torch.long)
-        types = torch.tensor([0], dtype=torch.long)
-
-        energy, forces = pot.energy_forces(
-            pos=pos, angle_index=index, angle_types=types, num_graphs=1
-        )
-        assert torch.isfinite(energy).all()
-        assert torch.isfinite(forces).all()
-
-    def test_proper_matches_autograd(self) -> None:
-        pot = ProperTorsionPeriodic(
-            k=torch.tensor([[1.5, 0.8]], dtype=DTYPE),
-            periodicity=torch.tensor([1, 3], dtype=torch.long),
-            phase=torch.tensor([[0.3, 0.0]], dtype=DTYPE),
-        )
-        pos = torch.tensor(
-            [[0.7, 0.1, 0.0], [0.0, 0.0, 0.0], [0.2, 0.8, 0.1], [1.0, 0.9, 0.4]], dtype=DTYPE
-        )
-        index = torch.tensor([[0], [1], [2], [3]], dtype=torch.long)
-        types = torch.tensor([0], dtype=torch.long)
-
-        energy, forces = pot.energy_forces(
-            pos=pos, proper_index=index, proper_types=types, num_graphs=1
-        )
-        expected_energy = pot(pos=pos, proper_index=index, proper_types=types, num_graphs=1)
-        expected_forces = _autograd_forces(
-            pot, pos, proper_index=index, proper_types=types, num_graphs=1
-        )
-
-        assert torch.allclose(energy, expected_energy, atol=_TOL, rtol=0.0)
-        assert torch.allclose(forces, expected_forces, atol=_TOL, rtol=0.0)
-
-    def test_improper_matches_autograd(self) -> None:
-        pot = ImproperPeriodic(
-            k=torch.tensor([[1.2, 0.6]], dtype=DTYPE),
-            periodicity=torch.tensor([1, 2], dtype=torch.long),
-            phase=torch.tensor([[0.0, 0.0]], dtype=DTYPE),
-        )
-        pos = torch.tensor(
-            [[0.9, 0.1, 0.0], [0.0, 0.0, 0.0], [0.2, 0.8, 0.1], [1.0, 0.9, 0.4]], dtype=DTYPE
-        )
-        index = torch.tensor([[1], [0], [2], [3]], dtype=torch.long)  # center first
-        types = torch.tensor([0], dtype=torch.long)
-
-        energy, forces = pot.energy_forces(
-            pos=pos, improper_index=index, improper_types=types, num_graphs=1
-        )
-        expected_energy = pot(pos=pos, improper_index=index, improper_types=types, num_graphs=1)
-        expected_forces = _autograd_forces(
-            pot, pos, improper_index=index, improper_types=types, num_graphs=1
-        )
-
-        assert torch.allclose(energy, expected_energy, atol=_TOL, rtol=0.0)
-        assert torch.allclose(forces, expected_forces, atol=_TOL, rtol=0.0)
-
-    def test_force_loss_reaches_parameters(self) -> None:
-        k = torch.tensor([120.0], dtype=DTYPE, requires_grad=True)
-        r0 = torch.tensor([1.09], dtype=DTYPE, requires_grad=True)
-        pot = BondHarmonic(k=k, r0=r0)
-        pos = torch.tensor([[0.0, 0.0, 0.0], [1.2, 0.3, 0.4]], dtype=DTYPE)
-        _, forces = pot.energy_forces(
-            pos=pos,
-            bond_index=torch.tensor([[0], [1]], dtype=torch.long),
-            bond_types=torch.tensor([0], dtype=torch.long),
-            num_graphs=1,
-        )
-        torch.mean(forces**2).backward()
-        assert k.grad is not None
-        assert r0.grad is not None
 
 
 def _bonded_batch() -> TensorDict:

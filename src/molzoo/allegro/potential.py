@@ -37,7 +37,7 @@ from molix.autograd import Derivative, Potential
 from molix.F.scatter import scatter_sum_compile_safe
 from molix.schema import ATOMIC_ENERGY_KEY, ENERGY_KEY
 from molpot.heads.rescale import PerSpeciesScaleShift
-from molpot.potentials.repulsion import UniversalZBL
+from molpot.potentials.repulsion import ZBLRepulsion
 from molrep.embedding.mlp import ScalarMLPFunction
 from molrep.encoders.allegro.encoder import AllegroEncoder
 from molzoo.allegro.checkpoint import allegro_keys
@@ -99,7 +99,9 @@ class AllegroPotential(Potential, AllegroEncoder):
             dtype=torch.float64,
         )
         self.pair_potential = (
-            UniversalZBL(r_max=spec.r_max, exponent=spec.zbl_polynomial_cutoff_p, dtype=self.dtype)
+            ZBLRepulsion.universal(
+                r_max=spec.r_max, exponent=spec.zbl_polynomial_cutoff_p, dtype=self.dtype
+            )
             if spec.zbl
             else None
         )
@@ -165,7 +167,9 @@ class AllegroPotential(Potential, AllegroEncoder):
         per_atom = scatter_sum_compile_safe(pair_energy, edge_index[:, 0], num_atoms)
         per_atom = self.per_type_energy_scale_shift(per_atom * self.edge_sum_norm, types)
         if self.pair_potential is not None:
-            per_atom = per_atom + self.pair_potential(lengths, Z, edge_index).to(per_atom.dtype)
+            per_atom = per_atom + self.pair_potential.atom_energy(lengths, Z, edge_index).to(
+                per_atom.dtype
+            )
         if ("atoms", "mask") in frame.keys(include_nested=True):
             per_atom = per_atom * frame["atoms", "mask"].to(per_atom.dtype)
         frame[ATOMIC_ENERGY_KEY] = per_atom

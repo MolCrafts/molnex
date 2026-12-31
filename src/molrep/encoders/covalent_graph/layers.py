@@ -1,6 +1,6 @@
 """Covalent-graph encoder blocks: chemical input embeddings and the edge-augmented attention layer.
 
-Spec: ``.claude/specs/rondo-enc-01-graph-encoder.md`` §3. Ported from the
+Ported from the
 reference implementation (``model/graph_block.py``, ``model/gnn.py``) without
 torch_geometric: the message passing is an explicit gather / segment-softmax /
 ``index_add`` over the directed covalent edges, so the layers trace without a

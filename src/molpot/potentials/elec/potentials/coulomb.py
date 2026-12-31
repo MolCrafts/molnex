@@ -129,7 +129,7 @@ class CoulombPotential(Potential):
         return self.prefactor * torch.where(
             k_sq == 0,
             0.0,
-            4 * torch.pi * torch.exp(-0.5 * self.smearing**2 * masked) / masked,
+            4 * torch.pi * torch.exp(-0.5 * (self.smearing * self.smearing) * masked) / masked,
         )
 
     def self_contribution(self) -> torch.Tensor:
@@ -150,7 +150,9 @@ class CoulombPotential(Potential):
         """
         if self.smearing is None:
             raise ValueError("Cannot compute background correction without specifying `smearing`.")
-        return self.prefactor * torch.pi * self.smearing**2
+        # ``σ·σ``, not ``σ**2``: on a packaged (constant-folded) buffer Inductor
+        # cannot lower ``pow(Constant, 2)`` (torch 2.15, LoweringException).
+        return self.prefactor * torch.pi * (self.smearing * self.smearing)
 
     def pbc_correction(
         self,

@@ -1,14 +1,17 @@
 // C++ tests for GraphBridge and the reverse-comm free functions, over a
-// synthetic LammpsView. No LAMMPS build, no package.
+// synthetic LammpsView. No LAMMPS build, no package; every tensor is on the
+// CPU.
 //
 // Invariants:
 //
-//   1. The cutoff refilter drops pairs LAMMPS kept because it builds the
-//      neighbour list at cutoff + skin.
-//   2. Edge order is the neighbour-list order. The builder does not sort.
-//   3. Column 0 is the source and column 1 the target. Walking ghost centres
-//      closes the edge set.
-//   4. n_graph is validated before any read of view.x.
+//   1. `stage` copies the engine's list whole — one (centre, neighbour) row per
+//      entry, flag bits stripped, in list order — and filters nothing.
+//   2. `pairs` keeps the staged rows inside the model cutoff at the positions
+//      it is handed, so the graph follows the atoms with no restage.
+//   3. Column 0 is the source and column 1 the target. The edge set is closed
+//      over the ghost shell: by the engine's ghost centres when the list has
+//      them, by reversing the rows that reach a ghost when it does not.
+//   4. A second `stage` replaces the first list; `atoms()` is the staged nall.
 //   5. An empty edge set is a well-formed (0, 2) int64 tensor.
 //   6. unpack_reverse_forces accumulates.
 
@@ -38,17 +41,15 @@ using molnex::lammps_bridge::pack_reverse_forces;
 using molnex::lammps_bridge::unpack_reverse_forces;
 using molnex::testing::expect_int;
 using molnex::testing::expect_near;
-using molnex::testing::expect_throws;
 using molnex::testing::expect_true;
 
 namespace {
 
 // ---- the synthetic system --------------------------------------------------
 
-// Three local atoms plus one ghost. The ghost is what makes the n_graph cases
-// mean something: with n_graph == nlocal it must vanish from the graph, with
-// n_graph == nall it must appear as a target (never as a source — REQ_FULL
-// lists only local atoms in ilist). The pair style always passes nall().
+// Three local atoms plus one ghost. The ghost has no neighbour list of its own
+// here (REQ_FULL alone lists only local atoms in ilist), so it appears as a
+// target, and as a source only where the bridge reverses a crossing row.
 constexpr int kNlocal = 3;
 constexpr int kNghost = 1;
 constexpr int kNall = kNlocal + kNghost;
@@ -56,6 +57,9 @@ constexpr int kNall = kNlocal + kNghost;
 // Model cutoff. The neighbour lists below are deliberately built as if by
 // LAMMPS at cutoff + skin, i.e. every atom sees every other one.
 constexpr double kCutoff = 2.0;  // cutsq = 4.0
+
+// Where every bridge in this file keeps its list and cuts it.
+const at::Device kCpu(at::kCPU);
 
 // LAMMPS' own NEIGHMASK value, travelling as DATA through LammpsView. The token
 // NEIGHMASK itself must never appear under bridge/ — the bridge applies the
@@ -79,12 +83,30 @@ const std::vector<int> kType = {1, 2, 2, 3};
 //     1-3  5.76 + 0.00 + 1.00 =  6.76   OUTSIDE
 //     2-3  1.00 + 0.00 + 0.00 =  1.00   inside
 //
-// Three of the six undirected pairs survive the refilter and three do not, so a
-// missing refilter cannot pass by coincidence.
+// Three of the six undirected pairs survive the filter and three do not, so a
+// missing filter cannot pass by coincidence.
 constexpr double kCoord[kNall][3] = {
     {0.0, 0.0, 0.0},
     {0.6, 0.8, 0.0},
     {2.0, 0.8, 1.0},
+    {3.0, 0.8, 1.0},
+};
+
+// The same atoms one step later: atom 2 has moved from (2.0, 0.8, 1.0) to
+// (1.0, 0.8, 0.0), nothing else has. Squared distances, against cutsq = 4.0:
+//
+//     0-1  1.00                          inside   (unchanged)
+//     0-2  1.00 + 0.64 + 0.00 =  1.64   inside   (was OUTSIDE)
+//     0-3 10.64                          OUTSIDE  (unchanged)
+//     1-2  0.16 + 0.00 + 0.00 =  0.16   inside
+//     1-3  6.76                          OUTSIDE  (unchanged)
+//     2-3  4.00 + 0.00 + 1.00 =  5.00   OUTSIDE  (was inside)
+//
+// One pair enters the graph and one leaves it.
+constexpr double kCoordMoved[kNall][3] = {
+    {0.0, 0.0, 0.0},
+    {0.6, 0.8, 0.0},
+    {1.0, 0.8, 0.0},
     {3.0, 0.8, 1.0},
 };
 
@@ -101,32 +123,54 @@ constexpr double kInitialForce[kNall][3] = {
 
 using EdgePair = std::pair<int, int>;
 
-// Every surviving directed pair with n_graph == nall, in (source, target)
-// lexicographic order. Hand-derived from the distance table above:
+// The list itself, row for row: every (centre, neighbour) entry of
+// full_lists() in list order. Nine rows, four of them outside the cutoff at
+// kCoord.
+const std::vector<EdgePair> kListRows = {{0, 1}, {0, 2}, {0, 3}, {1, 0}, {1, 2},
+                                         {1, 3}, {2, 0}, {2, 1}, {2, 3}};
+
+// The rows of kListRows inside the cutoff at kCoord, in list order. Hand-
+// derived from the first distance table above:
 //   centre 0: 1 in, 2 and 3 out          -> (0,1)
 //   centre 1: 0 and 2 in, 3 out          -> (1,0) (1,2)
 //   centre 2: 1 and 3 in, 0 out          -> (2,1) (2,3)
 const std::vector<EdgePair> kEdgesAll = {
     {0, 1}, {1, 0}, {1, 2}, {2, 1}, {2, 3}};
 
-// The same with n_graph == nlocal: the ghost is not a graph node, so (2,3) is
-// the one row that goes — centre 2 keeps its local neighbour 1.
-const std::vector<EdgePair> kEdgesLocal = {{0, 1}, {1, 0}, {1, 2}, {2, 1}};
+// The rows of kListRows inside the cutoff at kCoordMoved, from the second
+// table:
+//   centre 0: 1 and 2 in, 3 out          -> (0,1) (0,2)
+//   centre 1: 0 and 2 in, 3 out          -> (1,0) (1,2)
+//   centre 2: 0 and 1 in, 3 out          -> (2,0) (2,1)
+const std::vector<EdgePair> kEdgesMoved = {
+    {0, 1}, {0, 2}, {1, 0}, {1, 2}, {2, 0}, {2, 1}};
 
-// A sparser system's graph: atom 0 lists nobody and is not a centre, so the
-// FIRST row differs from kEdgesAll's rather than merely the last. That is what
-// makes the buffer-reuse case able to see an aliased return: a result whose
-// leading rows agree with the previous one cannot distinguish a copy from a
-// view of the same reused storage.
+// A sparser system's graph at kCoord: atom 0 lists nobody and is not a centre,
+// so the FIRST row differs from kEdgesAll's rather than merely the last, and
+// the list is shorter — a restage that left rows of the previous list behind
+// cannot reproduce it.
 const std::vector<EdgePair> kEdgesSparse = {{1, 2}, {2, 1}, {2, 3}};
 
 /// Full neighbour lists as LAMMPS would build them at cutoff + skin.
 ///
 /// Every atom lists every other atom, including pairs well outside the model
-/// cutoff — that is precisely the skin, and the reason the refilter exists. Row
-/// 3 is the ghost's and stays empty: REQ_FULL puts only local atoms in ilist.
+/// cutoff — that is precisely the skin, and the reason `pairs` filters. Row 3
+/// is the ghost's and stays empty: REQ_FULL puts only local atoms in ilist.
 std::vector<std::vector<int>> full_lists() {
   return {{1, 2, 3}, {0, 2, 3}, {0, 1, 3}, {}};
+}
+
+/// `coord` as the `(n, 3)` float64 CPU tensor `GraphBridge::pairs` measures.
+///
+/// The bridge never reads `view.x`: positions reach it as a tensor already on
+/// its device, which is what lets a step move the atoms without a restage.
+at::Tensor positions(const double coord[][3], int n) {
+  at::Tensor pos = at::empty({n, 3}, at::TensorOptions().dtype(at::kDouble));
+  auto pa = pos.accessor<double, 2>();
+  for (int i = 0; i < n; ++i) {
+    for (int k = 0; k < 3; ++k) pa[i][k] = coord[i][k];
+  }
+  return pos;
 }
 
 /// The storage a synthetic LammpsView borrows: atom arrays plus neighbour
@@ -146,9 +190,6 @@ class SyntheticSystem {
   /// \param ilist       The centres, in the order LAMMPS would present them:
   ///                    `inum` local ones first, then `gnum` ghost ones.
   /// \param gnum        How many trailing `ilist` entries are ghost centres.
-  ///                    Zero reproduces the pre-ghost request exactly, which is
-  ///                    what keeps every case written before the ghost closure
-  ///                    meaningful rather than merely still-compiling.
   /// \param neigh_mask  Mask applied to every `firstneigh` entry.
   explicit SyntheticSystem(std::vector<std::vector<int>> jlists = full_lists(),
                            std::vector<int> ilist = {0, 1, 2}, int gnum = 0,
@@ -179,6 +220,7 @@ class SyntheticSystem {
   ///
   /// `inum` is `ilist.size() - gnum`: LAMMPS lays the ghost centres out AFTER
   /// the local ones in the same array, so the two counts partition one list.
+  /// `rebuilt` is the caller's cue to restage, not something the bridge reads.
   LammpsView view() {
     return LammpsView{x_rows_.data(),
                       f_rows_.data(),
@@ -190,7 +232,8 @@ class SyntheticSystem {
                       firstneigh_.data(),
                       static_cast<int>(ilist_.size()) - gnum_,
                       gnum_,
-                      neigh_mask_};
+                      neigh_mask_,
+                      /*rebuilt=*/true};
   }
 
   /// Current value of f[i][k] — what the component under test wrote.
@@ -226,10 +269,8 @@ void expect_edges(const at::Tensor& edges, const std::vector<EdgePair>& want,
   expect_true(edges.defined(), tag + ": pair_index must be a defined tensor");
   expect_true(edges.scalar_type() == at::kLong,
               tag + ": pair_index must be int64");
-  expect_true(edges.device().is_cpu(),
-              tag +
-                  ": pair_index must stay on the CPU — the device transfer "
-                  "belongs to the execution site");
+  expect_true(edges.device() == kCpu,
+              tag + ": pair_index must be on the device the bridge was given");
   expect_int(edges.dim(), 2, tag + ": pair_index must be 2-D");
   expect_int(edges.size(0), static_cast<long long>(want.size()),
              tag + ": edge count");
@@ -247,80 +288,67 @@ void expect_edges(const at::Tensor& edges, const std::vector<EdgePair>& want,
 
 void test_bridge_graph_edge_convention() {
   SyntheticSystem sys;
-  GraphBridge graph(kCutoff);
+  // A cutoff past every distance in the system (the largest is 0-3 at
+  // sqrt(10.64) A), so nothing is filtered and what comes back is the staged
+  // list itself.
+  GraphBridge graph(/*cutoff=*/10.0, kCpu, /*ghost_centres=*/true);
+  graph.stage(sys.view());
+  expect_int(graph.capacity(), static_cast<long long>(kListRows.size()),
+             "one staged row per list entry");
 
-  const at::Tensor edges = graph.build(sys.view(), kNall);
-  expect_edges(edges, kEdgesAll, "edge convention");
-
-  // Column 0 is the SOURCE: the centre atom out of ilist. This fixture declares
-  // gnum == 0, so every centre it offers is local and the bound below is
-  // nlocal; under a ghost request (bridge_graph_ghost_closure) the source
-  // domain widens to local u ghost, which is what closes the edge set
-  // symmetrically. Column 1 is the TARGET, which may be a ghost either way. The
-  // last row is what makes this more than a shape check — (2, 3) is the local
-  // centre 2 with the ghost 3 as its neighbour, and a transposed convention
-  // would produce (3, 2), a source that is not even in ilist here.
-  const auto ea = edges.accessor<int64_t, 2>();
-  for (int64_t k = 0; k < edges.size(0); ++k) {
-    expect_true(ea[k][0] >= 0 && ea[k][0] < kNlocal,
-                "source must be a local centre out of ilist");
-    expect_true(ea[k][1] >= 0 && ea[k][1] < kNall,
-                "target must be a graph node");
-  }
+  // Row for row the list: column 0 is the SOURCE, the centre out of ilist;
+  // column 1 is the TARGET, its neighbour; rows follow ilist, then each
+  // centre's own jlist. A transposed convention would produce (1, 0) first and
+  // (3, 2) last — the latter a source that is not even in ilist here.
+  expect_edges(graph.pairs(positions(kCoord, kNall)), kListRows,
+               "edge convention");
 }
 
 void test_bridge_graph_cutoff_refilter() {
   SyntheticSystem sys;
-  GraphBridge graph(kCutoff);
+  GraphBridge graph(kCutoff, kCpu, /*ghost_centres=*/true);
+  graph.stage(sys.view());
 
-  // Nine candidate entries reach the loop (3 centres x 3 neighbours), five
-  // survive. The refilter is what removes (0,2), (2,0), (0,3), (1,3) — pairs
-  // LAMMPS put in the list because it builds at cutoff + skin. Keeping them
-  // would silently change the energy, so this count is hand-derived from the
-  // distance table at the top of the file, not recomputed here.
-  const at::Tensor edges = graph.build(sys.view(), kNall);
-  expect_int(edges.size(0), 5, "five of nine candidates survive the refilter");
-  expect_edges(edges, kEdgesAll, "cutoff refilter");
-
-  // Named absences: the two pairs that are in the neighbour list and outside
-  // the cutoff in both directions.
-  const auto ea = edges.accessor<int64_t, 2>();
-  for (int64_t k = 0; k < edges.size(0); ++k) {
-    const bool is_0_2 = ea[k][0] == 0 && ea[k][1] == 2;
-    const bool is_2_0 = ea[k][0] == 2 && ea[k][1] == 0;
-    const bool is_1_3 = ea[k][0] == 1 && ea[k][1] == 3;
-    expect_true(!is_0_2, "pair (0,2) is 2.375 A apart and must be refiltered");
-    expect_true(!is_2_0, "pair (2,0) is 2.375 A apart and must be refiltered");
-    expect_true(!is_1_3, "pair (1,3) is 2.600 A apart and must be refiltered");
-  }
+  // Nine candidates are staged and five survive. What `pairs` removes is
+  // (0,2), (0,3), (1,3), (2,0) — rows LAMMPS put in the list because it builds
+  // at cutoff + skin. Keeping them would silently change the energy, so the
+  // expectation is hand-derived from the distance table at the top of the file,
+  // not recomputed here.
+  expect_edges(graph.pairs(positions(kCoord, kNall)), kEdgesAll,
+               "cutoff refilter");
+  // The filter is `pairs`' and not `stage`'s: the superset is still staged.
+  expect_int(graph.capacity(), static_cast<long long>(kListRows.size()),
+             "stage keeps the whole list");
 }
 
-void test_bridge_graph_drops_beyond_n_graph() {
+void test_bridge_graph_pairs_follow_positions() {
   SyntheticSystem sys;
-  GraphBridge graph(kCutoff);
+  GraphBridge graph(kCutoff, kCpu, /*ghost_centres=*/true);
+  // Staged ONCE. Everything below is `pairs` alone, which is the whole point
+  // of the split: between engine rebuilds only positions move.
+  graph.stage(sys.view());
 
-  // n_graph == nlocal drops the ghost. The pair style passes nall(); this
-  // locks the filter the builder still owns. The ghost 3 is inside the
-  // cutoff of centre 2, so only the n_graph test can remove it.
-  const at::Tensor edges = graph.build(sys.view(), kNlocal);
-  expect_edges(edges, kEdgesLocal, "n_graph == nlocal");
+  const at::Tensor before = graph.pairs(positions(kCoord, kNall));
+  expect_edges(before, kEdgesAll, "at the staged positions");
 
-  const auto ea = edges.accessor<int64_t, 2>();
-  for (int64_t k = 0; k < edges.size(0); ++k) {
-    expect_true(ea[k][1] < kNlocal,
-                "no target may be a ghost when n_graph == nlocal");
-  }
+  // Atom 2 moves. (0,2) and (2,0) were staged outside the cutoff and are now
+  // inside it; (2,3) was inside and is now outside. A bridge that had filtered
+  // at `stage` could produce neither change.
+  const at::Tensor after = graph.pairs(positions(kCoordMoved, kNall));
+  expect_edges(after, kEdgesMoved, "at the moved positions");
 
-  // The same view with n_graph == nall keeps it: the pair is real, and it is
-  // n_graph alone that decides whether the ghost is a node.
-  expect_edges(graph.build(sys.view(), kNall), kEdgesAll, "n_graph == nall");
+  // And back: the staged superset was not consumed by either call.
+  expect_edges(graph.pairs(positions(kCoord, kNall)), kEdgesAll,
+               "back at the staged positions");
+
+  // Each result is its own tensor. The first one still reads as it did.
+  expect_edges(before, kEdgesAll, "the first result after two more calls");
 }
 
 void test_bridge_graph_applies_neigh_mask() {
   // Every entry carries a special-bond style flag in bit 30, exactly as LAMMPS
-  // writes them. Unmasked, `2 | (1 << 30)` is 1073741826, which is >= n_graph
-  // and would be silently dropped — the graph would come back empty and the
-  // model would see a molecule with no interactions at all.
+  // writes them. Unmasked, `2 | (1 << 30)` is 1073741826: an index that
+  // addresses no atom.
   std::vector<std::vector<int>> flagged = full_lists();
   for (auto& jl : flagged) {
     for (int& j : jl) j |= kNeighFlag;
@@ -333,135 +361,80 @@ void test_bridge_graph_applies_neigh_mask() {
               "the fixture must hand the bridge flagged neighbour entries");
   expect_int(sys.raw_neighbor(0, 0), 1 | kNeighFlag, "flagged entry value");
 
-  GraphBridge graph(kCutoff);
-  expect_edges(graph.build(sys.view(), kNall), kEdgesAll,
+  GraphBridge graph(kCutoff, kCpu, /*ghost_centres=*/true);
+  graph.stage(sys.view());
+  expect_edges(graph.pairs(positions(kCoord, kNall)), kEdgesAll,
                "masked neighbour entries");
 }
 
 void test_bridge_graph_empty_neighbor_list() {
-  GraphBridge graph(kCutoff);
-
   // (a) Every jlist empty — an isolated set of atoms, or a first step before
-  // any pair comes within range. The reused host buffers are still empty here,
-  // so this is the path where the migrated code handed a possibly-null
-  // std::vector::data() to at::from_blob.
+  // any pair comes within range. The host scratch is still empty here, so this
+  // is the path that would hand a possibly-null std::vector::data() to
+  // at::from_blob.
   // Spelled out rather than braced: with `gnum` and `neigh_mask` both
   // defaultable, a bare `{{}, {}, {}, {}}` is equally readable as four empty
   // jlists or as four default-initialised arguments, and the compiler says so.
   SyntheticSystem bare(std::vector<std::vector<int>>{{}, {}, {}, {}});
-  const at::Tensor none = graph.build(bare.view(), kNall);
+  GraphBridge graph(kCutoff, kCpu, /*ghost_centres=*/true);
+  graph.stage(bare.view());
+  expect_int(graph.capacity(), 0, "an empty list stages no row");
+  const at::Tensor none = graph.pairs(positions(kCoord, kNall));
   expect_edges(none, {}, "empty neighbour lists");
   expect_int(none.numel(), 0, "empty pair_index must hold no elements");
 
-  // (b) n_graph == 0 — no atom is a graph node, so every candidate is dropped
-  // after the lists have actually been walked.
+  // (b) A list with rows, none of them inside the cutoff: the other way to
+  // reach an empty result, through the filter instead of around it. The
+  // nearest pair is 1.0 A apart.
   SyntheticSystem sys;
-  const at::Tensor dropped = graph.build(sys.view(), 0);
-  expect_edges(dropped, {}, "n_graph == 0");
+  GraphBridge tight(/*cutoff=*/0.5, kCpu, /*ghost_centres=*/true);
+  tight.stage(sys.view());
+  expect_edges(tight.pairs(positions(kCoord, kNall)), {},
+               "no staged pair inside the cutoff");
 
-  // The empty result must not leave the component wedged: a subsequent build
-  // over the same bridge returns the full graph.
-  expect_edges(graph.build(sys.view(), kNall), kEdgesAll, "build after empty");
+  // The empty stage must not leave the component wedged: staging a real list
+  // on the same bridge returns the full graph.
+  graph.stage(sys.view());
+  expect_edges(graph.pairs(positions(kCoord, kNall)), kEdgesAll,
+               "stage after an empty one");
 }
 
-void test_bridge_graph_reuses_buffers_across_calls() {
+void test_bridge_graph_restage_replaces_list() {
   SyntheticSystem sys;
   // A system whose graph disagrees with the full one from its very first row:
   // atom 0 lists nobody and is not a centre.
   SyntheticSystem sparse({{}, {2, 3}, {1, 3}, {}}, {1, 2});
-  GraphBridge graph(kCutoff);
+  GraphBridge graph(kCutoff, kCpu, /*ghost_centres=*/true);
+  const at::Tensor pos = positions(kCoord, kNall);
 
-  // Five edges, then three, then five again: the reused host buffers shrink and
-  // grow across steps, which is where stale trailing entries would show up.
-  const at::Tensor first = graph.build(sys.view(), kNall);
-  expect_edges(first, kEdgesAll, "first build");
+  // Nine staged rows, then four, then nine again: the host scratch shrinks and
+  // grows across rebuilds, which is where rows of a previous list would show
+  // up.
+  graph.stage(sys.view());
+  const at::Tensor first = graph.pairs(pos);
+  expect_edges(first, kEdgesAll, "first stage");
 
-  const at::Tensor second = graph.build(sparse.view(), kNall);
-  expect_edges(second, kEdgesSparse, "second build");
+  graph.stage(sparse.view());
+  expect_int(graph.capacity(), 4, "the second list replaces the first");
+  const at::Tensor second = graph.pairs(pos);
+  expect_edges(second, kEdgesSparse, "second stage");
 
-  // The first result must be untouched by the second build. It would not be if
-  // the returned tensor aliased the reused buffer instead of owning a copy —
-  // the caller's pair_index would silently change under it mid-step, and a
-  // shrink leaves the surplus capacity holding the previous step's tail rather
-  // than anything the caller could notice going wrong.
-  expect_edges(first, kEdgesAll, "first build after the second");
+  // A result handed out before a restage must be untouched by it. It would not
+  // be if it aliased storage the restage rewrites — the caller's pair_index
+  // would change under it mid-step.
+  expect_edges(first, kEdgesAll, "first result after the second stage");
 
-  const at::Tensor third = graph.build(sys.view(), kNall);
-  expect_edges(third, kEdgesAll, "third build");
-  expect_edges(second, kEdgesSparse, "second build after the third");
-
-  // A dropped-ghost graph is a prefix of the full one, so it goes here only to
-  // exercise the shrink; the aliasing evidence is the sparse pair above.
-  expect_edges(graph.build(sys.view(), kNlocal), kEdgesLocal, "fourth build");
-}
-
-/// One owned atom and two of its own periodic images in a box under twice
-/// the cutoff: the folded graph is two self-pairs (0, 0) with opposite shifts.
-/// The image translation is deliberately not axis-aligned — the shift is read
-/// off the coordinates, so a triclinic image needs nothing extra.
-void test_bridge_graph_folds_self_images() {
-  const std::vector<std::array<double, 3>> coords = {
-      {0.25, 0.5, 0.0}, {1.75, 1.0, 0.0}, {-1.25, 0.0, 0.0}};
-  std::vector<const double*> x_rows;
-  for (const auto& c : coords) x_rows.push_back(c.data());
-  std::vector<std::array<double, 3>> f(3, {0.0, 0.0, 0.0});
-  std::vector<double*> f_rows;
-  for (auto& r : f) f_rows.push_back(r.data());
-  const std::vector<int> type = {1, 1, 1};
-  const std::vector<int> ilist = {0};
-  const std::vector<int> neigh0 = {1, 2};
-  const std::vector<int> numneigh = {2, 0, 0};
-  const std::vector<const int*> firstneigh = {neigh0.data(), nullptr, nullptr};
-  const std::vector<int> owner = {0, 0, 0};
-  const LammpsView view{x_rows.data(),   f_rows.data(),     type.data(),
-                        /*nlocal=*/1,    /*nghost=*/2,      ilist.data(),
-                        numneigh.data(), firstneigh.data(), /*inum=*/1,
-                        /*gnum=*/0,      0x3FFFFFFF,        owner.data()};
-
-  GraphBridge bridge(/*cutoff=*/2.0);
-  const auto graph = bridge.build_folded(view);
-  expect_int(graph.pair_index.size(0), 2, "both images are neighbours");
-  const auto ea = graph.pair_index.accessor<int64_t, 2>();
-  const auto sa = graph.shifts.accessor<double, 2>();
-  for (int k = 0; k < 2; ++k) {
-    expect_int(ea[k][0], 0, "source is the owned atom");
-    expect_int(ea[k][1], 0, "an image folds onto its own original");
-  }
-  expect_near(sa[0][0], 1.5, 1e-15, "shift x of image 1");
-  expect_near(sa[0][1], 0.5, 1e-15, "shift y of image 1 (not axis-aligned)");
-  expect_near(sa[1][0], -1.5, 1e-15, "shift x of image 2");
-  expect_near(sa[1][1], -0.5, 1e-15, "shift y of image 2");
-
-  // Without an owner table a ghost neighbour cannot be folded.
-  LammpsView no_owner = view;
-  no_owner.owner = nullptr;
-  (void)expect_throws([&] { (void)bridge.build_folded(no_owner); },
-                      "a ghost with no owner table");
-}
-
-void test_bridge_graph_rejects_n_graph_over_nall() {
-  SyntheticSystem sys;
-  GraphBridge graph(kCutoff);
-
-  // n_graph is both the neighbour filter threshold and the upper bound of every
-  // view.x read. Unchecked, an n_graph past nall() reads coordinates out of
-  // memory LAMMPS does not own and turns them into edges.
-  (void)expect_throws([&] { (void)graph.build(sys.view(), kNall + 1); },
-                      "build with n_graph > nall");
-  (void)expect_throws([&] { (void)graph.build(sys.view(), -1); },
-                      "build with negative n_graph");
-
-  // The boundary itself is valid: n_graph == nall is the count the pair
-  // style passes.
-  expect_edges(graph.build(sys.view(), kNall), kEdgesAll, "n_graph == nall");
+  graph.stage(sys.view());
+  expect_edges(graph.pairs(pos), kEdgesAll, "third stage");
+  expect_edges(second, kEdgesSparse, "second result after the third stage");
 }
 
 // ---- the ghost-closure system ----------------------------------------------
 //
-// A SECOND synthetic system, purpose-built for the D4 cases and deliberately
-// not a variation on the one above: those four atoms have no ghost with a
-// neighbour list, and the whole subject here is what happens when ghosts are
-// centres too.
+// A SECOND synthetic system, purpose-built for the closure cases and
+// deliberately not a variation on the one above: those four atoms have no ghost
+// with a neighbour list, and the subject here is how the edge set is closed
+// over the ghost shell.
 //
 // Two local atoms and three ghosts on a line, spaced 1.0 A apart, with the
 // cutoff at 1.5 A so exactly the adjacent pairs are edges:
@@ -473,7 +446,7 @@ void test_bridge_graph_rejects_n_graph_over_nall() {
 // so the undirected edges are 2-0, 0-1, 1-3, 3-4 and the full directed
 // enumeration has eight rows. Atom 4 is the atom that makes this fixture worth
 // building: it is TWO hops from local atom 1, so a two-layer model reaches it,
-// and it is only in the graph because ghost 3 is a centre.
+// and it is only in the graph when ghost 3 is a centre.
 constexpr int kClosureNlocal = 2;
 constexpr int kClosureNghost = 3;
 constexpr int kClosureNall = kClosureNlocal + kClosureNghost;
@@ -492,7 +465,7 @@ const std::vector<int> kClosureType = {1, 1, 1, 1, 1};
 
 /// Neighbour lists as LAMMPS builds them at cutoff + skin, for EVERY atom that
 /// has one — the locals and all three ghosts. Each list carries at least one
-/// entry 2.0 A away, i.e. outside the model cutoff, so the refilter stays load-
+/// entry 2.0 A away, i.e. outside the model cutoff, so the filter stays load-
 /// bearing here too.
 std::vector<std::vector<int>> closure_lists() {
   return {
@@ -545,7 +518,8 @@ class ClosureSystem {
                       firstneigh_.data(),
                       static_cast<int>(ilist_.size()) - gnum_,
                       gnum_,
-                      kNeighMask};
+                      kNeighMask,
+                      /*rebuilt=*/true};
   }
 
  private:
@@ -563,7 +537,7 @@ class ClosureSystem {
 
 /// Every ordered pair within the closure cutoff, enumerated from the positions.
 ///
-/// The REFERENCE the builder is judged against, and computed here from the
+/// The REFERENCE the bridge is judged against, and computed here from the
 /// geometry alone — not from the neighbour lists — so it cannot inherit a
 /// mistake in the fixture's own jlists.
 std::vector<EdgePair> closure_reference_edges() {
@@ -594,6 +568,9 @@ std::vector<EdgePair> edge_set(const at::Tensor& edges) {
 }
 
 /// Require two edge collections to hold the same pairs, whatever their order.
+///
+/// A multiset comparison: a pair present twice on one side and once on the
+/// other fails on the count.
 void expect_same_edge_set(const at::Tensor& got,
                           const std::vector<EdgePair>& want,
                           const std::string& tag) {
@@ -648,13 +625,15 @@ std::vector<double> two_layer_aggregate(const std::vector<EdgePair>& edges,
 }
 
 void test_bridge_graph_ghost_closure() {
-  // All five atoms are centres: two local, then three ghosts. This is the
-  // full list with ghosts the pair style requests. Walking the ghost
-  // centres is what closes the edge set.
+  // All five atoms are centres: two local, then three ghosts. This is the full
+  // list with ghosts the pair style requests for a model deeper than one
+  // layer, and the engine's ghost centres are what closes the edge set.
   ClosureSystem sys({0, 1, 2, 3, 4}, /*gnum=*/3);
-  GraphBridge graph(kClosureCutoff);
+  GraphBridge graph(kClosureCutoff, kCpu, /*ghost_centres=*/true);
+  const at::Tensor pos = positions(kClosureCoord, kClosureNall);
 
-  const at::Tensor edges = graph.build(sys.view(), kClosureNall);
+  graph.stage(sys.view());
+  const at::Tensor edges = graph.pairs(pos);
   const std::vector<EdgePair> reference = closure_reference_edges();
   expect_int(static_cast<long long>(reference.size()), 8,
              "the reference enumeration is the four adjacent pairs, both ways");
@@ -692,16 +671,16 @@ void test_bridge_graph_ghost_closure() {
   }
 
   // (3) The negative control, and the reason this case is evidence rather than
-  // decoration: the SAME builder over the SAME atoms with only the local
-  // centres walked (gnum == 0, ilist truncated to the locals) disagrees with
-  // the reference in BOTH directions. Without it, (2) would pass against a
-  // builder that never looked at a ghost, since two identical computations over
-  // one edge list always agree.
+  // decoration: the SAME bridge over the SAME atoms with only the local
+  // centres in the list (gnum == 0, ilist truncated to the locals) disagrees
+  // with the reference in BOTH directions. Without it, (2) would pass against a
+  // bridge that never looked at a ghost centre, since two identical
+  // computations over one edge list always agree.
   ClosureSystem locals_only({0, 1}, /*gnum=*/0);
-  const std::vector<EdgePair> narrow =
-      edge_set(graph.build(locals_only.view(), kClosureNall));
+  graph.stage(locals_only.view());
+  const std::vector<EdgePair> narrow = edge_set(graph.pairs(pos));
   expect_true(narrow.size() < built.size(),
-              "a local-only walk must produce strictly fewer edges");
+              "a local-only list must produce strictly fewer edges");
   for (const bool to_target : {true, false}) {
     const std::vector<double> got = two_layer_aggregate(narrow, h0, to_target);
     const std::vector<double> want =
@@ -712,29 +691,78 @@ void test_bridge_graph_ghost_closure() {
                                want[static_cast<std::size_t>(i)];
     }
     expect_true(differs,
-                std::string("a local-only walk must corrupt the ") +
+                std::string("a local-only list must corrupt the ") +
                     (to_target ? "target" : "source") +
                     "-aggregating result on a local atom — otherwise this case "
-                    "proves nothing about the ghost traversal");
+                    "proves nothing about the ghost centres");
   }
 }
 
+void test_bridge_graph_local_centres_reverse_ghost_crossings() {
+  // The request of a depth-1 model: local centres only, no ghost has a list.
+  // The bridge is told so (`ghost_centres == false`) and closes the edge set
+  // itself, by staging every row that reaches a ghost a second time reversed.
+  ClosureSystem sys({0, 1}, /*gnum=*/0);
+  GraphBridge graph(kClosureCutoff, kCpu, /*ghost_centres=*/false);
+  graph.stage(sys.view());
+
+  // Seven list rows (3 + 4), five of which reach a ghost and are staged twice.
+  expect_int(graph.capacity(), 12, "list rows plus the reversed crossings");
+
+  const at::Tensor edges = graph.pairs(positions(kClosureCoord, kClosureNall));
+
+  // WHAT THE SET IS: both directions of every in-cutoff pair with a local
+  // endpoint, each once. Enumerated from the geometry, like the reference it
+  // is a subset of. The local-local pair 0-1 is listed from both ends by the
+  // engine and must NOT be reversed again — the comparison is a multiset one,
+  // so a doubled (0,1) fails the count.
+  std::vector<EdgePair> want;
+  for (const EdgePair& e : closure_reference_edges()) {
+    if (e.first < kClosureNlocal || e.second < kClosureNlocal) {
+      want.push_back(e);
+    }
+  }
+  expect_int(static_cast<long long>(want.size()), 6,
+             "2-0, 0-1 and 1-3, both ways");
+  expect_same_edge_set(edges, want, "local centres, crossings reversed");
+
+  // WHAT IT IS NOT: the ghost-ghost pair 3-4 is inside the cutoff and absent.
+  // No local atom energy of a depth-1 model depends on it.
+  const auto ea = edges.accessor<int64_t, 2>();
+  for (int64_t k = 0; k < edges.size(0); ++k) {
+    expect_true(ea[k][0] < kClosureNlocal || ea[k][1] < kClosureNlocal,
+                "no ghost-ghost pair without ghost centres");
+  }
+
+  // ROW ORDER: the list's rows in list order, then the reversed block in the
+  // order its originals were listed.
+  //   centre 0: 1 in, 2 in, 3 out             -> (0,1) (0,2)
+  //   centre 1: 0 in, 3 in, 2 out, 4 out      -> (1,0) (1,3)
+  //   reversed (0,2) (0,3) (1,3) (1,2) (1,4)  -> (2,0) (3,1)
+  expect_edges(edges, {{0, 1}, {0, 2}, {1, 0}, {1, 3}, {2, 0}, {3, 1}},
+               "list order, then the reversed block");
+}
+
 void test_bridge_graph_order_shuffle_invariance() {
-  // The builder does not sort: it hands back whatever order the neighbour
+  // The bridge does not sort: it hands back whatever order the neighbour
   // list had. Two presentations of the same system: the same
   // centres and the same pairs, permuted.
   ClosureSystem plain({0, 1, 2, 3, 4}, /*gnum=*/3);
   ClosureSystem shuffled({3, 1, 4, 0, 2}, /*gnum=*/3,
                          {{2, 3, 1}, {4, 2, 3, 0}, {1, 0}, {0, 4, 1}, {1, 3}});
-  GraphBridge graph(kClosureCutoff);
+  GraphBridge graph(kClosureCutoff, kCpu, /*ghost_centres=*/true);
+  const at::Tensor pos = positions(kClosureCoord, kClosureNall);
 
-  // `build` returns an owned copy, so both results stay valid side by side —
-  // which is what lets the two orders be compared row for row.
-  const at::Tensor plain_edges = graph.build(plain.view(), kClosureNall);
-  const at::Tensor shuffled_edges = graph.build(shuffled.view(), kClosureNall);
+  // `pairs` returns a fresh tensor, so both results stay valid side by side
+  // across the restage — which is what lets the two orders be compared row for
+  // row.
+  graph.stage(plain.view());
+  const at::Tensor plain_edges = graph.pairs(pos);
+  graph.stage(shuffled.view());
+  const at::Tensor shuffled_edges = graph.pairs(pos);
 
   // Same edges, and — the part that makes the case non-vacuous — a genuinely
-  // different row order coming out of the builder.
+  // different row order coming out of the bridge.
   expect_same_edge_set(plain_edges, closure_reference_edges(),
                        "listed presentation yields the reference edge set");
   expect_same_edge_set(shuffled_edges, closure_reference_edges(),
@@ -779,6 +807,27 @@ void test_bridge_graph_order_shuffle_invariance() {
   expect_true(e_plain > 0.0, "the stub energy must be non-trivial");
   expect_near(e_shuffled, e_plain, 1e-12,
               "a scatter-reduced energy must not depend on edge order");
+}
+
+void test_bridge_graph_atoms_is_staged_nall() {
+  GraphBridge graph(kCutoff, kCpu, /*ghost_centres=*/true);
+
+  // Before any `stage` there is no atom count a caller's `nall` could equal:
+  // -1 is what lets "never staged" and "staged for another count" be refused
+  // by one comparison.
+  expect_int(graph.atoms(), -1, "atoms() before the first stage");
+  expect_int(graph.capacity(), 0, "capacity() before the first stage");
+
+  SyntheticSystem four;
+  graph.stage(four.view());
+  expect_int(graph.atoms(), kNall, "atoms() is the staged nall");
+
+  // The count is the VIEW's nall — locals and ghosts — and not the number of
+  // centres or of atoms the list happens to mention: here two centres out of
+  // five atoms.
+  ClosureSystem five({0, 1}, /*gnum=*/0);
+  graph.stage(five.view());
+  expect_int(graph.atoms(), kClosureNall, "atoms() follows a restage");
 }
 
 // ---- reverse comm ----------------------------------------------------------
@@ -854,17 +903,18 @@ const std::map<std::string, TestFn>& registry() {
   static const std::map<std::string, TestFn> r = {
       {"bridge_graph_edge_convention", test_bridge_graph_edge_convention},
       {"bridge_graph_cutoff_refilter", test_bridge_graph_cutoff_refilter},
-      {"bridge_graph_drops_beyond_n_graph",
-       test_bridge_graph_drops_beyond_n_graph},
+      {"bridge_graph_pairs_follow_positions",
+       test_bridge_graph_pairs_follow_positions},
       {"bridge_graph_applies_neigh_mask", test_bridge_graph_applies_neigh_mask},
       {"bridge_graph_empty_neighbor_list",
        test_bridge_graph_empty_neighbor_list},
-      {"bridge_graph_reuses_buffers_across_calls",
-       test_bridge_graph_reuses_buffers_across_calls},
-      {"bridge_graph_rejects_n_graph_over_nall",
-       test_bridge_graph_rejects_n_graph_over_nall},
-      {"bridge_graph_folds_self_images", test_bridge_graph_folds_self_images},
+      {"bridge_graph_restage_replaces_list",
+       test_bridge_graph_restage_replaces_list},
+      {"bridge_graph_atoms_is_staged_nall",
+       test_bridge_graph_atoms_is_staged_nall},
       {"bridge_graph_ghost_closure", test_bridge_graph_ghost_closure},
+      {"bridge_graph_local_centres_reverse_ghost_crossings",
+       test_bridge_graph_local_centres_reverse_ghost_crossings},
       {"bridge_graph_order_shuffle_invariance",
        test_bridge_graph_order_shuffle_invariance},
       {"bridge_comm_pack_reverse_layout", test_bridge_comm_pack_reverse_layout},

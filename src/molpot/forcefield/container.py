@@ -161,8 +161,17 @@ class TypeAssignment:
         angle_labels: Label of every angle type (``a1``…).
         proper_type: Class of every proper torsion of ``system["propers"]``.
         proper_labels: Label of every proper type (``d1``…, for *dihedral*).
+        improper_type: Class of every improper of ``system["impropers"]``.
+        improper_labels: Label of every improper type (``i1``…).
+        improper_atoms: Every improper's four atoms **in molrs's stored order**
+            for the field's improper style — the order the data file lists and
+            ``realize`` types them in (see :meth:`ForceField._molrs_impropers`).
 
-    This Class-I assignment covers atoms, bonds, angles and proper torsions.
+    Impropers are typed in the forms that state them: molrs's ``improper:cvff``
+    (centre first) and ``improper:periodic`` (AMBER's order, centre third). molnex stores an
+    improper centre first and its own periodic kernel prices the dihedral
+    ``(i, centre, j, k)``, so the two orders differ and the stored rows are not
+    what a file may list — hence ``improper_atoms``.
     """
 
     atom_type: tuple[int, ...]
@@ -174,6 +183,9 @@ class TypeAssignment:
     angle_labels: tuple[str, ...] = ()
     proper_type: tuple[int, ...] = ()
     proper_labels: tuple[str, ...] = ()
+    improper_type: tuple[int, ...] = ()
+    improper_labels: tuple[str, ...] = ()
+    improper_atoms: tuple[tuple[int, int, int, int], ...] = ()
 
 
 def _optional_float(value: float | str | None) -> float | None:
@@ -606,8 +618,8 @@ class ForceField(MolpyForceField):
         del frame
         return Potentials(self, **kwargs)
 
-    def neighbor_list(self, *, pbc: bool = False, max_num_pairs: int = 512) -> NeighborList:
-        """The :class:`~molix.data.NeighborList` this field is priced against (F21).
+    def neighbor_list(self, *, pbc: bool = False, max_pairs: int | None = None) -> NeighborList:
+        """The :class:`~molix.neighbor.NeighborList` this field is priced against (F21).
 
         Since ``composable-a0-03b`` molpot consumes a placed ``pairs`` namespace
         and never enumerates one: the live pair set of every nonbonded term *is*
@@ -645,16 +657,13 @@ class ForceField(MolpyForceField):
         ``3 × smearing`` real-space split — or the moment the truncation is,
         ``def_pairstyle("coulomb", cutoff=…)``.
 
-        ``symmetry`` is not an argument, because only one value of it is alive:
-        :meth:`Potentials._placed_pairs` prices the ``source < target`` half of
-        a bidirectional list, and ``NeighborList(symmetry=False)`` emits the
-        *other* half, which every pair term multiplies by an all-false mask —
-        an energy of exactly zero, refused at
-        :meth:`Potentials.bind_topology` since ``composable-a0-03b`` rather
-        than run (ledger finding **F22**). So the list handed out here is
-        always full bidirectional.
+        ``half`` is not an argument: :meth:`Potentials._placed_pairs` prices the
+        ``source < target`` rows of whatever list the batch carries, which a
+        full bidirectional list holds for every pair (ledger finding **F22**),
+        and a model sharing the batch reads both directions. So the list handed
+        out here is always full bidirectional.
 
-        ``pbc`` and ``max_num_pairs`` are properties of the *data*, not of the
+        ``pbc`` and ``max_pairs`` are properties of the *data*, not of the
         model: the same parameters price an isolated molecule and a periodic
         box, and the pair buffer is sized by the systems being batched. They are
         forwarded so a caller never has to rebuild the list by hand to change
@@ -662,8 +671,8 @@ class ForceField(MolpyForceField):
         its force field does not run at.
 
         **What this list does not carry.**
-        :meth:`molix.data.NeighborList.execute` writes ``edges.pair_index``,
-        ``edges.pair_diff`` and ``edges.pair_dist`` — no ``edges.shifts``, the
+        :meth:`molix.neighbor.NeighborList.execute` writes ``pairs.pair_index``,
+        ``pairs.pair_diff`` and ``pairs.pair_dist`` — no ``pairs.shifts``, the
         per-pair lattice remainder in Å. Energies and forces are exact without
         it, but :meth:`Potentials.energy` refuses a batch under a strain
         variable (a virial) that has none, because the remainder it would
@@ -673,15 +682,15 @@ class ForceField(MolpyForceField):
 
         Args:
             pbc: Whether the batched systems are periodic — both the boundary
-                the list itself applies (minimum image against ``graphs.cell``
-                ``(B, 3, 3)`` in Å) and the statement of which Coulomb term the
-                model will run.
-            max_num_pairs: Half-pair buffer the C++ kernel is given, a count
-                rather than a length; the list grows it to ``N(N-1)/2`` when a
-                system needs more.
+                the list itself applies (every image within the radius, against
+                ``graphs.cell`` ``(B, 3, 3)`` in Å) and the statement of which
+                Coulomb term the model will run.
+            max_pairs: Rows the search is first sized for, a cost hint only
+                (:class:`molix.neighbor.NeighborList`); ``None`` sizes it on the
+                first batch.
 
         Returns:
-            The list, at ``cutoff`` in Å and ``symmetry=True``, ready to mount
+            The list, at ``cutoff`` in Å, full bidirectional, ready to mount
             as a :class:`~molix.data.task.BatchTask` (``DataModule(...,
             batch_tasks=[ff.neighbor_list(), TotalCharge()])``) or to
             ``execute`` on a batch at a collate site that bypasses one.
@@ -698,7 +707,7 @@ class ForceField(MolpyForceField):
         References:
             ``.claude/notes/composable-potentials.md`` — findings **F21** (the
             scripts that built lists at a radius their field did not run at),
-            **F22** (why ``symmetry=False`` reads as dead) and **F13** (the
+            **F22** (which orientation is priced) and **F13** (the
             missing ``shifts`` and the virial).
         """
         method = self._nonbonded_method_record()
@@ -738,12 +747,7 @@ class ForceField(MolpyForceField):
                     "build the list at that radius"
                 )
             raise ValueError("no pair style declared: nothing to price")
-        return NeighborList(
-            cutoff=max(radii),
-            max_num_pairs=max_num_pairs,
-            pbc=pbc,
-            symmetry=True,
-        )
+        return NeighborList(max(radii), pbc=pbc, max_pairs=max_pairs)
 
     def assign_types(
         self,
@@ -778,7 +782,13 @@ class ForceField(MolpyForceField):
         assignment (:attr:`TypeAssignment.atom_charges`), because the data file
         has to state the same ones it typed the atoms by — see that attribute.
 
-        This Class-I path does not type impropers.
+        **Impropers** are keyed like the other bonded classes — their ordered
+        atom types plus :meth:`_improper_params` — and labelled ``i1``… They
+        carry parameters under ``improper:periodic`` (one cosine term per row)
+        and ``improper:cvff``, the forms molpy registers and its LAMMPS and
+        OpenMM writers state keyed on
+        their atoms in molrs's order (:meth:`_molrs_impropers`); any other
+        improper table is typed by atom types alone, realized as nothing.
 
         Args:
             system: Post-collate nested batch, read through its typed view
@@ -790,8 +800,8 @@ class ForceField(MolpyForceField):
                 table is filled, and the bonded namespaces ``bonds`` /
                 ``angles`` / ``propers`` (:meth:`_arity`, which takes the
                 collate's ``bonds.bond_index`` COO as readily as ``atomi`` …
-                ``atoml`` columns). An ``impropers`` namespace is not read
-                (above).
+                ``atoml`` columns), and ``impropers`` (``atomi`` … ``atoml``,
+                the centre first).
             masses: Per-atom mass in amu ``(N,)``. Default: ``12.011`` amu — the
                 mass of carbon — for every atom. Mass is part of the atom key, so
                 the default collapses a mixed system onto fewer types than it
@@ -835,6 +845,10 @@ class ForceField(MolpyForceField):
         proper_type, n_proper_types = _condense(
             _bonded_keys(atom_type, propers, self._proper_params(len(propers)))
         )
+        impropers = self._molrs_impropers(self._arity(frame, "impropers", 4))
+        improper_type, n_improper_types = _condense(
+            _bonded_keys(atom_type, impropers, self._improper_params(len(impropers)))
+        )
         return TypeAssignment(
             atom_type=atom_type,
             atom_labels=_type_labels("t", n_atom_types),
@@ -845,6 +859,9 @@ class ForceField(MolpyForceField):
             angle_labels=_type_labels("a", n_angle_types),
             proper_type=proper_type,
             proper_labels=_type_labels("d", n_proper_types),
+            improper_type=improper_type,
+            improper_labels=_type_labels("i", n_improper_types),
+            improper_atoms=tuple(impropers),
         )
 
     def realize(
@@ -921,6 +938,7 @@ class ForceField(MolpyForceField):
         self._realize_bonds(frame, atom_types, types)
         self._realize_angles(frame, atom_types, types)
         self._realize_propers(frame, atom_types, types)
+        self._realize_impropers(frame, atom_types, types)
         if pairs:
             self._realize_pairs(atom_types, atom_reps)
         return self
@@ -946,6 +964,11 @@ class ForceField(MolpyForceField):
         impropers_harmonic = None
         ip = self.params("impropers")
         if ip is not None:
+            if "sign" in ip:
+                raise ValueError(
+                    "improper:cvff has no PotentialIR bag (its dihedral is (c, i, j, k), not "
+                    "the periodic bag's (i, c, j, k)); the molpy writers state it"
+                )
             if "chi0" in ip:
                 impropers_harmonic = ImproperHarmonicBag(k=ip["k"], chi0=ip["chi0"])
             elif "periodicity" in ip:
@@ -1302,6 +1325,80 @@ class ForceField(MolpyForceField):
             out.append(terms)
         return out
 
+    def _improper_form(self) -> str | None:
+        """``"periodic"`` / ``"cvff"`` when the declared style has its table, else ``None``."""
+        ip = self.params("impropers")
+        style = self.improper_style()
+        if ip is None:
+            return None
+        if style == "periodic" and "phase" in ip:
+            return "periodic"
+        if style == "cvff" and "sign" in ip:
+            return "cvff"
+        return None
+
+    def _molrs_impropers(self, impropers: list[tuple[int, ...]]) -> list[tuple[int, int, int, int]]:
+        """molnex's centre-first improper rows in the stored order molrs prices.
+
+        Both molrs forms price the dihedral of the stored order. ``cvff`` is
+        stored centre first, as molnex stores it, and molnex's cvff kernel
+        (:class:`~molpot.potentials.improper.ImproperCvff`) prices the same
+        dihedral ``(c, i, j, k)``: the rows pass through. molnex's *periodic*
+        kernel (:class:`~molpot.potentials.impropers.ImproperPeriodic`) prices
+        ``(i, c, j, k)``, which is no centre-first dihedral; molrs's
+        ``improper:periodic`` is AMBER's order, centre third, and ``(k, j, c,
+        i)`` — the same dihedral read backwards, which has the same angle — is
+        that order. Writing the stored ``(c, i, j, k)`` there, as the exporters
+        did until 2026-12-26, priced another angle in LAMMPS and made OpenMM
+        take ``j`` for the centre.
+        """
+        if self._improper_form() == "periodic":
+            return [(k, j, c, i) for c, i, j, k in impropers]
+        return [(c, i, j, k) for c, i, j, k in impropers]
+
+    def _improper_params(self, count: int) -> list[dict[str, float]]:
+        """``ImproperStyle.def_type`` parameters of every improper.
+
+        In molrs's spelling: ``improper:periodic`` ``k`` (kcal/mol),
+        ``periodicity`` and ``phase`` in **degrees** (the table holds radians),
+        one cosine term per improper; ``improper:cvff`` ``k`` (kcal/mol),
+        ``sign`` (±1) and ``periodicity``. Empty mappings (nothing realized, as
+        for the other bonded classes) when the field declares neither form with
+        its table.
+
+        Raises:
+            ValueError: A periodic table with more than one cosine term per row:
+                molpy's ``improper:periodic`` is one term per type, and dropping
+                the others would be a deck without their energy.
+        """
+        ip = self.params("impropers")
+        form = self._improper_form()
+        if form is None or ip is None:
+            return [{} for _ in range(count)]
+        if form == "cvff":
+            return [
+                {
+                    "k": float(ip["k"][n].item()),
+                    "sign": float(ip["sign"][n].item()),
+                    "periodicity": float(ip["periodicity"][n].item()),
+                }
+                for n in range(count)
+            ]
+        bag = ImproperPeriodicBag(k=ip["k"], periodicity=ip["periodicity"], phase=ip["phase"])
+        if bag.k.shape[1] != 1:
+            raise ValueError(
+                f"improper:periodic carries {bag.k.shape[1]} cosine terms per row; "
+                "molpy's improper:periodic is one term per type"
+            )
+        return [
+            {
+                "k": float(bag.k[n, 0].item()),
+                "periodicity": float(bag.periodicity[n, 0].item()),
+                "phase": math.degrees(float(bag.phase[n, 0].item())),
+            }
+            for n in range(count)
+        ]
+
     def _realize_bonds(
         self, frame: TensorFrame, atom_types: list[Any], types: TypeAssignment
     ) -> None:
@@ -1378,6 +1475,30 @@ class ForceField(MolpyForceField):
                 **params[rep],
             )
 
+    def _realize_impropers(
+        self, frame: TensorFrame, atom_types: list[Any], types: TypeAssignment
+    ) -> None:
+        form = self._improper_form()
+        impropers = types.improper_atoms
+        if form is None or not impropers:
+            return
+        istyle = self.get_style("improper", form)
+        params = self._improper_params(len(impropers))
+        for label, rep in zip(
+            types.improper_labels,
+            _representatives(types.improper_type, len(types.improper_labels)),
+            strict=True,
+        ):
+            i, j, k, l = impropers[rep]
+            istyle.def_type(
+                label,
+                atom_types[types.atom_type[i]],
+                atom_types[types.atom_type[j]],
+                atom_types[types.atom_type[k]],
+                atom_types[types.atom_type[l]],
+                **params[rep],
+            )
+
     def _realize_pairs(self, atom_types: list[Any], atom_reps: Sequence[int]) -> None:
         if "lj/cut" not in self.pair_styles():
             return
@@ -1430,7 +1551,7 @@ class ForceField(MolpyForceField):
 
         Args:
             frame: The batch's typed view.
-            ns: The namespace — ``"bonds"``, ``"angles"`` or ``"propers"``.
+            ns: The namespace — ``"bonds"``, ``"angles"``, ``"propers"`` or ``"impropers"``.
             arity: How many atoms one interaction of that namespace spans.
 
         Returns:

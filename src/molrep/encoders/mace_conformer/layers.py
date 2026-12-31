@@ -1,7 +1,4 @@
-"""The readouts from MACE invariants onto the force-field heads' atom and bond features.
-
-Spec: ``.claude/specs/rondo-enc-02-mace.md`` §2.
-"""
+"""The readouts from MACE invariants onto the force-field heads' atom and bond features."""
 
 from __future__ import annotations
 

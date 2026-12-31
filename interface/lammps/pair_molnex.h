@@ -34,18 +34,16 @@
    std::exception and would otherwise be self-caught and re-labelled).
 
    Command:
-       pair_style molnex <model_dir> [name] [mode fold|ghost]
+       pair_style molnex <model_dir> [name]
        pair_coeff * * <Z_type1> <Z_type2> ... <Z_typeN>
 
    `name` is the artifact basename inside <model_dir> (default "model").
-   `mode` (default: fold on one rank, ghost otherwise) is how periodic
-   neighbours reach the model: `fold` evaluates the owned atoms only, each
-   periodic image folded onto its owner with the lattice translation as a pair
-   shift, and takes the virial from the model; `ghost` stages every ghost
-   within T * cutoff + skin as a node and takes the virial from LAMMPS'
-   virial_fdotr_compute. Edges are never sorted. The model returns energy,
-   forces, per-atom energy and its strain derivative. See
-   interface/lammps/README.md.
+   Periodic neighbours reach the model as ghost nodes: every ghost within
+   T * cutoff + skin is staged at its image coordinates, ghost forces go home
+   through the integrator's reverse comm, and the virial is LAMMPS'
+   virial_fdotr_compute. The engine's neighbour list is staged onto the
+   model's device when LAMMPS rebuilds it and cut to the model cutoff there
+   every step; edges are never sorted. See interface/lammps/README.md.
 */
 
 #ifdef PAIR_CLASS
@@ -61,7 +59,6 @@ PairStyle(molnex,PairMolnex);
 
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "bridge/lammps_view.h"
 #include "impls/contract_impl.h"
@@ -115,15 +112,6 @@ class PairMolnex : public Pair {
   // Assembling this aggregate is the whole of the facade's data handling: the
   // pointers go over the seam untouched, and no tensor is built on this side.
   molnex::lammps_bridge::LammpsView current_view() const;
-
-  // The folded mode (`pair_style ... mode fold`): fixed at pair_style.
-  bool fold_ = false;
-  // Rebuilt per step in the folded mode by fold_owners(): the owned atom each
-  // local or ghost atom is a copy of (the view's `owner`), and the scratch
-  // ID -> local table it is read from. Members so the storage is reused.
-  std::vector<int> owner_;
-  std::vector<int> local_of_tag_;
-  void fold_owners();
 
   virtual void allocate();
 

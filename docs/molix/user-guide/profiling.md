@@ -105,14 +105,14 @@ parameter.
 ## task.Profiler
 
 A *task* is one transform step: anything with an `execute(sample)` method (such
-as `molix.data.NeighborList`, or a `molix.data.BatchTask` over an
+as `molix.neighbor.NeighborList`, or a `molix.data.BatchTask` over an
 already-collated batch) or any plain callable. Dispatch is structural, and a
 task carrying a callable `fit` is fitted once over the whole source before
 timing starts. `task.Profiler` times `task.execute(...)` on its own, with no
 DataLoader, workers or collation in the picture.
 
 ```python
-from molix.data import NeighborList
+from molix.neighbor import NeighborList
 from molix.profiler import task
 from molix.profiler.mock import MockSource
 
@@ -491,7 +491,7 @@ where $E_\mathrm{total}$ is the number of edges and $N_\mathrm{total}$ the
 number of atoms, both summed over the whole dataset — or, on a
 `SubsetDataset`, over that split only, since a training subset must not peek at
 validation data. The ratio is dimensionless. With
-`NeighborList(symmetry=True)`, the default, the neighbour graph is fully
+`NeighborList(half=False)`, the default, the neighbour graph is fully
 bidirectional, so this ratio is the mean number of neighbours per atom, which is
 the normalisation constant MACE and Allegro divide their aggregated messages by.
 

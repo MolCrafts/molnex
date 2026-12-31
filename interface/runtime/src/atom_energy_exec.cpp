@@ -16,19 +16,19 @@ AtomEnergyExec::AtomEnergyExec(ModelArtifact& artifact, at::ScalarType dtype)
     : artifact_(&artifact), dtype_(dtype) {}
 
 AtomEnergyOutputs AtomEnergyExec::run(const at::Tensor& Z,
-                                      const at::Tensor& pos_f64,
+                                      const at::Tensor& pos,
                                       const at::Tensor& pair_index,
-                                      const at::Tensor& shifts_f64,
+                                      const at::Tensor& shifts,
                                       const at::Tensor& local_mask) {
-  // Positions and shifts arrive in fp64 so the coordinates are exactly the
-  // engine's; the one narrowing to the model dtype is here. `local_mask`
-  // stays bool: the multiplication against it is inside the packaged graph.
+  // The one narrowing to the model dtype and the one move to its device; both
+  // are no-ops for a tensor already there. `local_mask` stays bool: the
+  // multiplication against it is inside the packaged graph.
   const at::Device device = artifact_->device();
   const std::vector<at::Tensor> raw = artifact_->run({
       Z.to(device),
-      pos_f64.to(dtype_).to(device),
+      pos.to(dtype_).to(device),
       pair_index.to(device),
-      shifts_f64.to(dtype_).to(device),
+      shifts.to(dtype_).to(device),
       local_mask.to(device),
   });
 

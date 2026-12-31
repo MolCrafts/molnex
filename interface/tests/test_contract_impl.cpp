@@ -6,19 +6,23 @@
 //
 // Invariants:
 //
-//   1. NeighborNeeds always requests a full neighbour list and ghosts. The
-//      cutoff comes from the metadata.
+//   1. NeighborNeeds always requests a full neighbour list, at the metadata's
+//      cutoff. Ghost centres are requested only for a model deeper than one
+//      layer.
 //   2. compute() composes stage_nodes, GraphBridge, AtomEnergyExec and
 //      ForceScatter, and applies the energy factor once. A model length unit
 //      other than angstrom is refused at construction.
 //   3. n_graph is nall() (locals and ghosts). compute() requires init() first:
 //      newton on is checked there and re-checked in compute().
-//   4. The partition energy sums local atom energies only.
-//   5. needs_pair_reverse_comm is constantly false.
-//   6. pair_coeff tokens are parsed by full consumption.
-//   7. special_bonds that drop 1-2 / 1-3 / 1-4 pairs are refused on a molecular
+//   4. The neighbour list is staged when the view says the engine rebuilt it
+//      and only then; in between, the staged list is cut at the step's own
+//      positions. A step whose atom count is not the staged one is refused.
+//   5. The partition energy sums local atom energies only.
+//   6. needs_pair_reverse_comm is constantly false.
+//   7. pair_coeff tokens are parsed by full consumption.
+//   8. special_bonds that drop 1-2 / 1-3 / 1-4 pairs are refused on a molecular
 //      system.
-//   8. newton off is refused. The ghost cutoff must be >= T * cutoff + skin.
+//   9. newton off is refused. The ghost cutoff must be >= T * cutoff + skin.
 //      An unset ghost cutoff (0) means cutoff + skin, and that reading lives
 //      only in init().
 
@@ -48,7 +52,6 @@
 using molnex::lammps::ContractImpl;
 using molnex::lammps::CutoffGraphImpl;
 using molnex::lammps::EvalResult;
-using molnex::lammps::GraphMode;
 using molnex::lammps::LammpsRunEnv;
 using molnex::lammps::NeighborNeeds;
 using molnex::lammps_bridge::LammpsView;
@@ -158,11 +161,6 @@ constexpr double kScatteredForce[kNall][3] = {
 /// decomposability eagerly on the example system before tracing.)
 constexpr double kStubEnergy = 8.0;
 
-/// The strain derivative the stub returns, in MODEL units: symmetric, as the
-/// contract's, with six distinct entries so the Voigt order is checked.
-constexpr double kModelVirial[3][3] = {
-    {1.0, 2.0, 3.0}, {2.0, 4.0, 5.0}, {3.0, 5.0, 6.0}};
-
 /// Per-atom energies the stub returns, in MODEL units (eV), one per graph node.
 ///
 /// Distinct rather than constant, so `e_atom` cannot pass by carrying the right
@@ -186,17 +184,49 @@ constexpr double kGhostInclusiveETotal = 57.6513725;
 
 using EdgePair = std::pair<int, int>;
 
-/// Every surviving directed pair with n_graph == 4 (the ghost is a node).
+/// The local centres' in-cutoff rows with the ghost a node, in list order.
+/// This is the whole graph when the engine's list carries ghost centres (a
+/// model deeper than one layer), because the bridge then adds nothing to it.
 const std::vector<EdgePair> kEdgesAll = {
     {0, 1}, {1, 0}, {1, 2}, {2, 1}, {2, 3}};
-/// The same with n_graph == 3: the ghost is not a node, so (2,3) goes.
+/// The graph of a depth-1 model over the same atoms: its request has no ghost
+/// centres, so the bridge appends the one crossing row reversed, (3, 2).
+const std::vector<EdgePair> kEdgesGhost = {
+    {0, 1}, {1, 0}, {1, 2}, {2, 1}, {2, 3}, {3, 2}};
+/// With no ghost at all: three atoms, and (2,3) has no atom 3 to reach.
 const std::vector<EdgePair> kEdgesLocal = {{0, 1}, {1, 0}, {1, 2}, {2, 1}};
 
-/// Full neighbour lists as LAMMPS builds them at cutoff + skin: every atom
-/// lists every other one, so the model cutoff refilter is doing real work.
-std::vector<std::vector<int>> full_lists() {
-  return {{1, 2, 3}, {0, 2, 3}, {0, 1, 3}, {}};
+/// Neighbour lists as LAMMPS builds them at cutoff + skin: every atom lists
+/// every other one, so the model cutoff filter is doing real work.
+///
+/// \param nall  Atoms the lists may name. LAMMPS never lists an index at or
+///              past nall, and the bridge relies on that: a fixture with no
+///              ghost must not mention atom 3.
+std::vector<std::vector<int>> full_lists(int nall) {
+  if (nall == kNall) return {{1, 2, 3}, {0, 2, 3}, {0, 1, 3}, {}};
+  return {{1, 2}, {0, 2}, {0, 1}, {}};
 }
+
+// The same four atoms one step later: atom 2 has moved from (2.0, 0.8, 1.0)
+// to (1.0, 0.8, 0.0). Squared distances against cutsq = 4.0:
+//     0-1  1.00 in | 0-2  1.64 in  | 0-3 10.64 out
+//     1-2  0.16 in | 1-3  6.76 out | 2-3  5.00 out
+constexpr double kMovedAtom2[3] = {1.0, 0.8, 0.0};
+
+/// The list staged from full_lists(4) by a depth-1 model, cut at the moved
+/// positions: (0,2) and (2,0) have come inside, (2,3) and its reversal (3,2)
+/// have gone outside.
+const std::vector<EdgePair> kEdgesStagedMoved = {
+    {0, 1}, {0, 2}, {1, 0}, {1, 2}, {2, 0}, {2, 1}};
+
+/// A different list for the same atoms — atom 0 is no longer a centre — and
+/// what it yields at the moved positions: (1,2) and (2,1) inside, (1,3) and
+/// (2,3) outside, so no reversed row survives either.
+std::vector<std::vector<int>> sparse_lists() {
+  return {{}, {2, 3}, {1, 3}, {}};
+}
+const std::vector<int> kSparseCentres = {1, 2};
+const std::vector<EdgePair> kEdgesSparseMoved = {{1, 2}, {2, 1}};
 
 /// The storage a synthetic LammpsView borrows: atom arrays plus neighbour
 /// spans.
@@ -215,11 +245,7 @@ class SyntheticSystem {
   ///                is locked in test_bridge_graph.cpp, where the geometry is
   ///                built for it.
   explicit SyntheticSystem(int nghost, int gnum = 0)
-      : type_(kType),
-        jlists_(full_lists()),
-        ilist_({0, 1, 2}),
-        nghost_(nghost),
-        gnum_(gnum) {
+      : type_(kType), nghost_(nghost), gnum_(gnum) {
     for (int i = 0; i < kNall; ++i) {
       coords_.push_back({kCoord[i][0], kCoord[i][1], kCoord[i][2]});
       forces_.push_back(
@@ -228,17 +254,20 @@ class SyntheticSystem {
     for (int i = 0; i < kNall; ++i) {
       x_rows_.push_back(coords_[static_cast<std::size_t>(i)].data());
       f_rows_.push_back(forces_[static_cast<std::size_t>(i)].data());
-      numneigh_.push_back(
-          static_cast<int>(jlists_[static_cast<std::size_t>(i)].size()));
-      firstneigh_.push_back(jlists_[static_cast<std::size_t>(i)].data());
     }
+    set_neighbors(full_lists(kNlocal + nghost), {0, 1, 2});
   }
 
   SyntheticSystem(const SyntheticSystem&) = delete;
   SyntheticSystem& operator=(const SyntheticSystem&) = delete;
 
   /// A view borrowing this fixture's arrays; valid while the fixture lives.
-  LammpsView view() {
+  ///
+  /// \param rebuilt  What the facade reads off `neighbor->ago == 0`: whether
+  ///                 the engine rebuilt its list for this call. Stated at every
+  ///                 call site, because it is the one input that decides
+  ///                 whether the impl restages.
+  LammpsView view(bool rebuilt) {
     return LammpsView{x_rows_.data(),
                       f_rows_.data(),
                       type_.data(),
@@ -250,11 +279,29 @@ class SyntheticSystem {
                       static_cast<int>(ilist_.size()) - gnum_,
                       gnum_,
                       kNeighMask,
-                      owner_.empty() ? nullptr : owner_.data()};
+                      rebuilt};
   }
 
-  /// Declare which owned atom each atom copies (folded mode), `(nall,)`.
-  void set_owner(std::vector<int> owner) { owner_ = std::move(owner); }
+  /// Replace the neighbour list, as an engine rebuild does.
+  ///
+  /// \param jlists  One neighbour list per atom, indexed by local index.
+  /// \param ilist   The centres, in presentation order.
+  void set_neighbors(std::vector<std::vector<int>> jlists,
+                     std::vector<int> ilist) {
+    jlists_ = std::move(jlists);
+    ilist_ = std::move(ilist);
+    numneigh_.clear();
+    firstneigh_.clear();
+    for (const std::vector<int>& jlist : jlists_) {
+      numneigh_.push_back(static_cast<int>(jlist.size()));
+      firstneigh_.push_back(jlist.data());
+    }
+  }
+
+  /// Move atom `i` in place, as an integration step does.
+  void set_position(int i, const double xyz[3]) {
+    coords_[static_cast<std::size_t>(i)] = {xyz[0], xyz[1], xyz[2]};
+  }
 
   /// Current value of f[i][k] — what the component under test wrote.
   double force(int i, int k) const {
@@ -273,7 +320,6 @@ class SyntheticSystem {
   std::vector<const int*> firstneigh_;
   int nghost_;
   int gnum_;
-  std::vector<int> owner_;
 };
 
 // ---- the injected stub artifact ---------------------------------------------
@@ -308,11 +354,11 @@ class StubArtifact : public ModelArtifact {
     at::Tensor atom_energy = at::zeros({n}, opts);
     auto ea = atom_energy.accessor<double, 1>();
     for (int64_t i = 0; i < n; ++i) ea[i] = kModelAtomEnergy[i];
-    at::Tensor virial = at::zeros({3, 3}, opts);
-    auto va = virial.accessor<double, 2>();
-    for (int a = 0; a < 3; ++a)
-      for (int b = 0; b < 3; ++b) va[a][b] = kModelVirial[a][b];
-    return {at::full({1}, kStubEnergy, opts), forces, atom_energy, virial};
+    // The contract's fourth output. Nothing downstream of the execution reads
+    // it — the pair style's virial is LAMMPS' own force-times-position sum —
+    // so it is present, shaped, and zero.
+    return {at::full({1}, kStubEnergy, opts), forces, atom_energy,
+            at::zeros({3, 3}, opts)};
   }
 
   at::Device device() const override { return at::Device(at::kCPU); }
@@ -338,12 +384,11 @@ struct ImplUnderTest {
   StubArtifact* exec;  ///< The probe; owned by `stub`.
 };
 
-ImplUnderTest impl_over(const Metadata& meta,
-                        GraphMode mode = GraphMode::kGhost) {
+ImplUnderTest impl_over(const Metadata& meta) {
   auto stub = std::make_unique<StubArtifact>();
   StubArtifact* probe = stub.get();
   auto impl = std::make_unique<CutoffGraphImpl>(
-      meta, kEnergyConv, AtomEnergyExec(*stub, meta.dtype), mode);
+      meta, kEnergyConv, AtomEnergyExec(*stub, meta.dtype));
   return ImplUnderTest{std::move(stub), std::move(impl), probe};
 }
 
@@ -373,20 +418,20 @@ constexpr double kSkin = 2.0;
 constexpr double kGhostCutoffUnset = 0.0;
 
 /// A run environment with the specials that keep every bonded neighbour.
-LammpsRunEnv env_with(int newton_pair, int nprocs, int molecular,
+LammpsRunEnv env_with(int newton_pair, int molecular,
                       const double* special_lj = kSpecialKept,
                       const double* special_coul = kSpecialKept,
                       double ghost_cutoff = kGhostCutoffUnset,
                       double skin = kSkin) {
-  return LammpsRunEnv{newton_pair,  nprocs,       molecular, special_lj,
+  return LammpsRunEnv{newton_pair,  molecular,    special_lj,
                       special_coul, ghost_cutoff, skin};
 }
 
-/// Newton on, several ranks. init() refuses newton off: the integrator's
+/// The run init() accepts for a depth-1 model: newton on (the integrator's
 /// global reverse comm only runs under newton, and it is the sole reducer of
-/// ghost forces.
-LammpsRunEnv pbc_env() {
-  return env_with(/*newton_pair=*/1, /*nprocs=*/2, /*molecular=*/0);
+/// ghost forces), no bond topology, the default ghost cutoff.
+LammpsRunEnv accepted_env() {
+  return env_with(/*newton_pair=*/1, /*molecular=*/0);
 }
 
 /// Require the recorded edge tensor to be exactly `want`.
@@ -420,21 +465,14 @@ void expect_force_row(const SyntheticSystem& sys, int i, bool scattered,
 
 // ---- needs -----------------------------------------------------------------
 
-void test_impl_needs_matches_legacy_request() {
+void test_impl_needs_request_table() {
   const ImplUnderTest under = impl_over(model_metadata());
   const NeighborNeeds needs = under.impl->needs();
 
-  // Value for value, the request pair_molnex.cpp made before the refactor:
-  // REQ_FULL (cpp:265), comm_reverse / comm_reverse_off = 3 (cpp:56-57) and the
-  // cutoff init_one() reported (cpp:256).
   expect_true(needs.full, "a many-body model needs the FULL neighbour list");
   expect_near(needs.cutoff, kCutoff, 1e-12, "needs.cutoff is the meta cutoff");
   expect_int(needs.comm_reverse, 3, "reverse comm packs fx, fy, fz");
   expect_int(needs.comm_reverse_off, 3, "newton-off variant packs the same 3");
-
-  // Ghost centres are always requested so the edge set can close. A system
-  // with no ghosts makes the request a no-op.
-  expect_true(needs.ghost, "the pair style always requests ghost neighbours");
 
   // The cutoff is READ from the metadata, not a constant of the impl: a second
   // export with a different cutoff must report it.
@@ -443,7 +481,17 @@ void test_impl_needs_matches_legacy_request() {
   expect_near(impl_over(wide).impl->needs().cutoff, 5.5, 1e-12,
               "needs.cutoff follows the metadata");
 
-  // needs() carries no predicate: the single-rank constraint is executed by
+  // Ghost centres follow the model's depth. A one-layer model's local atom
+  // energies depend on pairs with a local endpoint only, and the local centres
+  // list every one of those; from two layers on, a message has to cross the
+  // ghost shell and only a ghost centre carries it.
+  expect_true(!needs.ghost, "depth 1 requests no ghost centres");
+  Metadata two_layer = model_metadata();
+  two_layer.receptive_field_layers = 2;
+  expect_true(impl_over(two_layer).impl->needs().ghost,
+              "depth 2 requests ghost centres");
+
+  // needs() carries no predicate: every run-level constraint is executed by
   // init(), never handed to the facade to interpret (ac-002). That is a
   // compile-time fact about the struct — there is no field to read here.
 }
@@ -454,12 +502,12 @@ void test_impl_compute_composes_pipeline() {
   SyntheticSystem sys(/*nghost=*/0);
   ImplUnderTest under = impl_over(model_metadata());
   under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-  under.impl->init(env_with(/*newton_pair=*/1, /*nprocs=*/1, /*molecular=*/0));
+  under.impl->init(accepted_env());
 
-  const EvalResult result = under.impl->compute(sys.view());
+  const EvalResult result = under.impl->compute(sys.view(/*rebuilt=*/true));
 
   // (1) stage_nodes ran: Z came through the SpeciesMap the tokens built, and
-  // pos is the fp64 coordinates as LAMMPS holds them.
+  // pos is the coordinates as LAMMPS holds them, in the model's dtype.
   expect_int(under.exec->calls, 1, "the impl must run the model exactly once");
   expect_int(under.exec->Z_seen.size(0), kNlocal, "one Z per graph node");
   const auto za = under.exec->Z_seen.accessor<int64_t, 1>();
@@ -468,16 +516,28 @@ void test_impl_compute_composes_pipeline() {
                "Z[" + std::to_string(i) + "] is the mapped atomic number");
   }
   expect_true(under.exec->pos_seen.scalar_type() == at::kDouble,
-              "positions reach the model in fp64; the model-dtype cast is the "
-              "execution site's own business");
+              "positions reach an fp64 model in fp64");
   expect_near(under.exec->pos_seen.accessor<double, 2>()[1][0], kCoord[1][0],
               0.0, "pos[1][0] is LAMMPS' own coordinate");
 
-  // (2) GraphBridge ran, with the cutoff refilter. The builder keeps
-  // neighbour-list order, and this fixture's lists are already in
+  // (2) GraphBridge ran: the list was staged and cut to the model cutoff. The
+  // bridge keeps neighbour-list order, and this fixture's lists are already in
   // (source, target) order. A shuffled list is covered in
   // test_bridge_graph.cpp.
   expect_edges(under.exec->edges_seen, kEdgesLocal, "composed pair_index");
+
+  // Every node is at its own coordinates — a ghost is a node, not an image to
+  // be shifted — so the shifts are zero, one row per pair, in the model's
+  // dtype.
+  expect_true(under.exec->shifts_seen.scalar_type() == at::kDouble,
+              "shifts are in the model's dtype");
+  expect_int(under.exec->shifts_seen.dim(), 2, "shifts must be 2-D");
+  expect_int(under.exec->shifts_seen.size(0),
+             static_cast<long long>(kEdgesLocal.size()),
+             "one shift row per pair the model receives");
+  expect_int(under.exec->shifts_seen.size(1), 3, "shifts must be (E, 3)");
+  expect_near(under.exec->shifts_seen.abs().sum().item<double>(), 0.0, 0.0,
+              "every shift is zero");
 
   // (3) The energy is the sum of the LOCAL atom energies, times the factor,
   // ONCE: (0.25 + 0.5 + 0.75) eV in a `real` run is 1.5 * 23.060549
@@ -512,15 +572,18 @@ void test_impl_compute_n_graph_with_ghost() {
   SyntheticSystem sys(/*nghost=*/1);
   ImplUnderTest under = impl_over(model_metadata());
   under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-  under.impl->init(pbc_env());
+  under.impl->init(accepted_env());
 
-  const EvalResult result = under.impl->compute(sys.view());
+  const EvalResult result = under.impl->compute(sys.view(/*rebuilt=*/true));
 
   expect_int(under.exec->Z_seen.size(0), kNall,
-             "a periodic export stages local + ghost nodes");
+             "local and ghost atoms are all graph nodes");
   expect_int(under.exec->Z_seen.accessor<int64_t, 1>()[3], kAtomZ[3],
              "the ghost's Z is mapped like any other atom");
-  expect_edges(under.exec->edges_seen, kEdgesAll, "ghost-inclusive pair_index");
+  // Depth 1: the request carried no ghost centres, so the bridge closes the
+  // edge set by reversing the crossing row — (2,3) arrives with (3,2).
+  expect_edges(under.exec->edges_seen, kEdgesGhost,
+               "ghost-inclusive pair_index");
 
   // EVERY row, ghost included, carries the converted model force — and that is
   // not an accident of the stub. The partition energy sums local atoms only,
@@ -536,6 +599,24 @@ void test_impl_compute_n_graph_with_ghost() {
   // three-atom sum even though four atoms were evaluated.
   expect_near(result.e_total, kExpectedETotal, 1e-12,
               "the partition energy is unchanged by the presence of a ghost");
+
+  // A two-layer model over the same view. Its request carries ghost centres,
+  // so the engine's list already holds a crossing pair from both ends and the
+  // bridge must add nothing: the rows are the list's own, with no reversed
+  // (3,2). needs().ghost and the bridge's closure are one decision made in two
+  // places; this is where a disagreement between them would show, as every
+  // crossing pair counted twice.
+  Metadata two_layer = model_metadata();
+  two_layer.receptive_field_layers = 2;
+  ImplUnderTest deep = impl_over(two_layer);
+  deep.impl->coeff(kCoeffTokens, /*ntypes=*/3);
+  // T * cutoff + skin = 2 * 2.0 + 2.0.
+  deep.impl->init(env_with(/*newton_pair=*/1, /*molecular=*/0, kSpecialKept,
+                           kSpecialKept, /*ghost_cutoff=*/6.0));
+  SyntheticSystem again(/*nghost=*/1);
+  (void)deep.impl->compute(again.view(/*rebuilt=*/true));
+  expect_edges(deep.exec->edges_seen, kEdgesAll,
+               "with ghost centres requested, no row is reversed");
 }
 
 void test_impl_reports_no_pair_reverse_comm() {
@@ -556,17 +637,9 @@ void test_impl_reports_no_pair_reverse_comm() {
     SyntheticSystem sys(/*nghost=*/0);
     ImplUnderTest under = impl_over(model_metadata());
     under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-    under.impl->init(
-        env_with(/*newton_pair=*/1, /*nprocs=*/1, /*molecular=*/0));
-    expect_true(!under.impl->compute(sys.view()).needs_pair_reverse_comm,
-                "nghost=0 -> no pair-level reverse comm");
-  }
-  {
-    SyntheticSystem sys(/*nghost=*/0);
-    ImplUnderTest under = impl_over(model_metadata());
-    under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-    under.impl->init(pbc_env());
-    expect_true(!under.impl->compute(sys.view()).needs_pair_reverse_comm,
+    under.impl->init(accepted_env());
+    expect_true(!under.impl->compute(sys.view(/*rebuilt=*/true))
+                     .needs_pair_reverse_comm,
                 "no ghost -> nothing to communicate");
   }
   {
@@ -574,8 +647,8 @@ void test_impl_reports_no_pair_reverse_comm() {
     SyntheticSystem sys(/*nghost=*/1);
     ImplUnderTest under = impl_over(model_metadata());
     under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-    under.impl->init(pbc_env());
-    const EvalResult result = under.impl->compute(sys.view());
+    under.impl->init(accepted_env());
+    const EvalResult result = under.impl->compute(sys.view(/*rebuilt=*/true));
     expect_true(!result.needs_pair_reverse_comm,
                 "ghosts present -> still false; the integrator's global "
                 "reverse comm owns the reduction");
@@ -598,9 +671,9 @@ void test_impl_energy_sums_locals_only() {
   SyntheticSystem sys(/*nghost=*/1);
   ImplUnderTest under = impl_over(model_metadata());
   under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-  under.impl->init(pbc_env());
+  under.impl->init(accepted_env());
 
-  const EvalResult result = under.impl->compute(sys.view());
+  const EvalResult result = under.impl->compute(sys.view(/*rebuilt=*/true));
 
   // Four atoms were evaluated ...
   expect_int(under.exec->Z_seen.size(0), kNall,
@@ -639,9 +712,9 @@ void test_impl_e_atom_locals_only() {
   SyntheticSystem sys(/*nghost=*/1);
   ImplUnderTest under = impl_over(model_metadata());
   under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-  under.impl->init(pbc_env());
+  under.impl->init(accepted_env());
 
-  const EvalResult result = under.impl->compute(sys.view());
+  const EvalResult result = under.impl->compute(sys.view(/*rebuilt=*/true));
 
   expect_true(result.e_atom.defined(), "e_atom must be a defined tensor");
   expect_true(result.e_atom.device().is_cpu(), "e_atom must be a CPU tensor");
@@ -671,8 +744,8 @@ void test_impl_e_atom_locals_only() {
 void test_impl_compute_reasserts_newton_invariant() {
   // The cheap re-assertion. It reads the value CutoffGraphImpl::init
   // snapshotted, so what it catches is an internal ordering fault — compute()
-  // reached on a periodic contract whose newton precondition was never
-  // validated — and NOT a LAMMPS-side change after init, which init_style
+  // reached with the newton precondition never validated — and NOT a
+  // LAMMPS-side change after init, which init_style
   // re-running at every run setup already covers.
   //
   // (a) init never ran at all.
@@ -680,9 +753,9 @@ void test_impl_compute_reasserts_newton_invariant() {
     SyntheticSystem sys(/*nghost=*/1);
     ImplUnderTest under = impl_over(model_metadata());
     under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-    const std::string msg =
-        expect_throws([&] { (void)under.impl->compute(sys.view()); },
-                      "periodic compute without a validated newton setting");
+    const std::string msg = expect_throws(
+        [&] { (void)under.impl->compute(sys.view(/*rebuilt=*/true)); },
+        "compute without a validated newton setting");
     expect_contains(msg, "newton", "the diagnostic must name newton");
     expect_int(under.exec->calls, 0,
                "the re-assertion must precede the model call — a half-applied "
@@ -700,12 +773,12 @@ void test_impl_compute_reasserts_newton_invariant() {
     under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
     (void)expect_throws(
         [&] {
-          under.impl->init(env_with(/*newton_pair=*/0, /*nprocs=*/2,
-                                    /*molecular=*/0));
+          under.impl->init(env_with(/*newton_pair=*/0, /*molecular=*/0));
         },
-        "init refuses newton off on a periodic contract");
-    (void)expect_throws([&] { (void)under.impl->compute(sys.view()); },
-                        "compute after a refused init");
+        "init refuses newton off");
+    (void)expect_throws(
+        [&] { (void)under.impl->compute(sys.view(/*rebuilt=*/true)); },
+        "compute after a refused init");
   }
 
   // (c) nghost == 0 does not skip the check. compute without init throws.
@@ -713,9 +786,9 @@ void test_impl_compute_reasserts_newton_invariant() {
     SyntheticSystem sys(/*nghost=*/0);
     ImplUnderTest under = impl_over(model_metadata());
     under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-    const std::string msg =
-        expect_throws([&] { (void)under.impl->compute(sys.view()); },
-                      "compute without init, no ghosts");
+    const std::string msg = expect_throws(
+        [&] { (void)under.impl->compute(sys.view(/*rebuilt=*/true)); },
+        "compute without init, no ghosts");
     expect_contains(msg, "newton", "the diagnostic must name newton");
   }
 }
@@ -754,8 +827,9 @@ void test_impl_coeff_rejects_trailing_garbage() {
   // And the impl is not half-configured afterwards: no SpeciesMap was built, so
   // a compute() cannot proceed on a partially parsed table.
   SyntheticSystem sys(/*nghost=*/0);
-  (void)expect_throws([&] { (void)under.impl->compute(sys.view()); },
-                      "compute after a rejected pair_coeff");
+  (void)expect_throws(
+      [&] { (void)under.impl->compute(sys.view(/*rebuilt=*/true)); },
+      "compute after a rejected pair_coeff");
 }
 
 void test_impl_coeff_rejects_empty_token() {
@@ -792,9 +866,8 @@ void test_impl_init_rejects_special_bonds_on_molecular() {
   // a mutilated graph — silently, with no diagnostic anywhere.
   const std::string lj = expect_throws(
       [&] {
-        under.impl->init(env_with(/*newton_pair=*/1, /*nprocs=*/1,
-                                  /*molecular=*/1, kSpecialDefault,
-                                  kSpecialKept));
+        under.impl->init(env_with(/*newton_pair=*/1, /*molecular=*/1,
+                                  kSpecialDefault, kSpecialKept));
       },
       "special_bonds lj excludes bonded neighbours");
   expect_contains(lj, "special_bonds lj/coul 1.0 1.0 1.0",
@@ -804,69 +877,46 @@ void test_impl_init_rejects_special_bonds_on_molecular() {
   constexpr double kScaledCoul[4] = {1.0, 1.0, 1.0, 0.5};
   const std::string coul = expect_throws(
       [&] {
-        under.impl->init(env_with(/*newton_pair=*/1, /*nprocs=*/1,
-                                  /*molecular=*/1, kSpecialKept, kScaledCoul));
+        under.impl->init(env_with(/*newton_pair=*/1, /*molecular=*/1,
+                                  kSpecialKept, kScaledCoul));
       },
       "special_bonds coul scales bonded neighbours");
   expect_contains(coul, "special_bonds lj/coul 1.0 1.0 1.0",
                   "the diagnostic must state the required setting");
 
   // A molecular system that keeps every pair is accepted.
-  under.impl->init(env_with(/*newton_pair=*/1, /*nprocs=*/1, /*molecular=*/1));
+  under.impl->init(env_with(/*newton_pair=*/1, /*molecular=*/1));
 
   // THE OTHER HALF, and the one that keeps the fix from breaking working runs:
   // atom_style atomic has no bonds, so there are no special pairs to exclude
   // and the very same coefficients must NOT throw. The aspirin parity case is
   // molecular == 0, so this pair of assertions is the ONLY coverage the
   // special_bonds fix has anywhere (spec ac-008).
-  under.impl->init(env_with(/*newton_pair=*/1, /*nprocs=*/1, /*molecular=*/0,
+  under.impl->init(env_with(/*newton_pair=*/1, /*molecular=*/0,
                             kSpecialDefault, kSpecialDefault));
 }
 
 void test_impl_init_rejects_newton_off() {
-  // THE TIGHTENING lammps-iface-04-facade deferred to this spec, and the
-  // precondition of EvalResult::needs_pair_reverse_comm's constant false.
+  // The precondition of EvalResult::needs_pair_reverse_comm's constant false.
   // Ghost forces are left in atom->f for Verlet::run to reduce, and that
   // reduction happens only `if (force->newton)`. With newton off, nothing
   // reduces them: every ghost's contribution is silently discarded and the
-  // owning rank integrates forces that are missing their periodic cross-terms.
+  // owning rank integrates forces that are missing their cross-terms. The
+  // refusal is unconditional — it does not look at whether this particular run
+  // has ghosts — and it offers no flag to turn the check off.
   ImplUnderTest under = impl_over(model_metadata());
 
   const std::string msg = expect_throws(
-      [&] {
-        under.impl->init(env_with(/*newton_pair=*/0, /*nprocs=*/2,
-                                  /*molecular=*/0));
-      },
-      "newton off on a periodic contract");
+      [&] { under.impl->init(env_with(/*newton_pair=*/0, /*molecular=*/0)); },
+      "newton off");
   expect_contains(msg, "newton on",
                   "the diagnostic must name the setting the user must change");
-
-  // Single rank does not make it safe: a periodic box has ghosts even on one
-  // rank, and they are reduced by the same global reverse comm.
-  (void)expect_throws(
-      [&] {
-        under.impl->init(env_with(/*newton_pair=*/0, /*nprocs=*/1,
-                                  /*molecular=*/0));
-      },
-      "newton off on a periodic contract, one rank");
-
-  // With newton on it is accepted, so the case is not passing by refusing every
-  // periodic run.
-  under.impl->init(env_with(/*newton_pair=*/1, /*nprocs=*/2, /*molecular=*/0));
-
-  // Newton off is refused on every system, including one rank and a run
-  // that happens to have no ghosts. The message names newton and does not
-  // offer a flag to turn the check off.
-  ImplUnderTest any = impl_over(model_metadata());
-  const std::string local = expect_throws(
-      [&] {
-        any.impl->init(env_with(/*newton_pair=*/0, /*nprocs=*/2,
-                                /*molecular=*/0));
-      },
-      "newton off is refused even when the system has no ghosts");
-  expect_contains(local, "newton on", "the diagnostic must require newton on");
-  expect_true(local.find("supports_pbc") == std::string::npos,
+  expect_true(msg.find("supports_pbc") == std::string::npos,
               "the diagnostic must not name a deleted capability flag");
+
+  // With newton on it is accepted, so the case is not passing by refusing
+  // every run.
+  under.impl->init(env_with(/*newton_pair=*/1, /*molecular=*/0));
 }
 
 void test_impl_init_rejects_insufficient_ghost_cutoff() {
@@ -881,7 +931,7 @@ void test_impl_init_rejects_insufficient_ghost_cutoff() {
   // Required: T * cutoff + skin = 3 * 2.0 + 2.0 = 8.0 A.
   // Default effective: cutoff + skin = 4.0 A.
   const std::string msg =
-      expect_throws([&] { under.impl->init(env_with(1, 1, 0)); },
+      expect_throws([&] { under.impl->init(env_with(1, 0)); },
                     "T = 3 under the default ghost cutoff");
   expect_contains(msg, "comm_modify cutoff",
                   "the diagnostic must give the command that fixes it");
@@ -892,18 +942,18 @@ void test_impl_init_rejects_insufficient_ghost_cutoff() {
   // rule is the threshold, not the presence of a comm_modify line.
   (void)expect_throws(
       [&] {
-        under.impl->init(env_with(1, 1, 0, kSpecialKept, kSpecialKept,
+        under.impl->init(env_with(1, 0, kSpecialKept, kSpecialKept,
                                   /*ghost_cutoff=*/7.9));
       },
       "a user ghost cutoff below the threshold");
 
   // Exactly at the threshold passes — the condition is >=, so a model is not
   // asked for a margin it does not need.
-  under.impl->init(env_with(1, 1, 0, kSpecialKept, kSpecialKept,
+  under.impl->init(env_with(1, 0, kSpecialKept, kSpecialKept,
                             /*ghost_cutoff=*/8.0));
   // And comfortably above it, which is what the diagnostic tells the user to
   // do.
-  under.impl->init(env_with(1, 1, 0, kSpecialKept, kSpecialKept,
+  under.impl->init(env_with(1, 0, kSpecialKept, kSpecialKept,
                             /*ghost_cutoff=*/12.0));
 
   // THE INTERPRETATION OF ZERO LIVES HERE AND NOWHERE ELSE. The facade passes
@@ -911,28 +961,20 @@ void test_impl_init_rejects_insufficient_ghost_cutoff() {
   // comm_modify; only this layer turns that into "the effective cutoff is
   // cutoff + skin". A zero read literally would compare 0.0 against 8.0 and
   // refuse for the wrong reason — and, worse, would refuse a T == 1 model too.
-  // Periodic, so the check is actually reached: on a non-periodic contract it
-  // does not run at all and this would assert nothing.
   // T == 1 meets the default exactly: required 1 * 2 + 2 = 4, effective 4.
-  impl_over(model_metadata()).impl->init(env_with(1, 1, 0));
+  impl_over(model_metadata()).impl->init(env_with(1, 0));
 
   // A larger cutoff scales both sides and still passes: 5.5 + 2 == 1 * 5.5 + 2.
   Metadata wide = model_metadata();
   wide.cutoff = 5.5;
-  impl_over(wide).impl->init(env_with(1, 1, 0));
+  impl_over(wide).impl->init(env_with(1, 0));
 
   // T == 2 does not pass on the default (required 6, effective 4).
   Metadata two_layer = model_metadata();
   two_layer.receptive_field_layers = 2;
   (void)expect_throws(
-      [&] { impl_over(two_layer).impl->init(env_with(1, 1, 0)); },
+      [&] { impl_over(two_layer).impl->init(env_with(1, 0)); },
       "T = 2 under the default ghost cutoff");
-
-  // Unset ghost cutoff is the literal 0, read as cutoff + skin, and a T == 1
-  // model passes that reading.
-  ImplUnderTest shallow = impl_over(model_metadata());
-  shallow.impl->init(env_with(1, 1, 0, kSpecialKept, kSpecialKept,
-                              /*ghost_cutoff=*/kGhostCutoffUnset));
 }
 
 // ---- reverse comm ----------------------------------------------------------
@@ -951,8 +993,10 @@ void test_impl_reverse_comm_forwards() {
   std::vector<double> via_free(8, kSentinel);
 
   const int m_impl =
-      under.impl->pack_reverse(through_impl.view(), 2, 1, via_impl.data());
-  const int m_free = pack_reverse_forces(direct.view(), 2, 1, via_free.data());
+      under.impl->pack_reverse(through_impl.view(/*rebuilt=*/false), 2, 1,
+                               via_impl.data());
+  const int m_free = pack_reverse_forces(direct.view(/*rebuilt=*/false), 2, 1,
+                                         via_free.data());
 
   expect_int(m_impl, m_free,
              "pack_reverse returns what the free function does");
@@ -963,8 +1007,10 @@ void test_impl_reverse_comm_forwards() {
 
   const std::vector<int> list = {3, 0};
   const std::vector<double> buf = {0.25, -0.5, 1.0, -2.0, 0.125, 4.0};
-  under.impl->unpack_reverse(through_impl.view(), 2, list.data(), buf.data());
-  unpack_reverse_forces(direct.view(), 2, list.data(), buf.data());
+  under.impl->unpack_reverse(through_impl.view(/*rebuilt=*/false), 2,
+                             list.data(), buf.data());
+  unpack_reverse_forces(direct.view(/*rebuilt=*/false), 2, list.data(),
+                        buf.data());
 
   for (int i = 0; i < kNall; ++i) {
     for (int k = 0; k < 3; ++k) {
@@ -980,94 +1026,88 @@ void test_impl_reverse_comm_forwards() {
               "f[3][0] += buf[0]");
 }
 
-// ---- folded mode ------------------------------------------------------------
+// ---- staging across steps ---------------------------------------------------
 
-void test_impl_fold_requests_no_ghost_centres() {
-  const ImplUnderTest under = impl_over(model_metadata(), GraphMode::kFold);
-  const NeighborNeeds needs = under.impl->needs();
-  expect_true(needs.full, "the folded mode still needs the full list");
-  expect_true(!needs.ghost,
-              "every folded pair is reached from an owned centre: no "
-              "REQ_GHOST");
-}
-
-void test_impl_fold_refuses_several_ranks() {
-  ImplUnderTest under = impl_over(model_metadata(), GraphMode::kFold);
-  under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-  const std::string msg = expect_throws(
-      [&] {
-        under.impl->init(
-            env_with(/*newton_pair=*/1, /*nprocs=*/2, /*molecular=*/0));
-      },
-      "fold on two ranks");
-  expect_contains(msg, "mode ghost", "the diagnostic names the alternative");
-  // One rank is accepted, and newton is not the folded mode's condition: no
-  // ghost force is written, so there is nothing to reduce.
-  under.impl->init(env_with(/*newton_pair=*/0, /*nprocs=*/1, /*molecular=*/0));
-}
-
-void test_impl_fold_compute_folds_images_onto_owners() {
-  // Atom 3 is the ghost image of atom 0. Of the surviving pairs only (2, 3)
-  // touches it; folded, it is (2, 0) with shift x3 - x0.
+void test_impl_compute_keeps_staged_list_between_rebuilds() {
   SyntheticSystem sys(/*nghost=*/1);
-  sys.set_owner({0, 1, 2, 0});
-  ImplUnderTest under = impl_over(model_metadata(), GraphMode::kFold);
+  ImplUnderTest under = impl_over(model_metadata());
   under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-  under.impl->init(env_with(/*newton_pair=*/1, /*nprocs=*/1, /*molecular=*/0));
-  const EvalResult result = under.impl->compute(sys.view());
+  under.impl->init(accepted_env());
 
-  expect_int(under.exec->Z_seen.size(0), kNlocal,
-             "the model sees the owned atoms only");
-  const auto mask = under.exec->local_mask_seen.accessor<bool, 1>();
-  for (int i = 0; i < kNlocal; ++i)
-    expect_true(mask[i], "every folded atom is local");
+  // Step 1, a rebuild: the engine's list is staged.
+  (void)under.impl->compute(sys.view(/*rebuilt=*/true));
+  expect_edges(under.exec->edges_seen, kEdgesGhost, "the rebuild step");
 
-  const at::Tensor edges = under.exec->edges_seen;
-  const at::Tensor shifts = under.exec->shifts_seen;
-  const std::vector<EdgePair> expected = {
-      {0, 1}, {1, 0}, {1, 2}, {2, 1}, {2, 0}};
-  expect_int(edges.size(0), static_cast<long long>(expected.size()),
-             "one folded pair per surviving neighbour");
-  const auto ea = edges.accessor<int64_t, 2>();
-  const auto sa = shifts.accessor<double, 2>();
-  for (std::size_t k = 0; k < expected.size(); ++k) {
-    expect_int(ea[static_cast<int64_t>(k)][0], expected[k].first, "source");
-    expect_int(ea[static_cast<int64_t>(k)][1], expected[k].second, "target");
-    for (int c = 0; c < 3; ++c) {
-      const double want = k == 4 ? kCoord[3][c] - kCoord[0][c] : 0.0;
-      expect_near(sa[static_cast<int64_t>(k)][c], want, 1e-15,
-                  "shift = x[image] - x[owner], zero between owned atoms");
+  // Step 2, no rebuild. An atom has moved, and — which LAMMPS itself never
+  // does between rebuilds, and is done here only to tell the two sources
+  // apart — the view's neighbour arrays now hold a DIFFERENT list. The model
+  // must receive the list staged at step 1, cut at step 2's positions: the
+  // view's list is not read, and the positions are.
+  sys.set_position(2, kMovedAtom2);
+  sys.set_neighbors(sparse_lists(), kSparseCentres);
+  (void)under.impl->compute(sys.view(/*rebuilt=*/false));
+  expect_int(under.exec->calls, 2, "one model call per step");
+  expect_near(under.exec->pos_seen.accessor<double, 2>()[2][0], kMovedAtom2[0],
+              0.0, "the step's own positions reach the model");
+  expect_edges(under.exec->edges_seen, kEdgesStagedMoved,
+               "between rebuilds: the staged list at the new positions");
+  expect_int(under.exec->shifts_seen.size(0),
+             static_cast<long long>(kEdgesStagedMoved.size()),
+             "the zero-shift block follows the step's pair count");
+
+  // Step 3, a rebuild, nothing else changed: now the view's list is the one
+  // that reaches the model.
+  (void)under.impl->compute(sys.view(/*rebuilt=*/true));
+  expect_edges(under.exec->edges_seen, kEdgesSparseMoved,
+               "the next rebuild restages");
+}
+
+void test_impl_compute_refuses_unstaged_atom_count() {
+  // Staged pair indices address the atoms of the rebuild they were staged at.
+  // Cut against another atom count they would name the wrong atoms, or none;
+  // the impl refuses before the model runs or a force is written.
+
+  // (a) No rebuild has ever been seen: there is nothing staged to cut.
+  {
+    SyntheticSystem sys(/*nghost=*/1);
+    ImplUnderTest under = impl_over(model_metadata());
+    under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
+    under.impl->init(accepted_env());
+    const std::string msg = expect_throws(
+        [&] { (void)under.impl->compute(sys.view(/*rebuilt=*/false)); },
+        "a step with no rebuild before it");
+    expect_contains(msg, "rebuild", "the diagnostic must name the rebuild");
+    expect_int(under.exec->calls, 0, "the model must not run");
+    for (int i = 0; i < kNall; ++i) {
+      expect_force_row(sys, i, /*scattered=*/false, "refused first step");
     }
   }
 
-  for (int i = 0; i < kNlocal; ++i)
-    for (int c = 0; c < 3; ++c)
-      expect_near(sys.force(i, c), kScatteredForce[i][c], 1e-9,
-                  "owned forces are accumulated");
-  for (int c = 0; c < 3; ++c)
-    expect_near(sys.force(3, c), kInitialForce[3][c], 0.0,
-                "no force is written to a ghost row");
+  // (b) Staged for four atoms, then a step with three and no rebuild.
+  {
+    SyntheticSystem four(/*nghost=*/1);
+    SyntheticSystem three(/*nghost=*/0);
+    ImplUnderTest under = impl_over(model_metadata());
+    under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
+    under.impl->init(accepted_env());
+    (void)under.impl->compute(four.view(/*rebuilt=*/true));
 
-  expect_near(result.e_total, kExpectedETotal, 1e-9,
-              "energy: the owned atom energies, converted");
-  expect_true(result.virial_from_model, "the folded virial is the model's");
-  const double voigt[6] = {1.0, 4.0, 6.0, 2.0, 3.0, 5.0};
-  for (int k = 0; k < 6; ++k)
-    expect_near(result.virial[static_cast<std::size_t>(k)],
-                -kEnergyConv * voigt[k], 1e-9,
-                "LAMMPS virial = -conv * dE/deps, xx yy zz xy xz yz");
-}
+    const std::string msg = expect_throws(
+        [&] { (void)under.impl->compute(three.view(/*rebuilt=*/false)); },
+        "an atom count that changed without a rebuild");
+    expect_contains(msg, "4 atom", "the diagnostic states the staged count");
+    expect_contains(msg, "has 3", "the diagnostic states this step's count");
+    expect_int(under.exec->calls, 1, "the model must not run a second time");
+    for (int i = 0; i < kNall; ++i) {
+      expect_force_row(three, i, /*scattered=*/false, "refused step");
+    }
 
-void test_impl_fold_refuses_a_foreign_ghost() {
-  // A ghost with no owned original (owner -1): another rank's atom.
-  SyntheticSystem sys(/*nghost=*/1);
-  sys.set_owner({0, 1, 2, -1});
-  ImplUnderTest under = impl_over(model_metadata(), GraphMode::kFold);
-  under.impl->coeff(kCoeffTokens, /*ntypes=*/3);
-  under.impl->init(env_with(/*newton_pair=*/1, /*nprocs=*/1, /*molecular=*/0));
-  expect_contains(expect_throws([&] { (void)under.impl->compute(sys.view()); },
-                                "a ghost owned elsewhere"),
-                  "ghost mode", "the diagnostic names the alternative");
+    // The refusal is not sticky: the same atoms WITH a rebuild are staged and
+    // evaluated.
+    (void)under.impl->compute(three.view(/*rebuilt=*/true));
+    expect_edges(under.exec->edges_seen, kEdgesLocal,
+                 "a rebuild restages the new atom count");
+  }
 }
 
 // ---- units ------------------------------------------------------------------
@@ -1081,8 +1121,7 @@ void test_impl_refuses_non_angstrom_length() {
   const std::string msg = expect_throws(
       [&] {
         CutoffGraphImpl impl(bohr, kEnergyConv,
-                             AtomEnergyExec(stub, bohr.dtype),
-                             GraphMode::kGhost);
+                             AtomEnergyExec(stub, bohr.dtype));
       },
       "a bohr model");
   expect_contains(msg, "bohr", "the diagnostic quotes the unit");
@@ -1096,8 +1135,7 @@ const std::map<std::string, TestFn>& registry() {
   static const std::map<std::string, TestFn> r = {
       {"impl_refuses_non_angstrom_length",
        test_impl_refuses_non_angstrom_length},
-      {"impl_needs_matches_legacy_request",
-       test_impl_needs_matches_legacy_request},
+      {"impl_needs_request_table", test_impl_needs_request_table},
       {"impl_compute_composes_pipeline", test_impl_compute_composes_pipeline},
       {"impl_compute_n_graph_with_ghost", test_impl_compute_n_graph_with_ghost},
       {"impl_reports_no_pair_reverse_comm",
@@ -1117,13 +1155,10 @@ const std::map<std::string, TestFn>& registry() {
       {"impl_init_rejects_insufficient_ghost_cutoff",
        test_impl_init_rejects_insufficient_ghost_cutoff},
       {"impl_reverse_comm_forwards", test_impl_reverse_comm_forwards},
-      {"impl_fold_requests_no_ghost_centres",
-       test_impl_fold_requests_no_ghost_centres},
-      {"impl_fold_refuses_several_ranks", test_impl_fold_refuses_several_ranks},
-      {"impl_fold_compute_folds_images_onto_owners",
-       test_impl_fold_compute_folds_images_onto_owners},
-      {"impl_fold_refuses_a_foreign_ghost",
-       test_impl_fold_refuses_a_foreign_ghost},
+      {"impl_compute_keeps_staged_list_between_rebuilds",
+       test_impl_compute_keeps_staged_list_between_rebuilds},
+      {"impl_compute_refuses_unstaged_atom_count",
+       test_impl_compute_refuses_unstaged_atom_count},
   };
   return r;
 }

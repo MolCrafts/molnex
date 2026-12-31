@@ -22,6 +22,7 @@ from molix.core.losses.molecular import (
     BoltzmannProfileLoss,
     ChargeMSELoss,
     LogRatioPrior,
+    MolecularDipoleLoss,
     NormPrior,
     ParsleyEnergyWeight,
     PartialHessianLoss,
@@ -1502,3 +1503,35 @@ class TestMeanTermEnergyLoss:
         )
         with pytest.raises(KeyError, match="energy_pred"):
             MeanTermEnergyLoss()(batch, batch)
+
+
+class TestMolecularDipoleLoss:
+    """Dipole MSE over the live graphs of a packed batch."""
+
+    @staticmethod
+    def _batch(reference: torch.Tensor, mask: torch.Tensor | None = None):
+        graphs = {f"dipole_{c}": reference[:, k] for k, c in enumerate("xyz")}
+        if mask is not None:
+            graphs["mask"] = mask
+        return TensorDict(
+            {"graphs": TensorDict(graphs, batch_size=[reference.shape[0]])}, batch_size=[]
+        )
+
+    def test_it_is_the_mean_squared_vector_error(self) -> None:
+        reference = torch.tensor([[0.1, 0.0, 0.2], [0.0, -0.3, 0.0]], dtype=torch.float64)
+        pred = reference + torch.tensor([[0.1, 0.0, 0.0], [0.0, 0.0, 0.2]], dtype=torch.float64)
+        got = MolecularDipoleLoss()({("graphs", "dipole"): pred}, self._batch(reference))
+        torch.testing.assert_close(got, torch.tensor((0.01 + 0.04) / 2, dtype=torch.float64))
+
+    def test_padded_graphs_are_excluded(self) -> None:
+        reference = torch.tensor([[0.1, 0.0, 0.2], [0.0, 0.0, 0.0]], dtype=torch.float64)
+        pred = torch.tensor([[0.2, 0.0, 0.2], [5.0, 5.0, 5.0]], dtype=torch.float64)
+        mask = torch.tensor([True, False])
+        got = MolecularDipoleLoss()({("graphs", "dipole"): pred}, self._batch(reference, mask))
+        torch.testing.assert_close(got, torch.tensor(0.01, dtype=torch.float64))
+
+    def test_a_missing_reference_column_is_an_error(self) -> None:
+        batch = self._batch(torch.zeros(1, 3, dtype=torch.float64))
+        del batch["graphs", "dipole_z"]
+        with pytest.raises(KeyError, match="dipole_z"):
+            MolecularDipoleLoss()({("graphs", "dipole"): torch.zeros(1, 3)}, batch)

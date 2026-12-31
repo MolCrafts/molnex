@@ -1,6 +1,6 @@
 // C++ acceptance tests for the atom-side LAMMPS bridge components
-// (spec lammps-iface-02-view): SpeciesMap, stage_nodes and ForceScatter,
-// driven over a synthetic LammpsView.
+// (spec lammps-iface-02-view): SpeciesMap, stage_nodes / stage_positions and
+// ForceScatter, driven over a synthetic LammpsView.
 //
 // House style follows test_aoti_artifact.cpp: no test framework, one function
 // per case, a function-local static map dispatcher, and the [pass]/[fail]/
@@ -44,6 +44,7 @@
 //
 //   struct NodeTensors { at::Tensor Z; at::Tensor pos; };
 //   NodeTensors stage_nodes(const LammpsView&, const SpeciesMap&, int n_graph);
+//   at::Tensor stage_positions(const LammpsView&, int n_graph);
 //
 //   #include "bridge/force_scatter.h"
 //
@@ -92,6 +93,7 @@ using molnex::lammps_bridge::LammpsView;
 using molnex::lammps_bridge::NodeTensors;
 using molnex::lammps_bridge::SpeciesMap;
 using molnex::lammps_bridge::stage_nodes;
+using molnex::lammps_bridge::stage_positions;
 using molnex::testing::expect_contains;
 using molnex::testing::expect_int;
 using molnex::testing::expect_near;
@@ -193,6 +195,10 @@ class SyntheticAtoms {
   /// Current value of f[i][k] — what the component under test wrote.
   double force(int i, int k) const { return forces_[i][k]; }
 
+  /// Move atom `i` in place, as an integration step does: the row pointers the
+  /// view borrows stay put and only the coordinates behind them change.
+  void set_coord(int i, int k, double value) { coords_[i][k] = value; }
+
  private:
   std::vector<std::array<double, 3>> coords_;
   std::vector<std::array<double, 3>> forces_;
@@ -282,6 +288,39 @@ void test_bridge_stage_nodes_shapes_and_values() {
                   "pos[" + std::to_string(i) + "][" + std::to_string(k) + "]");
     }
   }
+}
+
+void test_bridge_stage_positions_values() {
+  SyntheticAtoms atoms;
+
+  // What crosses to the model between engine rebuilds: positions alone, for
+  // every graph node — locals and the ghost. No SpeciesMap is involved, which
+  // is the point of the function existing next to stage_nodes.
+  const at::Tensor pos = stage_positions(atoms.view(), kNall);
+
+  expect_true(pos.scalar_type() == at::kDouble,
+              "positions are staged in the engine's own float64");
+  expect_true(pos.device().is_cpu(), "positions are staged on the CPU");
+  expect_int(pos.dim(), 2, "pos must be 2-D");
+  expect_int(pos.size(0), kNall, "pos must be (n_graph, 3)");
+  expect_int(pos.size(1), 3, "pos must be (n_graph, 3)");
+  const auto pa = pos.accessor<double, 2>();
+  for (int i = 0; i < kNall; ++i) {
+    for (int k = 0; k < 3; ++k) {
+      expect_near(pa[i][k], kCoord[i][k], 0.0,
+                  "pos[" + std::to_string(i) + "][" + std::to_string(k) + "]");
+    }
+  }
+
+  // A step later one coordinate has moved. The next staging reads it, and the
+  // tensor staged before is a copy the move cannot reach — a view of LAMMPS'
+  // rows would change under the model mid-evaluation.
+  atoms.set_coord(1, 2, -4.75);
+  const at::Tensor moved = stage_positions(atoms.view(), kNall);
+  expect_near(moved.accessor<double, 2>()[1][2], -4.75, 0.0,
+              "a restaged position is the engine's current one");
+  expect_near(pa[1][2], kCoord[1][2], 0.0,
+              "an already-staged tensor must not follow the engine's array");
 }
 
 void test_bridge_force_scatter_accumulates() {
@@ -443,6 +482,7 @@ const std::map<std::string, TestFn>& registry() {
       {"bridge_species_map_maps_types", test_bridge_species_map_maps_types},
       {"bridge_stage_nodes_shapes_and_values",
        test_bridge_stage_nodes_shapes_and_values},
+      {"bridge_stage_positions_values", test_bridge_stage_positions_values},
       {"bridge_force_scatter_accumulates",
        test_bridge_force_scatter_accumulates},
       {"bridge_species_map_rejects_unknown_z",

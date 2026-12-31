@@ -2,8 +2,7 @@
 
 :class:`CovalentGraphEncoder` reads the covalent graph and never ``atoms.pos``, and
 returns :class:`~molrep.encoders.features.EncoderFeatures` — one row per atom and per
-bond — which is everything a parameter head reads. Spec:
-``.claude/specs/rondo-enc-01-graph-encoder.md``.
+bond — which is everything a parameter head reads.
 
 References:
     Zheng, T. et al. "Data-driven parametrization of molecular mechanics force
@@ -26,7 +25,7 @@ __all__ = ["CovalentGraphEncoder"]
 class CovalentGraphEncoder(torch.nn.Module):
     """Covalent-graph encoder: input embeddings, edge-augmented attention, jumping knowledge.
 
-    Spec: ``.claude/specs/rondo-enc-01-graph-encoder.md`` §3 (``graph_block.py:Graph2DBlock``).
+    Ported from the reference ``graph_block.py:Graph2DBlock``.
     Reads the covalent graph and never ``atoms.pos``. The adapter to the heads
     is the identity: the features are the published model's own, so its pretrained heads
     read them unchanged.

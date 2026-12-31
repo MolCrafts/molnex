@@ -11,8 +11,8 @@ Electrostatic energy is **not** this module's responsibility. The screened-
 Coulomb / Ewald multipole energy lives in
 :class:`molpot.potentials.EwaldMultipoleEnergy`, which consumes
 ``{q, μ, Θ}`` written by this head into the batch and emits a per-graph
-energy plus per-atom potential / field. The two are composed via
-``PotentialComposer``; see ``.claude/specs/les-electrostatics.md``.
+energy plus per-atom potential / field. The two are composed by
+:class:`~molpot.composition.Sonata`; see ``.claude/specs/les-electrostatics.md``.
 
 This head is intentionally *direct* — charges are produced by an l=0 readout
 on the encoder embedding, NOT by extremising an electrostatic Lagrangian
