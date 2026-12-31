@@ -171,3 +171,43 @@ class TestKeyedMLP:
             out2 = restored(dict(sample))
 
         assert out1["edge_weights"].shape == out2["edge_weights"].shape
+
+    @pytest.mark.parametrize(
+        "hidden_dims",
+        [[32], [32, 16], [8, 8, 8]],
+        ids=["one-hidden", "two-hidden", "three-hidden"],
+    )
+    def test_all_parameters_honour_the_requested_dtype(self, hidden_dims):
+        """Every parameter is fp64 when the MLP is built with ``dtype=float64``.
+
+        A layer that ignores the constructor's dtype leaves the module
+        mixed-precision and its first forward dies on a dtype-mismatched
+        matmul. The depth sweep covers the first / intermediate / final
+        linear layers, which are constructed on three separate code paths.
+        """
+        mlp = KeyedMLP(
+            input_key="rbf",
+            output_key="weights",
+            in_dim=8,
+            hidden_dims=hidden_dims,
+            out_dim=4,
+            dtype=torch.float64,
+        )
+
+        assert {p.dtype for p in mlp.parameters()} == {torch.float64}
+
+    def test_forward_runs_at_the_requested_dtype(self):
+        """A module built at fp64 consumes fp64 inputs and emits fp64."""
+        mlp = KeyedMLP(
+            input_key="rbf",
+            output_key="weights",
+            in_dim=8,
+            hidden_dims=[32, 16],
+            out_dim=4,
+            dtype=torch.float64,
+        )
+
+        out = mlp({"rbf": torch.ones(10, 8, dtype=torch.float64)})
+
+        assert out["weights"].shape == (10, 4)
+        assert out["weights"].dtype == torch.float64

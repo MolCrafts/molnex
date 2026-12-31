@@ -1,26 +1,51 @@
-/* PairMolnex — generic LAMMPS pair_style for any molnex potential exported via
-   molix.engine.export_for_lammps. Evaluates the AOT-Inductor model through the
-   molnex C++ runtime (molnex::interface::ModelRunner).
+/* PairMolnex — one LAMMPS pair_style for any deployed model that follows the
+   atom-energy convention (molix.deploy.AtomEnergyModel). The model is opened
+   through the engine-neutral runtime (molnex::runtime::ModelArtifact), in
+   whatever package format its metadata names.
 
-   One pair style, any model. Everything model-specific is read from the export
-   directory's `<name>.meta.json` `lammps` block (cutoff, native units, compute
-   dtype, capabilities) — there is no per-model C++. Model input/output glue lives
-   on the Python export side as a molix.engine.EngineAdapter.
+   One pair style, any model. The model directory holds `<name>.json`
+   (molix.deploy.DeployMetadata: format, cutoff, species, dtype, depth, the
+   model's own units, op libraries) and the package itself (`<name>.pt2` for
+   the aoti format). There is no per-model C++: a third party writes a module
+   whose forward returns (energy, forces, atom_energy), packages it with
+   molix.export, and writes its metadata.
+
+   THIS FILE IS THE PROTOCOL LAYER, AND NOTHING ELSE. It is the only file in the
+   plugin that includes a LAMMPS header, and in exchange it holds no capability
+   flag, no neighbour loop and no branch on what a model can do. The one model
+   fact it computes is the energy factor, because LAMMPS' own conversion table
+   (utils::get_conversion_factor) is reachable only from here.
+   Three layers meet under it:
+
+       bridge/  LAMMPS-free primitives (SpeciesMap, stage_nodes, GraphBridge,
+                ForceScatter) that do not know the model exists;
+       impls/   LAMMPS-free strategy over the runtime — ContractImpl and,
+                today, CutoffGraphImpl;
+       here     parameter pipe, unit factor, allocate, neighbour request,
+                forwarding, tally.
+
+   Everything this class used to decide for itself — how many atoms are graph
+   nodes, whether ghosts are allowed, whether a reverse comm is owed — is now a
+   `ContractImpl` answer, and what remains here is the mechanical execution of
+   those answers. A new capability therefore lands as a new impl, not as another
+   `if` in this file. Two dialects meet at that seam: everything below throws
+   std::runtime_error and every callback here translates into
+   `error->all(FLERR, ...)`, always from OUTSIDE the try (a LAMMPSException is a
+   std::exception and would otherwise be self-caught and re-labelled).
 
    Command:
-       pair_style molnex <model_dir> [name]
+       pair_style molnex <model_dir> [name] [mode fold|ghost]
        pair_coeff * * <Z_type1> <Z_type2> ... <Z_typeN>
 
    `name` is the artifact basename inside <model_dir> (default "model").
-
-   Units: the model's native unit system is declared in meta.json (`units`:
-   "real" = kcal/mol, "metal" = eV). The pair style reads LAMMPS' active `units`
-   and converts energy/forces to it (distance is Å in both real and metal).
-
-   Scope (this version): single MPI rank, non-periodic (`boundary f f f`) => no
-   ghost atoms; edges from a FULL neighbour list within the cutoff. Domain
-   decomposition / ghost reverse-communication / virial output are follow-ups
-   (the meta.json `supports_pbc` / `supports_virial` flags are reserved for them).
+   `mode` (default: fold on one rank, ghost otherwise) is how periodic
+   neighbours reach the model: `fold` evaluates the owned atoms only, each
+   periodic image folded onto its owner with the lattice translation as a pair
+   shift, and takes the virial from the model; `ghost` stages every ghost
+   within T * cutoff + skin as a node and takes the virial from LAMMPS'
+   virial_fdotr_compute. Edges are never sorted. The model returns energy,
+   forces, per-atom energy and its strain derivative. See
+   interface/lammps/README.md.
 */
 
 #ifdef PAIR_CLASS
@@ -38,47 +63,77 @@ PairStyle(molnex,PairMolnex);
 #include <string>
 #include <vector>
 
-#include <ATen/core/Tensor.h>
-
-namespace molnex::interface {
-class ModelRunner;
-}
+#include "bridge/lammps_view.h"
+#include "impls/contract_impl.h"
+#include "molnex/runtime/model_artifact.h"
 
 namespace LAMMPS_NS {
 
 class PairMolnex : public Pair {
  public:
-  PairMolnex(class LAMMPS *);
+  PairMolnex(class LAMMPS*);
   ~PairMolnex() override;
   void compute(int, int) override;
-  void settings(int, char **) override;
-  void coeff(int, char **) override;
+  void settings(int, char**) override;
+  void coeff(int, char**) override;
   double init_one(int, int) override;
   void init_style() override;
 
- protected:
-  double cut_global;                 // cutoff (Å), from meta.json
-  std::string model_dir;
-  std::string model_name;            // artifact basename inside model_dir
-  std::vector<int> type2z;           // LAMMPS type (1-based) -> atomic number Z
-  std::unique_ptr<molnex::interface::ModelRunner> runner;
-  std::string device;                // "cpu" or "cuda", from the export meta
-  std::string model_units;           // "real" or "metal", from meta.json
-  bool fp64_model;                   // true if meta model_dtype == float64
-  double energy_conv;                // model-energy-unit -> LAMMPS-energy-unit factor
-  double force_conv;                 // model-force-unit  -> LAMMPS-force-unit  factor
+  // ghost force reverse-comm; whether it runs at all is the impl's answer,
+  // returned per step as EvalResult::needs_pair_reverse_comm.
+  int pack_reverse_comm(int, int, double*) override;
+  void unpack_reverse_comm(int, int*, double*) override;
 
-  // CUDA-graph fast path (meta `cuda_graph`): fixed N + padded E_max, captured
-  // once and replayed. Persistent device buffers are updated in place each step.
-  bool use_cuda_graph = false;
-  int n_fixed = 0;                   // fixed atom count N (meta `n_atoms`)
-  int64_t e_max = 0;                 // fixed padded edge count (meta `e_max`)
-  at::Tensor Zg_, posg_, edgeg_, maskg_;   // persistent device input buffers
+ protected:
+  // What the input script said, kept because the diagnostics name it: the
+  // export directory and the artifact basename inside it.
+  std::string model_dir;
+  std::string model_name;
+
+  // The whole state of this pair style. Declaration order is destruction order
+  // reversed, and one pair depends on it: `impl_` borrows `artifact_`, so
+  // `artifact_` is declared BEFORE `impl_` and therefore destroyed AFTER it.
+  // Swapping the two would free the model out from under the execution still
+  // holding it. The impl and the cached needs are the two things every
+  // callback below reads.
+  std::unique_ptr<molnex::runtime::ModelArtifact> artifact_;
+  std::unique_ptr<molnex::lammps::ContractImpl> impl_;
+
+  // The impl's request table, asked ONCE at `pair_style` time and executed
+  // verbatim afterwards: `init_style` turns `full` / `ghost` into NeighConst
+  // flags, `init_one` returns `cutoff`, and `settings` copies the two comm
+  // sizes into LAMMPS' own `comm_reverse` / `comm_reverse_off`. Cached rather
+  // than re-asked because LAMMPS reads `comm_reverse` between callbacks, so the
+  // answer must be one fixed table rather than a per-call question.
+  molnex::lammps::NeighborNeeds needs_{};
+
+  // The bridge's window onto LAMMPS' arrays for the current step, assembled in
+  // one place because three call sites need it: compute() passes it to the
+  // impl, and the two reverse-comm callbacks pass it to the impl's forwarders.
+  // The view borrows and owns nothing, so it is rebuilt per call rather than
+  // cached across a reneighbouring (which moves the arrays it points at).
+  // Assembling this aggregate is the whole of the facade's data handling: the
+  // pointers go over the seam untouched, and no tensor is built on this side.
+  molnex::lammps_bridge::LammpsView current_view() const;
+
+  // The folded mode (`pair_style ... mode fold`): fixed at pair_style.
+  bool fold_ = false;
+  // Rebuilt per step in the folded mode by fold_owners(): the owned atom each
+  // local or ghost atom is a copy of (the view's `owner`), and the scratch
+  // ID -> local table it is read from. Members so the storage is reused.
+  std::vector<int> owner_;
+  std::vector<int> local_of_tag_;
+  void fold_owners();
 
   virtual void allocate();
+
+  // One model energy unit in the active LAMMPS unit style. The model's unit
+  // is mapped onto the LAMMPS style that uses it (eV: metal, kcal/mol: real)
+  // and converted with LAMMPS' own table; anything else is refused.
+  double energy_factor(const std::string& model_energy_unit) const;
 };
 
-}    // namespace LAMMPS_NS
+}  // namespace LAMMPS_NS
 
 #endif
 #endif

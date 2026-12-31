@@ -41,23 +41,27 @@ from __future__ import annotations
 
 import math
 
-import cuequivariance as cue
-import cuequivariance_torch as cuet
 import pytest
 import torch
 import torch.nn as nn
 from tensordict import TensorDict
 
+import molrep.eq as meq
+import molrep.eq.torch as cuet
 from molpot.heads import PermMultipoleHead
-from molrep.utils.equivariance import random_rotation_matrix, rotate_vectors
-from molzoo import Allegro
+from molrep.encoders.allegro import AllegroEncoder, AllegroEncoderSpec
 from tests.conftest import (
     make_graph_batch,
     permute_graph,
+    random_rotation_matrix,
     recompute_edge_geometry,
     rotate_graph,
+    rotate_vectors,
     translate_graph,
 )
+
+#: Floating dtype every module under test is built at.
+DTYPE = torch.float32
 
 SEEDS = (0, 1, 2, 3, 4)
 
@@ -90,11 +94,11 @@ def _rotate_l2(features: torch.Tensor, gamma: float, beta: float, alpha: float) 
     """Apply the Wigner ``D⁽²⁾(R)`` representation to a ``(N, 5)`` tensor.
 
     The 5 components are interpreted as a single ``1·2e`` channel in
-    ``cue.ir_mul`` layout, which is the same convention
+    ``meq.ir_mul`` layout, which is the same convention
     :class:`PermMultipoleHead` writes its quadrupole output in.
     """
-    out_irreps = cue.Irreps(cue.O3, [(1, "2e")])
-    rot = cuet.Rotation(out_irreps, layout=cue.ir_mul).to(features.dtype)
+    out_irreps = meq.Irreps(meq.O3, [(1, "2e")])
+    rot = cuet.Rotation(out_irreps, layout=meq.ir_mul).to(features.dtype)
     n = features.shape[0]
     g = torch.full((n,), gamma, dtype=features.dtype, device=features.device)
     b = torch.full((n,), beta, dtype=features.dtype, device=features.device)
@@ -132,7 +136,7 @@ def small_molecule_neutral() -> TensorDict:
         dtype=torch.float32,
     )
     Z = torch.tensor([6, 1, 8, 6, 1], dtype=torch.long)
-    edge_index = torch.tensor(
+    pair_index = torch.tensor(
         [
             [0, 1],
             [1, 0],
@@ -148,25 +152,28 @@ def small_molecule_neutral() -> TensorDict:
     return make_graph_batch(
         pos=pos,
         Z=Z,
-        edge_index=edge_index,
+        pair_index=pair_index,
         batch=batch,
         graphs={"total_charge": total_charge},
     )
 
 
-def _build_allegro(*, expose_tensor_track: bool) -> Allegro:
+def _build_allegro(*, expose_tensor_track: bool) -> AllegroEncoder:
     torch.manual_seed(0)
-    encoder = Allegro(
-        num_elements=10,
-        num_scalar_features=16,
-        num_tensor_features=8,
-        r_max=8.0,
-        num_layers=2,
-        type_embed_dim=16,
-        latent_mlp_depth=1,
-        latent_mlp_width=16,
-        avg_num_neighbors=4.0,
-        expose_tensor_track=expose_tensor_track,
+    encoder = AllegroEncoder(
+        AllegroEncoderSpec(
+            atomic_numbers=[1, 6, 7, 8],
+            num_scalar_features=16,
+            num_tensor_features=8,
+            r_max=8.0,
+            num_layers=2,
+            radial_chemical_embed_dim=16,
+            allegro_mlp_hidden_layers_depth=1,
+            allegro_mlp_hidden_layers_width=16,
+            avg_num_neighbors=4.0,
+            expose_tensor_track=expose_tensor_track,
+        ),
+        dtype=DTYPE,
     )
     encoder.eval()
     return encoder
@@ -184,6 +191,7 @@ def charge_only_pipeline():
         quadrupole=False,
         constrain_total_charge=True,
         hidden_dim=16,
+        dtype=DTYPE,
     ).eval()
     return _PipelineModule(encoder, head)
 
@@ -201,6 +209,7 @@ def charge_dipole_pipeline():
         constrain_total_charge=True,
         hidden_dim=16,
         tensor_irreps=encoder.tensor_track_irreps,
+        dtype=DTYPE,
     ).eval()
     return _PipelineModule(encoder, head)
 
@@ -218,6 +227,7 @@ def full_multipole_pipeline():
         constrain_total_charge=True,
         hidden_dim=16,
         tensor_irreps=encoder.tensor_track_irreps,
+        dtype=DTYPE,
     ).eval()
     return _PipelineModule(encoder, head)
 
@@ -225,17 +235,17 @@ def full_multipole_pipeline():
 class _PipelineModule(nn.Module):
     """Minimal Allegro→PermMultipoleHead pipeline.
 
-    Re-derives ``edge_diff`` / ``edge_dist`` from ``pos`` inside ``forward``
+    Re-derives ``pair_diff`` / ``pair_dist`` from ``pos`` inside ``forward``
     so that the encoder always sees fresh edge geometry under
     rotate / translate / permute transforms.
     """
 
-    def __init__(self, encoder: Allegro, head: PermMultipoleHead):
+    def __init__(self, encoder: AllegroEncoder, head: PermMultipoleHead):
         super().__init__()
         self.encoder = encoder
         self.head = head
 
-    def forward(self, batch: TensorDict) -> dict[str, torch.Tensor]:
+    def forward(self, batch: TensorDict) -> TensorDict:
         recompute_edge_geometry(batch)
         batch = self.encoder(batch)
         return self.head(batch)
@@ -264,12 +274,15 @@ class TestTranslationInvariance:
             shifted = charge_only_pipeline(translate_graph(small_molecule_neutral, t))
 
         # Float32 ULP — translation amplifies pos magnitudes by ~10×, so
-        # edge_diff differs at ~1e-5; tolerances mirror the encoder tests.
+        # pair_diff differs at ~1e-5; tolerances mirror the encoder tests.
         assert torch.allclose(
-            ref["atomic_charges"], shifted["atomic_charges"], atol=1e-4, rtol=1e-4
+            ref["atoms", "atomic_charges"], shifted["atoms", "atomic_charges"], atol=1e-4, rtol=1e-4
         )
         assert torch.allclose(
-            ref["molecular_dipole"], shifted["molecular_dipole"], atol=1e-4, rtol=1e-4
+            ref["graphs", "molecular_dipole"],
+            shifted["graphs", "molecular_dipole"],
+            atol=1e-4,
+            rtol=1e-4,
         )
 
     @pytest.mark.parametrize("seed", SEEDS)
@@ -282,13 +295,16 @@ class TestTranslationInvariance:
             shifted = charge_dipole_pipeline(translate_graph(small_molecule_neutral, t))
 
         assert torch.allclose(
-            ref["atomic_charges"], shifted["atomic_charges"], atol=1e-4, rtol=1e-4
+            ref["atoms", "atomic_charges"], shifted["atoms", "atomic_charges"], atol=1e-4, rtol=1e-4
         )
         assert torch.allclose(
-            ref["atomic_dipoles"], shifted["atomic_dipoles"], atol=1e-4, rtol=1e-4
+            ref["atoms", "atomic_dipoles"], shifted["atoms", "atomic_dipoles"], atol=1e-4, rtol=1e-4
         )
         assert torch.allclose(
-            ref["molecular_dipole"], shifted["molecular_dipole"], atol=1e-4, rtol=1e-4
+            ref["graphs", "molecular_dipole"],
+            shifted["graphs", "molecular_dipole"],
+            atol=1e-4,
+            rtol=1e-4,
         )
 
     @pytest.mark.parametrize("seed", SEEDS)
@@ -302,10 +318,10 @@ class TestTranslationInvariance:
             shifted = full_multipole_pipeline(translate_graph(small_molecule_neutral, t))
 
         for key in (
-            "atomic_charges",
-            "atomic_dipoles",
-            "molecular_dipole",
-            "atomic_quadrupoles",
+            ("atoms", "atomic_charges"),
+            ("atoms", "atomic_dipoles"),
+            ("graphs", "molecular_dipole"),
+            ("atoms", "atomic_quadrupoles"),
         ):
             assert torch.allclose(ref[key], shifted[key], atol=1e-4, rtol=1e-4), key
 
@@ -327,7 +343,9 @@ class TestRotationEquivariance:
             ref = charge_only_pipeline(small_molecule_neutral.clone())
             rot = charge_only_pipeline(rotate_graph(small_molecule_neutral, R))
 
-        assert torch.allclose(ref["atomic_charges"], rot["atomic_charges"], atol=1e-4, rtol=1e-4)
+        assert torch.allclose(
+            ref["atoms", "atomic_charges"], rot["atoms", "atomic_charges"], atol=1e-4, rtol=1e-4
+        )
 
     @pytest.mark.parametrize("seed", SEEDS)
     def test_molecular_dipole_equivariance(
@@ -341,8 +359,8 @@ class TestRotationEquivariance:
             ref = charge_only_pipeline(small_molecule_neutral.clone())
             rot = charge_only_pipeline(rotate_graph(small_molecule_neutral, R))
 
-        mu_rotated = rotate_vectors(ref["molecular_dipole"], R)
-        assert torch.allclose(mu_rotated, rot["molecular_dipole"], atol=1e-4, rtol=1e-4)
+        mu_rotated = rotate_vectors(ref["graphs", "molecular_dipole"], R)
+        assert torch.allclose(mu_rotated, rot["graphs", "molecular_dipole"], atol=1e-4, rtol=1e-4)
 
     @pytest.mark.parametrize("seed", SEEDS)
     def test_atomic_dipole_equivariance(self, charge_dipole_pipeline, small_molecule_neutral, seed):
@@ -354,8 +372,8 @@ class TestRotationEquivariance:
             ref = charge_dipole_pipeline(small_molecule_neutral.clone())
             rot = charge_dipole_pipeline(rotate_graph(small_molecule_neutral, R))
 
-        mu_rotated = rotate_vectors(ref["atomic_dipoles"], R)
-        assert torch.allclose(mu_rotated, rot["atomic_dipoles"], atol=1e-4, rtol=1e-4)
+        mu_rotated = rotate_vectors(ref["atoms", "atomic_dipoles"], R)
+        assert torch.allclose(mu_rotated, rot["atoms", "atomic_dipoles"], atol=1e-4, rtol=1e-4)
 
     @pytest.mark.parametrize("euler", _EULER_CASES)
     def test_atomic_quadrupole_equivariance(
@@ -375,8 +393,10 @@ class TestRotationEquivariance:
             ref = full_multipole_pipeline(small_molecule_neutral.clone())
             rot = full_multipole_pipeline(rotate_graph(small_molecule_neutral, R))
 
-        theta_rotated = _rotate_l2(ref["atomic_quadrupoles"], gamma, beta, alpha)
-        assert torch.allclose(theta_rotated, rot["atomic_quadrupoles"], atol=1e-4, rtol=1e-4)
+        theta_rotated = _rotate_l2(ref["atoms", "atomic_quadrupoles"], gamma, beta, alpha)
+        assert torch.allclose(
+            theta_rotated, rot["atoms", "atomic_quadrupoles"], atol=1e-4, rtol=1e-4
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -399,7 +419,10 @@ class TestPermutationEquivariance:
             permuted = charge_only_pipeline(permute_graph(small_molecule_neutral, perm))
 
         assert torch.allclose(
-            ref["molecular_dipole"], permuted["molecular_dipole"], atol=1e-5, rtol=1e-5
+            ref["graphs", "molecular_dipole"],
+            permuted["graphs", "molecular_dipole"],
+            atol=1e-5,
+            rtol=1e-5,
         )
 
     @pytest.mark.parametrize("seed", SEEDS)
@@ -414,8 +437,8 @@ class TestPermutationEquivariance:
             permuted = charge_only_pipeline(permute_graph(small_molecule_neutral, perm))
 
         assert torch.allclose(
-            ref["atomic_charges"][perm],
-            permuted["atomic_charges"],
+            ref["atoms", "atomic_charges"][perm],
+            permuted["atoms", "atomic_charges"],
             atol=1e-5,
             rtol=1e-5,
         )
@@ -434,8 +457,8 @@ class TestPermutationEquivariance:
             permuted = charge_dipole_pipeline(permute_graph(small_molecule_neutral, perm))
 
         assert torch.allclose(
-            ref["atomic_dipoles"][perm],
-            permuted["atomic_dipoles"],
+            ref["atoms", "atomic_dipoles"][perm],
+            permuted["atoms", "atomic_dipoles"],
             atol=1e-5,
             rtol=1e-5,
         )
@@ -454,8 +477,8 @@ class TestPermutationEquivariance:
             permuted = full_multipole_pipeline(permute_graph(small_molecule_neutral, perm))
 
         assert torch.allclose(
-            ref["atomic_quadrupoles"][perm],
-            permuted["atomic_quadrupoles"],
+            ref["atoms", "atomic_quadrupoles"][perm],
+            permuted["atoms", "atomic_quadrupoles"],
             atol=1e-5,
             rtol=1e-5,
         )

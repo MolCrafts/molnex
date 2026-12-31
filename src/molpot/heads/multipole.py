@@ -1,7 +1,7 @@
 """Direct permanent atomic multipole readout (no electrostatic energy).
 
 Reads pooled atom features (from an Allegro-style edge encoder), predicts
-selected atomic moments ``q`` (l=0), ``μ`` (l=1) and ``Θ`` (l=2), and applies
+selected atomic moments ``charge`` (l=0), ``μ`` (l=1) and ``Θ`` (l=2), and applies
 an optional total-charge projection. The whole permanent-multipole *readout*
 surface lives in a single :class:`PermMultipoleHead` — the l=1 / l=2 paths
 are inlined so the head is self-contained and the public surface is one
@@ -53,20 +53,19 @@ from __future__ import annotations
 
 import math
 
-import cuequivariance as cue
-import cuequivariance_torch as cuet
 import torch
 import torch.nn as nn
 from pydantic import BaseModel, ConfigDict, Field
 from tensordict import TensorDict
 
-from molix import config
+import molrep.eq as meq
 from molpot.heads._common import scalar_mlp as _scalar_mlp
+from molrep.equivariance import Linear
 
 
 def _find_irrep_offset(
-    tensor_irreps: cue.Irreps,
-    target_ir: cue.Irrep,
+    tensor_irreps: meq.Irreps,
+    target_ir: meq.Irrep,
 ) -> int:
     """Locate ``target_ir``'s starting offset in an ``ir_mul`` flat layout.
 
@@ -91,8 +90,8 @@ class PermMultipoleHeadSpec(BaseModel):
 
     Mirrors the ``AllegroSpec`` pattern: every constructor argument is
     captured here so a trained checkpoint carries an exact, validated
-    description of the head it was built with. molcfg-driven training
-    scripts can construct ``PermMultipoleHeadSpec(**cfg["multipole"])`` and
+    description of the head it was built with. Training scripts can
+    construct ``PermMultipoleHeadSpec(**cfg["multipole"])`` and
     pass it straight to ``PermMultipoleHead.from_spec(...)``.
     """
 
@@ -105,7 +104,6 @@ class PermMultipoleHeadSpec(BaseModel):
     quadrupole: bool = False
     constrain_total_charge: bool = True
     total_charge_key: str = "total_charge"
-    embed_moments: bool = False
     hidden_dim: int = Field(default=128, gt=0)
     out_charge_key: str = "atomic_charges"
     out_dipole_key: str = "atomic_dipoles"
@@ -135,7 +133,7 @@ class PermMultipoleHead(nn.Module):
     The two equivariant moment readouts share one structural recipe — slice
     the ``lℓ`` block of the encoder's tensor track, gate per-channel by an
     l=0 scalar projection of the edge features, collapse ``u·lℓ → 1·lℓ``
-    with :class:`cuet.Linear`, scatter to source atoms — so they are
+    with :class:`molrep.equivariance.Linear`, scatter to source atoms — so they are
     implemented as one private method (:meth:`_equivariant_moment_readout`)
     invoked twice, not as two separate sub-modules.
 
@@ -146,7 +144,6 @@ class PermMultipoleHead(nn.Module):
           the moments this head writes into the batch.
         * **Not QEq.** Charges are direct l=0 predictions of the atom
           embedding, not the result of a charge-equilibration KKT solve.
-          See ``QEqLayer`` (TODO) for the variational variant.
 
     Args:
         input_dim: Per-edge feature dim ``F`` from the encoder.
@@ -173,10 +170,8 @@ class PermMultipoleHead(nn.Module):
         total_charge_key: Per-graph total-charge key under ``graphs``.
             **Required** when ``constrain_total_charge=True``; absent →
             ``KeyError`` at forward. For uniformly-neutral datasets
-            (e.g. QM9), inject it via
-            :class:`~molix.data.tasks.ConstantLabel` (``value=0.0``).
-        embed_moments: Reserved. Re-injecting moment information into the
-            encoder is a v1 TODO; passing ``True`` raises today.
+            (e.g. QM9), write a constant ``0.0`` column into the sample so
+            collate routes it under ``graphs``.
         hidden_dim: Hidden width of the per-moment scalar MLP heads.
         out_charge_key: TensorDict key for atomic charges.
         out_dipole_key: TensorDict key for atomic dipoles.
@@ -189,10 +184,10 @@ class PermMultipoleHead(nn.Module):
             quadrupole is on).
 
     Forward output:
-        Dict containing the per-atom moment writes plus
-        ``"molecular_dipole"`` when charges are predicted. When total-charge
-        projection is on, the output also contains ``"charge_sum_pre_proj"``
-        and ``"charge_sum_post_proj"`` per-graph sums for monitoring.
+        The same batch. Per-atom moments land on ``atoms`` under the
+        configured keys. ``graphs.molecular_dipole`` is written when charges
+        are predicted, and ``graphs.charge_sum_pre_proj`` /
+        ``graphs.charge_sum_post_proj`` when total-charge projection is on.
     """
 
     def __init__(
@@ -205,12 +200,12 @@ class PermMultipoleHead(nn.Module):
         quadrupole: bool = False,
         constrain_total_charge: bool = True,
         total_charge_key: str = "total_charge",
-        embed_moments: bool = False,
         hidden_dim: int = 128,
         out_charge_key: str = "atomic_charges",
         out_dipole_key: str = "atomic_dipoles",
         out_quadrupole_key: str = "atomic_quadrupoles",
-        tensor_irreps: cue.Irreps | None = None,
+        tensor_irreps: meq.Irreps | None = None,
+        dtype: torch.dtype,
     ):
         super().__init__()
         # Build (and validate) the spec from the kwargs — single source of
@@ -224,7 +219,6 @@ class PermMultipoleHead(nn.Module):
             quadrupole=quadrupole,
             constrain_total_charge=constrain_total_charge,
             total_charge_key=total_charge_key,
-            embed_moments=embed_moments,
             hidden_dim=hidden_dim,
             out_charge_key=out_charge_key,
             out_dipole_key=out_dipole_key,
@@ -236,11 +230,6 @@ class PermMultipoleHead(nn.Module):
             raise ValueError(
                 "PermMultipoleHead needs at least one moment enabled "
                 "(charge / dipole / quadrupole)."
-            )
-        if cfg.embed_moments:
-            raise NotImplementedError(
-                "embed_moments=True is reserved for a v1 release "
-                "(re-inject moments into edge_features)."
             )
 
         # Promote a few flags onto self for hot-path access without
@@ -257,7 +246,7 @@ class PermMultipoleHead(nn.Module):
 
         # Charge readout: l=0 scalar MLP on pooled atom features.
         if cfg.charge:
-            self.q_head = _scalar_mlp(cfg.input_dim, [cfg.hidden_dim], 1)
+            self.q_head = _scalar_mlp(cfg.input_dim, [cfg.hidden_dim], 1, dtype=dtype)
 
         # Equivariant moment readouts share one structural recipe (see
         # _equivariant_moment_readout). Both require the encoder's
@@ -291,11 +280,12 @@ class PermMultipoleHead(nn.Module):
         if cfg.dipole:
             self._mu_offset = _find_irrep_offset(tensor_irreps, G(1, -1))
             self._mu_size = 3 * self._u
-            self.mu_proj = nn.Linear(cfg.input_dim, self._u, dtype=config.ftype)
-            self.mu_collapse = cuet.Linear(
-                irreps_in=cue.Irreps(G, [(self._u, "1o")]),
-                irreps_out=cue.Irreps(G, [(1, "1o")]),
-                layout=cue.ir_mul,
+            self.mu_proj = nn.Linear(cfg.input_dim, self._u, dtype=dtype)
+            self.mu_collapse = Linear(
+                irreps_in=meq.Irreps(G, [(self._u, "1o")]),
+                irreps_out=meq.Irreps(G, [(1, "1o")]),
+                layout=meq.ir_mul,
+                dtype=dtype,
             )
 
         # Θ readout (l=2, parity even): slice 2e block, gate, collapse u·2e → 1·2e.
@@ -308,11 +298,12 @@ class PermMultipoleHead(nn.Module):
                     f"build the encoder with l_max>=2. ({e})"
                 ) from None
             self._theta_size = 5 * self._u
-            self.theta_proj = nn.Linear(cfg.input_dim, self._u, dtype=config.ftype)
-            self.theta_collapse = cuet.Linear(
-                irreps_in=cue.Irreps(G, [(self._u, "2e")]),
-                irreps_out=cue.Irreps(G, [(1, "2e")]),
-                layout=cue.ir_mul,
+            self.theta_proj = nn.Linear(cfg.input_dim, self._u, dtype=dtype)
+            self.theta_collapse = Linear(
+                irreps_in=meq.Irreps(G, [(self._u, "2e")]),
+                irreps_out=meq.Irreps(G, [(1, "2e")]),
+                layout=meq.ir_mul,
+                dtype=dtype,
             )
 
     @classmethod
@@ -320,7 +311,8 @@ class PermMultipoleHead(nn.Module):
         cls,
         spec: PermMultipoleHeadSpec,
         *,
-        tensor_irreps: cue.Irreps | None = None,
+        tensor_irreps: meq.Irreps | None = None,
+        dtype: torch.dtype,
     ) -> "PermMultipoleHead":
         """Construct from a spec.
 
@@ -330,30 +322,28 @@ class PermMultipoleHead(nn.Module):
         ``encoder.tensor_track_irreps`` from an Allegro built with
         ``expose_tensor_track=True`` (and ``l_max >= 2`` if quadrupole is on).
         """
-        return cls(**spec.model_dump(), tensor_irreps=tensor_irreps)
+        return cls(**spec.model_dump(), tensor_irreps=tensor_irreps, dtype=dtype)
 
     # ------------------------------------------------------------------
     # forward
     # ------------------------------------------------------------------
-    def forward(self, batch: TensorDict) -> dict[str, torch.Tensor]:
-        """Read permanent atomic multipoles ``(q, μ, Θ)`` from the batch.
+    def forward(self, batch: TensorDict) -> TensorDict:
+        """Write permanent atomic multipoles ``(q, μ, Θ)`` onto the batch.
 
-        Reads ``edges.edge_features`` / ``edges.edge_index`` / ``atoms.batch``
-        from the collated batch, runs the enabled charge / dipole / quadrupole
-        readouts, and optionally projects the per-graph total charge.
+        Reads ``pairs.edge_features`` / ``pairs.pair_index`` / ``atoms.batch``,
+        runs the enabled charge / dipole / quadrupole readouts, and optionally
+        projects the per-graph total charge.
 
         Args:
             batch: Post-collate :class:`~tensordict.TensorDict` with the
-                ``atoms`` / ``edges`` / ``graphs`` namespaces.
+                ``atoms`` / ``pairs`` / ``graphs`` namespaces.
 
         Returns:
-            Dict keyed by the configured output names (e.g.
-            ``out_charge_key`` ``(N,)``, ``out_dipole_key`` ``(N, 3)``,
-            ``out_quadrupole_key``) plus ``molecular_dipole`` and the
-            pre/post total-charge sums when charge projection is active.
+            ``batch``. Atomic moments are ``(N,)`` / ``(N, 3)`` / ``(N, 5)``
+            under ``atoms``; ``graphs.molecular_dipole`` is ``(B, 3)``.
         """
-        edge_features = batch["edges", "edge_features"]  # (E, F)
-        edge_index = batch["edges", "edge_index"]  # (E, 2)
+        edge_features = batch["pairs", "edge_features"]  # (E, F)
+        pair_index = batch["pairs", "pair_index"]  # (E, 2)
         atom_batch = batch["atoms", "batch"]  # (N,)
         n_nodes: int = int(batch["atoms", "Z"].shape[0])
         n_graphs: int = int(batch["graphs"].batch_size[0])
@@ -362,10 +352,8 @@ class PermMultipoleHead(nn.Module):
         #    equivariant moment readouts do their own source-side scatter
         #    inside _equivariant_moment_readout).
         atom_feats = (
-            self._scatter_mean_to_atoms(edge_features, edge_index, n_nodes) if self.charge else None
+            self._scatter_mean_to_atoms(edge_features, pair_index, n_nodes) if self.charge else None
         )  # (N, F)
-
-        out: dict[str, torch.Tensor] = {}
 
         # 2. Heads + per-graph total-charge projection.
         q: torch.Tensor | None = None
@@ -375,17 +363,16 @@ class PermMultipoleHead(nn.Module):
                 q, sum_pre, sum_post = self._project_total_charge(
                     q_raw, atom_batch, batch, n_graphs
                 )
-                out["charge_sum_pre_proj"] = sum_pre
-                out["charge_sum_post_proj"] = sum_post
+                batch["graphs", "charge_sum_pre_proj"] = sum_pre
+                batch["graphs", "charge_sum_post_proj"] = sum_post
             else:
                 q = q_raw
-            batch[("atoms", self.out_charge_key)] = q
-            out[self.out_charge_key] = q
+            batch["atoms", self.out_charge_key] = q
 
         mu: torch.Tensor | None = None
         if self.dipole or self.quadrupole:
-            tensor_feats = batch["edges", "edge_tensor_features"]  # (E, irreps_dim)
-            src = edge_index[:, 0]
+            tensor_feats = batch["pairs", "edge_tensor_features"]  # (E, irreps_dim)
+            src = pair_index[:, 0]
             if self.dipole:
                 mu = self._equivariant_moment_readout(
                     tensor_feats=tensor_feats,
@@ -398,8 +385,7 @@ class PermMultipoleHead(nn.Module):
                     scalar_proj=self.mu_proj,
                     collapse=self.mu_collapse,
                 )  # (N, 3)
-                batch[("atoms", self.out_dipole_key)] = mu
-                out[self.out_dipole_key] = mu
+                batch["atoms", self.out_dipole_key] = mu
             if self.quadrupole:
                 theta = self._equivariant_moment_readout(
                     tensor_feats=tensor_feats,
@@ -412,18 +398,16 @@ class PermMultipoleHead(nn.Module):
                     scalar_proj=self.theta_proj,
                     collapse=self.theta_collapse,
                 )  # (N, 5)
-                batch[("atoms", self.out_quadrupole_key)] = theta
-                out[self.out_quadrupole_key] = theta
+                batch["atoms", self.out_quadrupole_key] = theta
 
         # 3. Molecular dipole (always derived when charges exist).
         if q is not None:
             mu_mol = self._molecular_dipole(
                 q, mu, batch["atoms", "pos"], atom_batch, n_graphs
             )  # (B, 3)
-            batch[("graphs", "molecular_dipole")] = mu_mol
-            out["molecular_dipole"] = mu_mol
+            batch["graphs", "molecular_dipole"] = mu_mol
 
-        return out
+        return batch
 
     # ------------------------------------------------------------------
     # internals
@@ -439,7 +423,7 @@ class PermMultipoleHead(nn.Module):
         block_size: int,  # = (2ℓ+1) * u
         out_dim: int,  # = 2ℓ + 1
         scalar_proj: nn.Module,  # F → u  (l=0, rotation-invariant)
-        collapse: nn.Module,  # cuet.Linear(u·lℓ → 1·lℓ)
+        collapse: nn.Module,  # Linear(u·lℓ → 1·lℓ)
     ) -> torch.Tensor:
         r"""Inlined PaiNN-style scalar-gated lℓ readout.
 
@@ -460,7 +444,7 @@ class PermMultipoleHead(nn.Module):
             * scalar gating is l=0 (rotation-invariant).
             * channel-wise multiplication of an l=0 scalar with an lℓ
               vector lives in lℓ.
-            * ``cuet.Linear`` between two ``mul × lℓ`` channel
+            * ``molrep.equivariance.Linear`` between two ``mul × lℓ`` channel
               multiplicities is the equivariant linear map for that irrep.
             * scatter-sum is rotation-invariant in the index reduction.
         """
@@ -474,7 +458,7 @@ class PermMultipoleHead(nn.Module):
         gate = scalar_proj(scalar_feats)  # (E, u)
         gated = gate.unsqueeze(-1) * v_l  # (E, u, 2ℓ+1)
 
-        # Repack to ir_mul layout (2ℓ+1, u) for cuet.Linear.
+        # Repack to ir_mul layout (2ℓ+1, u) for the equivariant Linear.
         gated_ir_mul = gated.transpose(1, 2).reshape(E, block_size)
         edge_out = collapse(gated_ir_mul)  # (E, 2ℓ+1)
 
@@ -496,10 +480,10 @@ class PermMultipoleHead(nn.Module):
     def _scatter_mean_to_atoms(
         self,
         edge_feats: torch.Tensor,
-        edge_index: torch.Tensor,
+        pair_index: torch.Tensor,
         n_nodes: int,
     ) -> torch.Tensor:
-        src = edge_index[:, 0]
+        src = pair_index[:, 0]
         atom_feats = torch.zeros(
             n_nodes,
             edge_feats.shape[-1],

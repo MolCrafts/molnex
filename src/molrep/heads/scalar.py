@@ -24,6 +24,8 @@ class ScalarHead(nn.Module):
         d_model: int = 128,
         hidden_dim: int = 64,
         pooling: str = "mean",
+        *,
+        dtype: torch.dtype,
     ):
         super().__init__()
 
@@ -36,11 +38,11 @@ class ScalarHead(nn.Module):
 
         # Simple MLP: d_model -> hidden_dim -> 1
         self.mlp = nn.Sequential(
-            nn.Linear(d_model, hidden_dim),
+            nn.Linear(d_model, hidden_dim, dtype=dtype),
             nn.SiLU(),
-            nn.Linear(hidden_dim, hidden_dim),
+            nn.Linear(hidden_dim, hidden_dim, dtype=dtype),
             nn.SiLU(),
-            nn.Linear(hidden_dim, 1),
+            nn.Linear(hidden_dim, 1, dtype=dtype),
         )
 
     def forward(self, h: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:

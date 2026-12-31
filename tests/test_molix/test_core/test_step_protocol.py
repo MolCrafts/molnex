@@ -1,21 +1,13 @@
 """Tests for Step protocol and default implementations."""
 
-import pytest
 import torch
 import torch.nn as nn
+from tensordict import TensorDict
 
-from molix.config import config
+from molix.core.hook import BaseHook
 from molix.core.state import TrainState
 from molix.core.steps import DefaultEvalStep, DefaultTrainStep
 from molix.core.trainer import Trainer
-
-
-@pytest.fixture(autouse=True)
-def _reset_precision():
-    """Ensure each test starts from fp32 since precision is global state."""
-    config.set_precision("fp32")
-    yield
-    config.set_precision("fp32")
 
 
 # Simple test model following canonical MolNex contract: forward(batch)
@@ -40,11 +32,19 @@ def simple_optimizer_factory(params):
 
 
 def _make_batch():
-    """Create a batch dict following canonical schema."""
-    return {
-        "x": torch.randn(5, 10),
-        "targets": {"y_energy": torch.randn(5, 1)},
-    }
+    """Create a batch following the canonical schema — a nested TensorDict.
+
+    Not a plain dict: the batch schema is a nested TensorDict and the Trainer
+    moves batches with ``TensorDict.to``, so a dict stand-in tested a shape
+    production never produces.
+    """
+    return TensorDict(
+        {
+            "x": torch.randn(5, 10),
+            "targets": TensorDict({"y_energy": torch.randn(5, 1)}, batch_size=[5]),
+        },
+        batch_size=[5],
+    )
 
 
 # Mock datamodule
@@ -65,92 +65,6 @@ class MockDataModule:
 
 
 # Test Step Protocol
-def test_default_train_step_satisfies_protocol():
-    """Verify DefaultTrainStep satisfies Step protocol."""
-    step = DefaultTrainStep()
-
-    # Check methods exist
-    assert hasattr(step, "on_train_batch")
-    assert hasattr(step, "on_eval_batch")
-    assert callable(step.on_train_batch)
-    assert callable(step.on_eval_batch)
-
-
-def test_default_eval_step_satisfies_protocol():
-    """Verify DefaultEvalStep satisfies Step protocol."""
-    step = DefaultEvalStep()
-
-    # Check methods exist
-    assert hasattr(step, "on_train_batch")
-    assert hasattr(step, "on_eval_batch")
-    assert callable(step.on_train_batch)
-    assert callable(step.on_eval_batch)
-
-
-def test_trainer_accepts_default_steps():
-    """Verify Trainer accepts default steps (implicit and explicit)."""
-    model = SimpleModel()
-
-    # Implicit default steps
-    trainer1 = Trainer(
-        model=model,
-        loss_fn=simple_loss_fn,
-        optimizer_factory=simple_optimizer_factory,
-    )
-    assert isinstance(trainer1.train_step, DefaultTrainStep)
-    assert isinstance(trainer1.eval_step, DefaultEvalStep)
-
-    # Explicit default steps
-    trainer2 = Trainer(
-        model=model,
-        loss_fn=simple_loss_fn,
-        optimizer_factory=simple_optimizer_factory,
-        train_step=DefaultTrainStep(),
-        eval_step=DefaultEvalStep(),
-    )
-    assert isinstance(trainer2.train_step, DefaultTrainStep)
-    assert isinstance(trainer2.eval_step, DefaultEvalStep)
-
-
-def test_trainer_accepts_custom_step():
-    """Verify Trainer accepts custom step implementations."""
-
-    class CustomStep:
-        def __init__(self):
-            self.train_called = False
-            self.eval_called = False
-
-        def on_train_batch(self, trainer, state, batch):
-            self.train_called = True
-            predictions = trainer.model(batch)
-            loss = trainer.loss_fn(predictions, batch)
-            trainer.optimizer.zero_grad()
-            loss.backward()
-            trainer.optimizer.step()
-            return {"loss": loss, "predictions": predictions}
-
-        def on_eval_batch(self, trainer, state, batch):
-            self.eval_called = True
-            with torch.no_grad():
-                predictions = trainer.model(batch)
-                loss = trainer.loss_fn(predictions, batch)
-            return {"loss": loss, "predictions": predictions}
-
-    custom_step = CustomStep()
-    model = SimpleModel()
-
-    trainer = Trainer(
-        model=model,
-        loss_fn=simple_loss_fn,
-        optimizer_factory=simple_optimizer_factory,
-        train_step=custom_step,
-        eval_step=custom_step,
-    )
-
-    assert trainer.train_step is custom_step
-    assert trainer.eval_step is custom_step
-
-
 def test_default_train_step_computes_loss_and_updates():
     """Verify DefaultTrainStep performs forward, backward, and optimizer step."""
     model = SimpleModel()
@@ -208,30 +122,12 @@ def test_default_eval_step_no_grad_opt_in():
     assert not outputs["predictions"].requires_grad
 
 
-def test_default_eval_step_keeps_graph_by_default():
-    """The default ``DefaultEvalStep`` keeps the graph alive so force models
-    (F = -dE/dx) get valid eval forces."""
-    model = SimpleModel()
-
-    trainer = Trainer(
-        model=model,
-        loss_fn=simple_loss_fn,
-        optimizer_factory=simple_optimizer_factory,
-    )
-
-    state = TrainState()
-    batch = _make_batch()
-
-    outputs = trainer.eval_step.on_eval_batch(trainer, state, batch)
-
-    # default no_grad=False → graph is live (loss is differentiable)
-    assert outputs["loss"].requires_grad
-
-
 def test_trainer_delegates_to_train_step():
     """Verify Trainer delegates training computation to train_step."""
 
     class MockStep:
+        scalar_keys = ()
+
         def __init__(self):
             self.train_calls = 0
             self.eval_calls = 0
@@ -322,32 +218,6 @@ def test_custom_step_gradient_accumulation():
     assert state.global_step == 3  # 3 training batches
 
 
-def test_step_return_format():
-    """Verify steps return correct output format."""
-    model = SimpleModel()
-
-    trainer = Trainer(
-        model=model,
-        loss_fn=simple_loss_fn,
-        optimizer_factory=simple_optimizer_factory,
-    )
-
-    state = TrainState()
-    batch = _make_batch()
-
-    # Test train step output
-    train_outputs = trainer.train_step.on_train_batch(trainer, state, batch)
-    assert isinstance(train_outputs, dict)
-    assert "loss" in train_outputs
-    assert "predictions" in train_outputs
-
-    # Test eval step output
-    eval_outputs = trainer.eval_step.on_eval_batch(trainer, state, batch)
-    assert isinstance(eval_outputs, dict)
-    assert "loss" in eval_outputs
-    assert "predictions" in eval_outputs
-
-
 # ---- AMP tests ----
 
 
@@ -360,8 +230,8 @@ def test_default_train_step_with_amp_bfloat16():
         loss_fn=simple_loss_fn,
         optimizer_factory=simple_optimizer_factory,
         train_step=DefaultTrainStep(),
+        autocast=torch.bfloat16,
     )
-    trainer.set_precision("bf16-mixed")
 
     state = TrainState()
     batch = _make_batch()
@@ -405,8 +275,8 @@ def test_default_eval_step_with_amp_bfloat16():
         loss_fn=simple_loss_fn,
         optimizer_factory=simple_optimizer_factory,
         eval_step=DefaultEvalStep(no_grad=True),
+        autocast=torch.bfloat16,
     )
-    trainer.set_precision("bf16-mixed")
 
     state = TrainState()
     batch = _make_batch()
@@ -426,7 +296,7 @@ def test_on_after_backward_fires_with_grads_present():
     accumulation window closes, with gradients populated."""
     call_log = []
 
-    class AfterBackwardHook:
+    class AfterBackwardHook(BaseHook):
         def on_after_backward(self, trainer, state):
             has_grads = any(p.grad is not None for p in trainer.model.parameters())
             call_log.append(has_grads)
@@ -447,7 +317,7 @@ def test_on_after_backward_fires_with_amp():
     """Same firing contract holds with AMP enabled (grads unscaled before the hook)."""
     call_log = []
 
-    class AfterBackwardHook:
+    class AfterBackwardHook(BaseHook):
         def on_after_backward(self, trainer, state):
             call_log.append(any(p.grad is not None for p in trainer.model.parameters()))
 
@@ -457,8 +327,8 @@ def test_on_after_backward_fires_with_amp():
         optimizer_factory=simple_optimizer_factory,
         train_step=DefaultTrainStep(),
         hooks=[AfterBackwardHook()],
+        autocast=torch.bfloat16,
     )
-    trainer.set_precision("bf16-mixed")
 
     trainer.train_step.on_train_batch(trainer, TrainState(), _make_batch())
 

@@ -1,0 +1,2 @@
+nh3 SP core3 nprim 15 scan: 56:14.81 60:5.08 64:0.04 68:0.00 72:5.14 76:15.32 80:30.01 85:53.37 90:80.16  Emin -54.87433
+nh3 SP core3 nprim 15 npar 44 JOINT E -54.87553 r 1.0092 A angle 104.55 inversion barrier 80.83 kcal/mol (rigid-scan barrier 80.16)  82s

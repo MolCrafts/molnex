@@ -1,0 +1,45 @@
+== T1 joint concavity of Omega_loc(eps,h,mu) and of the canonical F_N(eps,h); matrix-valued eps
+   min[Omega(mid) - mean Omega] = 2.516e+00 (>=0 means concave);  min[F(mid) - mean F] = 5.293e+00;  min[E_exact - F_loc] = 1.128e+00
+== T2 populations: eigenvalues of P_i in [0,1], sum_i Tr P_i = N/2 at the canonical mu
+   min eig 0.0088  max eig 0.9942  max |N error| 1.2e-14
+== T3 (review a) one-orbital dual f(n) = -b sqrt(n(1-n)), hardness b/(4[n(1-n)]^1.5) (per spin)
+   b=0.3 n=0.5  numeric f -0.150000  formula -0.150000 | hardness numeric 0.6000 formula 0.6000
+   b=0.3 n=0.2  numeric f -0.120000  formula -0.120000 | hardness numeric 1.1719 formula 1.1719
+   b=0.3 n=0.9  numeric f -0.090000  formula -0.090000 | hardness numeric 2.7779 formula 2.7778
+   b=1.0 n=0.5  numeric f -0.500000  formula -0.500000 | hardness numeric 2.0000 formula 2.0000
+   b=1.0 n=0.2  numeric f -0.400000  formula -0.400000 | hardness numeric 3.9063 formula 3.9062
+   b=1.0 n=0.9  numeric f -0.300000  formula -0.300000 | hardness numeric 9.2595 formula 9.2593
+   b=2.5 n=0.5  numeric f -1.250000  formula -1.250000 | hardness numeric 5.0000 formula 5.0000
+   b=2.5 n=0.2  numeric f -1.000000  formula -1.000000 | hardness numeric 9.7657 formula 9.7656
+   b=2.5 n=0.9  numeric f -0.750000  formula -0.750000 | hardness numeric 23.1488 formula 23.1481
+   matrix dual: T(P) = -Tr sqrt( R W R ), R = sqrt(P(1-P)); exact iff [D,W]=0, otherwise an upper bound
+   commuting=True: max |T - formula| = 1.42e-14, min (T - formula) = -1.42e-14, max = 7.11e-15
+   commuting=False: max |T - formula| = 1.91e-01, min (T - formula) = -1.91e-01, max = -1.42e-03
+== T4 SCC problem: dual Phi(v,mu) = 2 sum Omega_i(eps+v-mu) + mu N - v.n0 - 1/2 v J^-1 v ; primal = dual, uniqueness, charges, forces
+   J eigenvalues (water, Gaussian charges with self-energy): [ 1.555  4.176 33.469]
+   E_tot from SCF residual solve -214.57682468 ; dual maxima from 6 random starts: [-214.57682468 -214.57682468 -214.57682468 -214.57682468 -214.57682468
+ -214.57682468]
+   spread of v* over starts 3.7e-05 ; v* - J dn = 4.9e-06 ; SCF residual 2.7e-15 ; sum dn = -8.9e-16
+   charges: dE_tot/dv_ext,i = [5.983429 1.008285 1.008285]  vs populations used in the Coulomb term [5.983429 1.008285 1.008285]
+   force (envelope): total dE/dz_H = 47.009011 eV/A ; partial at frozen (v*,mu*) = 47.009011
+   with v off by ~0.05 eV: energy error -1.41e-03 eV (second order), frozen-v force error -8.78e-03 eV/A (first order)
+== T5 over-softness where the energy is exact (perfect pairing): bare alpha_pinch >= alpha_exact
+   methane-like, all on-site equal  charge-flow only (no on-site s-p dipole): alpha_zz exact 0.13201 pinch 0.26402 bond 0.13201
+   methane-like, all on-site equal  E exact -48.00000 pinch -48.00000 bond -48.00000 | alpha_zz exact 0.0714 pinch 0.3315 bond 0.0882
+   same, eps_H shifted by 2 eV      charge-flow only (no on-site s-p dipole): alpha_zz exact 0.12670 pinch 0.25339 bond 0.12670
+   same, eps_H shifted by 2 eV      E exact -40.66210 pinch -40.66210 bond -40.66210 | alpha_zz exact 0.0685 pinch 0.3182 bond 0.0847
+== review (b): off-site Coulomb without self-energy, two equivalent one-orbital sites, spinless: E(x) = -2b sqrt(1/4-x^2) - k x^2
+   b=1.0 k=1.0 : minimiser |x| = 0.0000 (symmetric; threshold k=2b) ; with self-energy U=2k: |x| = 0.0000
+   b=1.0 k=1.9 : minimiser |x| = 0.0000 (symmetric; threshold k=2b) ; with self-energy U=2k: |x| = 0.0000
+   b=1.0 k=2.1 : minimiser |x| = 0.1525 (DISPROPORTIONATED; threshold k=2b) ; with self-energy U=2k: |x| = 0.0000
+   b=1.0 k=4.0 : minimiser |x| = 0.4330 (DISPROPORTIONATED; threshold k=2b) ; with self-energy U=2k: |x| = 0.0000
+   b=0.1 k=1.0 : minimiser |x| = 0.4899 (DISPROPORTIONATED; threshold k=2b) ; with self-energy U=2k: |x| = 0.0000
+== review (c): two non-interacting dimers, shared mu: x = -d/sqrt((bA+bB)^2+d^2); exact 0 while |d| < bA+bB
+   bA=1.0 bB=1.0 d=0.5 : pinch shared mu x = -0.242536, formula -0.242536 | exact -0.000 | per-fragment mu +0.0e+00 | bond-resolved +0.0e+00
+   bA=1.0 bB=2.0 d=1.0 : pinch shared mu x = -0.316228, formula -0.316228 | exact -0.000 | per-fragment mu +0.0e+00 | bond-resolved +0.0e+00
+   bA=0.5 bB=0.7 d=1.0 : pinch shared mu x = -0.640184, formula -0.640184 | exact -0.000 | per-fragment mu +0.0e+00 | bond-resolved +0.0e+00
+   bA=1.0 bB=1.0 d=2.5 : pinch shared mu x = -0.780869, formula -0.780869 | exact -1.000 | per-fragment mu +0.0e+00 | bond-resolved +0.0e+00
+== review (d): uniqueness of mu
+   no hopping, levels -1,+1, N=1 per spin: Omega_loc + mu N at mu = -0.9, 0, 0.9: [np.float64(-1.0), np.float64(-1.0), np.float64(-1.0)] (flat: mu not unique, energy and populations unique)
+   hopping 1e-03: d2/dmu2 at mu=0 = -9.326e-07 (analytic -sum w/(2 s^3) = -1.000e-06) -> strictly concave, mu unique but ill-conditioned as t->0
+   hopping 1e-01: d2/dmu2 at mu=0 = -9.852e-03 (analytic -sum w/(2 s^3) = -9.852e-03) -> strictly concave, mu unique but ill-conditioned as t->0

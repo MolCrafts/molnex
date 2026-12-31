@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>柔性分子的原生轨迹 · B8-M</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4ef;color:#132d33;font:15px/1.6 system-ui,"Noto Sans CJK SC","PingFang SC",sans-serif;--ink:#132d33;--muted:#51666a;--line:#d2dcd8;--sea:#006b61;--amber:#b8500a;font-variant-numeric:tabular-nums}
+main{max-width:1160px;margin:auto;padding:24px 32px 42px}header{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #bdcbc7;padding:0 0 16px}header b{font-size:16px;letter-spacing:2px}header span{font:12px ui-monospace,monospace;color:var(--muted);letter-spacing:.05em}
+h1,h2,p{margin:0}h1{font-size:clamp(26px,3.1vw,40px);line-height:1.25;letter-spacing:-.04em;margin:22px 0 8px}h2{font-size:18px;letter-spacing:-.02em;line-height:1.4}
+small,.note{font-size:13px;color:var(--muted)}.intro{color:#3f575d;max-width:850px}
+.tool{display:flex;align-items:end;gap:15px;flex-wrap:wrap;margin:21px 0 16px}
+.tool label{flex:1 1 160px;min-width:0}.tool label:first-child{flex:1.25 1 160px}.tool label:nth-child(2){flex:1.7 1 260px}
+label{display:grid;gap:4px;color:var(--muted);font-size:13px;font-weight:550}
+select,button{font:inherit;color:var(--ink);background:#fff;border:1px solid #bdc9c5;border-radius:8px;cursor:pointer;padding:8px 10px;max-width:100%;min-width:0}
+select{font-size:15px;height:44px;font-weight:560;width:100%;text-overflow:ellipsis}button:hover{background:#e5f1ed}button:disabled,select:disabled{opacity:.65;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #019c98;outline-offset:3px}
+.grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px}
+section{padding:20px;border:1px solid var(--line);background:white;border-radius:16px;min-width:0}
+.view{background:#112e35;color:#f6fbf6;border-color:#112e35;position:relative;display:flex;flex-direction:column}
+.view small,.view .note{color:#bdd6d7}.view button{background:#1b414a;border-color:#41636b;color:white;font-size:13px}
+.view button:hover{background:#27505a}.view .stamp{font:600 21px ui-monospace,monospace;color:#8ee1c3}
+.top,.label,.legend,.controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.legend{justify-content:flex-start;margin-top:4px;gap:12px;font-size:12px}.legend span{display:inline-flex;gap:6px;align-items:center}.legend i{border-radius:50%;display:inline-block;height:10px;width:10px}
+#scene{width:100%;height:302px;display:block;touch-action:none;cursor:grab;outline-offset:0;flex:1 0 302px}
+#scene:active{cursor:grabbing}.controls{gap:10px;flex-wrap:nowrap;margin:7px 0 10px}.controls button{width:38px;padding:3px;font-size:18px;line-height:1.55}
+input{min-width:0;flex:auto;accent-color:#75dac0;width:100%}.view .frame{letter-spacing:.06em;font-size:13px;color:#d3edec}
+#chart{width:100%;display:block;cursor:crosshair;margin:8px 0 3px;overflow:visible}
+#chart text{font:12px system-ui;fill:#48616a}
+.stat{border-top:1px solid var(--line);margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-top:13px}
+.stat strong{font-size:clamp(21px,2.3vw,30px);display:block;line-height:1.45;white-space:nowrap;color:var(--sea)}
+.drift{display:flex;flex-direction:column}.caption{margin-top:10px;color:#425d60;font-size:14px;flex-grow:1}
+.details{margin-top:16px}.sep{padding-top:11px;border-top:1px solid var(--line);margin-top:15px}
+table{border-collapse:collapse;width:100%;margin-top:8px;font-size:14px}
+th,td{padding:6px 0;border-bottom:1px solid #e3e9e7;font-weight:500;text-align:left}td{text-align:right;font-family:ui-monospace,monospace}
+tr:last-child>*{border-bottom:none}.sum>*{color:var(--sea);font-weight:650}.mini{font-size:14px;padding:4px 8px;height:auto;max-width:180px}
+#forces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:13px}#forces div{border-top:2px solid #c0dcd2;padding-top:6px;display:grid;gap:2px}
+#forces b{font:16px ui-monospace,monospace}#forces small{font:13px ui-monospace,monospace}.footer{font-size:13px;color:var(--muted);margin-top:15px}.footer code{overflow-wrap:anywhere}details{margin-top:13px}summary{cursor:pointer;font-weight:650;color:#1e514d}
+@media(max-width:850px){main{padding:16px}.grid{grid-template-columns:minmax(0,1fr)}section{padding:16px}.tool{gap:10px}.tool label:nth-child(2){flex-basis:225px}#scene{max-height:320px}}
+@media(max-width:560px){header{align-items:start;flex-direction:column;gap:4px}header span{font-size:11px}.tool{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tool label:nth-child(2){grid-row:2;grid-column:1/-1}select{font-size:14px;padding:6px}#scene{height:252px;flex-basis:252px}main{padding:13px}section{padding:14px}.stat{gap:8px}#forces b{font-size:13px}.stat small{font-size:12px}.view .stamp{font-size:19px}h2{font-size:17px}.intro{font-size:14px}.view .note{font-size:12px}#chart text{font-size:14px}.mini{max-width:100%}}
+</style>
+<main>
+<header><b>MolNex　/　B8-M</b><span>76　·　LAMMPS　/　NVE　/　28 Å</span></header>
+<h1>柔性分子的原生轨迹</h1>
+<p class="intro">每盒四个分子，离线推理两次。LAMMPS 从参数表计算力并积分，每步网络调用为零次。拖动时间轴查看真实存帧，切换步长可比较同一时刻的能量漂移。</p>
+<div class="tool">
+<label>混合体系<select id="system"><option value="chloromethane">氯甲烷 + 水</option><option value="methane">甲烷 + 水</option></select></label>
+<label>非键设置<select id="profile"><option value="P2">P2　四极 · 互诱导 · 60A</option><option value="S2">S2　四极 · 静态 · 60A</option><option value="P1">P1　偶极 · 互诱导 · 30A</option><option value="S1">S1　偶极 · 静态 · 30A</option><option value="P0">P0　单极 · 互诱导 · 30A</option></select></label>
+<label>时间步长<select id="steps"><option value="256">0.05 fs</option><option value="512">0.025 fs</option></select></label>
+</div>
+<div class="grid">
+<section class="view">
+<div class="top"><h2>分子构型</h2><span class="stamp" id="clock"></span></div>
+<div class="legend" id="elements"></div>
+<svg id="scene" role="img" viewBox="0 0 480 310" aria-label="四个分子的实测坐标，拖动可旋转，浅蓝圈标记所选原子"></svg>
+<div class="label"><span class="frame" id="counter"></span><button id="reset">重置视角</button></div>
+<div class="controls"><button id="prev" aria-label="上一帧">‹</button><input type="range" min="0" max="8" value="4" step="1" aria-label="选择存帧" id="slider"><button id="next" aria-label="下一帧">›</button></div>
+<small>拖动旋转，点按原子查看电荷与力。以未折回坐标正交投影，未放大形变。</small>
+</section>
+<section class="drift">
+<div class="top"><h2>每分子总能变化</h2><small>10⁻⁵ kcal/mol</small></div>
+<div class="legend" id="traceKeys"></div>
+<svg id="chart" role="img" viewBox="0 0 440 196" aria-label="相对第一帧的总能变化曲线，横轴为飞秒"></svg>
+<div class="caption" id="message"></div>
+<div class="stat">
+<div><small>键长最大变化</small><strong id="bond"></strong></div>
+<div><small>键角最大变化</small><strong id="angle"></strong></div>
+</div>
+<small class="sep" id="check"></small>
+</section>
+</div>
+<div class="grid details">
+<section>
+<div class="top"><h2>本帧能量分解</h2><small>全盒 kcal/mol</small></div>
+<table><tbody id="energy"></tbody></table>
+<p class="note sep">永久多极、诱导和径向表按原生输出列展示。单极穿透修正计入径向表。</p>
+</section>
+<section>
+<div class="top"><h2>单原子读数</h2><select id="atom" aria-label="选择原子" class="mini"></select></div>
+<div class="stat"><div><small>电荷 / e</small><strong id="charge"></strong></div><div><small>合力模 / kcal·mol⁻¹·Å⁻¹</small><strong id="norm"></strong></div></div>
+<div id="forces"></div>
+<p class="note" style="margin-top:8px">上排为坐标 (Å)，下排为力分量 (kcal/mol/Å)。方向采用原始盒坐标系。</p>
+<p class="caption sep" id="selected"></p>
+<button id="download" style="margin-top:14px">导出当前轨迹 CSV</button>
+</section>
+</div>
+<div class="footer">
+<p>只展示 14 条 12.8 fs 短轨迹的 126 个原生存帧。初态人为构造，键角参数由宿主提供。验证范围限数值一致性、真实形变和步长收敛，不能据此推断液体物性。</p>
+<details><summary>数据与复核方法</summary>
+<p>由 MolPy 0.20.1 启动 LAMMPS 22 Jul 2025 Update 4。两种时间步长均以 36³、七阶 PME 计算，互诱导容限 10⁻⁶。九个时间点的能量和力均以当帧坐标、原始局部轴和显式 Ewald 独立核验。曲线仅连接存帧。用总能减去首帧总能并除以四得到每分子变化。形变数值取全程相对初态的最大绝对变化。</p>
+<p>数据来自 <code>general-ff-76-flexible.zip</code> 的 <code>reference.log</code> 和 <code>reference.dump</code>。压缩包 SHA-256 为 <code>@@SHA@@</code>。</p>
+</details>
+</div>
+</main>
+<script type="application/json" id="records">@@DATA@@</script>
+<script>@@JS@@</script>
+</html>

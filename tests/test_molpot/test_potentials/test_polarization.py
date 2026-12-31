@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import pytest
 import torch
 
@@ -23,8 +25,8 @@ def water_like():
     alpha = torch.tensor([1.0, 0.5, 0.5], dtype=torch.float64)
     batch = torch.zeros(3, dtype=torch.long)
     # Fully-connected edges (exclude self-loops)
-    edge_index = torch.tensor([[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1]], dtype=torch.long)
-    return pos, charge, alpha, batch, edge_index
+    pair_index = torch.tensor([[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1]], dtype=torch.long)
+    return pos, charge, alpha, batch, pair_index
 
 
 @pytest.fixture
@@ -42,52 +44,53 @@ def two_mol_batch():
     charge = torch.tensor([-0.5, 0.5, -0.5, 0.5], dtype=torch.float64)
     alpha = torch.tensor([1.0, 1.0, 1.0, 1.0], dtype=torch.float64)
     batch = torch.tensor([0, 0, 1, 1], dtype=torch.long)
-    edge_index = torch.tensor([[0, 1], [1, 0], [2, 3], [3, 2]], dtype=torch.long)
-    return pos, charge, alpha, batch, edge_index
+    pair_index = torch.tensor([[0, 1], [1, 0], [2, 3], [3, 2]], dtype=torch.long)
+    return pos, charge, alpha, batch, pair_index
 
 
 class TestPolarization:
     def test_output_shape_single_mol(self, water_like):
-        pos, charge, alpha, batch, edge_index = water_like
+        pos, charge, alpha, batch, pair_index = water_like
         pol = Polarization().double()
         energy = pol(
             pos=pos,
             charge=charge,
             alpha=alpha,
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
             num_graphs=1,
         )
         assert energy.shape == (1,)
 
     def test_output_shape_batched(self, two_mol_batch):
-        pos, charge, alpha, batch, edge_index = two_mol_batch
+        pos, charge, alpha, batch, pair_index = two_mol_batch
         pol = Polarization().double()
         energy = pol(
             pos=pos,
             charge=charge,
             alpha=alpha,
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
             num_graphs=2,
         )
         assert energy.shape == (2,)
 
     def test_energy_is_negative(self, water_like):
         """Polarization energy should be stabilizing (negative)."""
-        pos, charge, alpha, batch, edge_index = water_like
+        pos, charge, alpha, batch, pair_index = water_like
         pol = Polarization().double()
         energy = pol(
             pos=pos,
             charge=charge,
             alpha=alpha,
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
+            num_graphs=1,
         )
         assert energy.item() < 0
 
     def test_zero_charges_give_zero_energy(self, water_like):
-        pos, _, alpha, batch, edge_index = water_like
+        pos, _, alpha, batch, pair_index = water_like
         charge = torch.zeros(3, dtype=torch.float64)
         pol = Polarization().double()
         energy = pol(
@@ -95,45 +98,48 @@ class TestPolarization:
             charge=charge,
             alpha=alpha,
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
+            num_graphs=1,
         )
         assert abs(energy.item()) < 1e-10
 
     def test_larger_alpha_gives_larger_magnitude(self, water_like):
-        pos, charge, _, batch, edge_index = water_like
+        pos, charge, _, batch, pair_index = water_like
         pol = Polarization().double()
         e_small = pol(
             pos=pos,
             charge=charge,
             alpha=torch.tensor([0.5, 0.25, 0.25], dtype=torch.float64),
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
+            num_graphs=1,
         )
         e_large = pol(
             pos=pos,
             charge=charge,
             alpha=torch.tensor([5.0, 2.5, 2.5], dtype=torch.float64),
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
+            num_graphs=1,
         )
         # Larger polarizability → more negative energy
         assert e_large.item() < e_small.item()
 
     def test_identical_molecules_same_energy(self, two_mol_batch):
-        pos, charge, alpha, batch, edge_index = two_mol_batch
+        pos, charge, alpha, batch, pair_index = two_mol_batch
         pol = Polarization().double()
         energy = pol(
             pos=pos,
             charge=charge,
             alpha=alpha,
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
             num_graphs=2,
         )
         assert torch.allclose(energy[0], energy[1], atol=1e-8)
 
     def test_grad_wrt_positions(self, water_like):
-        pos, charge, alpha, batch, edge_index = water_like
+        pos, charge, alpha, batch, pair_index = water_like
         pos = pos.clone().requires_grad_(True)
         pol = Polarization().double()
         energy = pol(
@@ -141,23 +147,42 @@ class TestPolarization:
             charge=charge,
             alpha=alpha,
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
+            num_graphs=1,
         )
         energy.sum().backward()
         assert pos.grad is not None
         assert pos.grad.shape == (3, 3)
 
-    def test_num_graphs_inferred(self, two_mol_batch):
-        pos, charge, alpha, batch, edge_index = two_mol_batch
+    def test_forward_never_warns(
+        self,
+        water_like: tuple[torch.Tensor, ...],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """No ambient module state may turn an energy evaluation into a warning.
+
+        Composition legality is the registry's job (S1): the deleted
+        ``_LES_ELECTROSTATICS_PRECOMPUTED`` marker made "Sonata already ran" a
+        process-wide, one-shot, order-dependent piece of state that only ever
+        produced a warning. ``PotentialMeta.check_composition`` now rejects the
+        same pairing at construction.
+        """
+        from molpot.potentials import polarization
+
+        monkeypatch.setattr(polarization, "_LES_ELECTROSTATICS_PRECOMPUTED", True, raising=False)
+        pos, charge, alpha, batch, pair_index = water_like
         pol = Polarization().double()
-        energy = pol(
-            pos=pos,
-            charge=charge,
-            alpha=alpha,
-            batch=batch,
-            edge_index=edge_index,
-        )
-        assert energy.shape == (2,)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UserWarning)
+            energy = pol(
+                pos=pos,
+                charge=charge,
+                alpha=alpha,
+                batch=batch,
+                pair_index=pair_index,
+                num_graphs=1,
+            )
+        assert torch.isfinite(energy).all()
 
 
 class TestPolarizationQuantitative:
@@ -187,7 +212,7 @@ class TestPolarizationQuantitative:
         # Atom 1 made effectively rigid (α≈0) so its induced dipole is negligible.
         alpha = torch.tensor([alpha_val, 1e-12], dtype=torch.float64)
         batch = torch.zeros(2, dtype=torch.long)
-        edge_index = torch.tensor([[0, 1], [1, 0]], dtype=torch.long)
+        pair_index = torch.tensor([[0, 1], [1, 0]], dtype=torch.long)
 
         pol = Polarization().double()
         energy = pol(
@@ -195,7 +220,7 @@ class TestPolarizationQuantitative:
             charge=charge,
             alpha=alpha,
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
             num_graphs=1,
         )
 
@@ -223,7 +248,7 @@ class TestPolarizationQuantitative:
         charge = torch.tensor([0.0, 1.0], dtype=torch.float64)
         alpha = torch.tensor([1.0, 0.0], dtype=torch.float64)
         batch = torch.zeros(2, dtype=torch.long)
-        edge_index = torch.tensor([[0, 1], [1, 0]], dtype=torch.long)
+        pair_index = torch.tensor([[0, 1], [1, 0]], dtype=torch.long)
 
         pol = Polarization().double()
         e_pol = pol(
@@ -231,7 +256,7 @@ class TestPolarizationQuantitative:
             charge=charge,
             alpha=torch.tensor([1.0, 1e-12], dtype=torch.float64),
             batch=batch,
-            edge_index=edge_index,
+            pair_index=pair_index,
             num_graphs=1,
         )
 
@@ -260,14 +285,14 @@ class TestPolarizationQuantitative:
             charge = torch.tensor([0.0, 1.0], dtype=torch.float64)
             alpha = torch.tensor([1.0, 1e-12], dtype=torch.float64)
             batch = torch.zeros(2, dtype=torch.long)
-            edge_index = torch.tensor([[0, 1], [1, 0]], dtype=torch.long)
+            pair_index = torch.tensor([[0, 1], [1, 0]], dtype=torch.long)
             pol = Polarization().double()
             energy = pol(
                 pos=pos,
                 charge=charge,
                 alpha=alpha,
                 batch=batch,
-                edge_index=edge_index,
+                pair_index=pair_index,
                 num_graphs=1,
             )
             ratios.append((r, abs(energy.item()) * r**4))

@@ -16,14 +16,57 @@ import torch
 import torch.nn as nn
 
 from molix import logger as _logger_mod
-from molix.config import config
 from molix.core.checkpoint import Checkpoint, CheckpointBackend, TorchSaveBackend
-from molix.core.hook import Hook
+from molix.core.hook import BaseHook, Hook
 from molix.core.state import Stage, TrainState, resolve
-from molix.core.steps import DefaultEvalStep, DefaultTrainStep, Step, batch_to
-from molix.data.datamodule import DataModuleProtocol
+from molix.core.steps import DefaultEvalStep, DefaultTrainStep, Step
+from molix.core.steps.base import term_keys
+from molix.data import DataModule, DataModuleProtocol
 
 logger = _logger_mod.getLogger(__name__)
+
+
+def snapshot_state_dict(state: dict[str, Any]) -> dict[str, Any]:
+    """Clone a ``state_dict``, including non-tensor extra state.
+
+    Public because a ``state_dict`` need not be a flat map of tensors —
+    a module may carry non-tensor extra state — so the obvious
+    ``{k: v.detach().clone()}`` raises, and every caller that snapshots one
+    (the smoke warmup, the packed-vs-single alignment gate) needs this exact
+    behaviour rather than its own near-copy.
+    """
+    out: dict[str, Any] = {}
+    for key, value in state.items():
+        if torch.is_tensor(value):
+            out[key] = value.detach().clone()
+        else:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
+def restore_state_dict(module: nn.Module, snap: dict[str, Any]) -> None:
+    """Load a smoke snapshot, dropping handles warmup registered.
+
+    Class-I keeps the assembled ``_physics`` container off the module tree
+    (``ForceAwareModel._hold``). A compiled step can still ``add_module`` it,
+    so the post-warmup ``state_dict`` grows live OPLS tables
+    (``_physics.bond.k``, …) the snapshot never had (profile 2026-09-13).
+    Drop those new top-level names, then load strictly.
+    """
+    snap_roots = {k.split(".", 1)[0] for k in snap}
+    extra_roots: set[str] = set()
+    for key in module.state_dict():
+        root = key.split(".", 1)[0]
+        if root not in snap_roots:
+            extra_roots.add(root)
+    for name in extra_roots:
+        if name in module._modules:
+            del module._modules[name]
+        elif name in module._parameters:
+            del module._parameters[name]
+        elif name in module._buffers:
+            del module._buffers[name]
+    module.load_state_dict(snap)
 
 
 class Trainer:
@@ -58,6 +101,7 @@ class Trainer:
         resume_from_checkpoint: str | Path | None = None,
         checkpoint_backend: CheckpointBackend | None = None,
         device: str | torch.device | None = None,
+        autocast: torch.dtype | None = None,
     ):
         """Initialize trainer.
 
@@ -110,18 +154,42 @@ class Trainer:
                    device-aligned batch. If ``None`` (default), the model is
                    left on its current device and batches are still moved to
                    whatever device the model currently sits on.
+            autocast: ``torch.autocast`` dtype the steps run the forward
+                   under — ``torch.bfloat16`` or ``torch.float16`` — or
+                   ``None`` (default) for no autocast. float16 gets a
+                   :class:`torch.amp.GradScaler`; bfloat16 needs none.
+                   Parameters keep the dtype the model was built with.
 
         Raises:
-            ValueError: If eval_every_n_steps is <= 0
+            ValueError: If eval_every_n_steps is <= 0, or ``autocast`` is not
+                ``None`` / ``torch.float16`` / ``torch.bfloat16``.
         """
         if eval_every_n_steps is not None and eval_every_n_steps <= 0:
             raise ValueError(f"eval_every_n_steps must be > 0, got {eval_every_n_steps}")
         if accumulate_grad_batches <= 0:
             raise ValueError(f"accumulate_grad_batches must be > 0, got {accumulate_grad_batches}")
+        if autocast not in (None, torch.float16, torch.bfloat16):
+            raise ValueError(
+                f"autocast must be None, torch.float16 or torch.bfloat16, got {autocast}"
+            )
         self.eval_every_n_steps = eval_every_n_steps
         self.accumulate_grad_batches = accumulate_grad_batches
+        # Set by :meth:`stop`; read by the epoch and batch loops. A hook that wants
+        # training to end says so here rather than raising, so the epoch's
+        # bookkeeping, the final eval and the checkpoint all still happen — an
+        # exception would leave a staged run with no checkpoint for the next stage
+        # to continue from.
+        self._stop_reason: str | None = None
+        #: ``compile(step=True)`` swapped the steps' traced regions for compiled ones.
+        self._step_compiled = False
         # Monotonic micro-batch counter driving accumulation-window boundaries.
         self._micro_step = 0
+        # Wall time blocked in the dataloader, and time inside the step.
+        # :class:`~molix.hooks.scalar.StepSpeedHook` publishes both; a short
+        # window over batch-end timestamps sits inside a prefetch burst and
+        # reports the accelerator's burst rate as if it were throughput.
+        self._data_wait_s = 0.0
+        self._compute_s = 0.0
         self.device = torch.device(device) if device is not None else None
 
         self.model = model
@@ -131,9 +199,10 @@ class Trainer:
         # lr scheduler
         self.lr_scheduler = lr_scheduler_factory(self.optimizer) if lr_scheduler_factory else None
 
-        # Scaler reflects current global config. Call :meth:`set_precision`
-        # to change it after construction.
-        self.scaler = torch.amp.GradScaler() if config["use_amp"] else None
+        #: The ``torch.autocast`` dtype the steps run the forward under, or
+        #: ``None``. Loss scaling is a float16 need only.
+        self.autocast = autocast
+        self.scaler = torch.amp.GradScaler() if autocast is torch.float16 else None
 
         # Checkpoint backend
         self._checkpoint_backend = checkpoint_backend or TorchSaveBackend()
@@ -156,7 +225,7 @@ class Trainer:
         # Hooks with priority sorting
         self.hooks: list[Hook] = []
         if hooks:
-            normalized = []
+            normalized: list[tuple[Hook, int, int]] = []
             for idx, item in enumerate(hooks):
                 if isinstance(item, tuple):
                     hook, priority = item
@@ -165,30 +234,12 @@ class Trainer:
                     normalized.append((item, 100, idx))
             normalized.sort(key=lambda x: (x[1], x[2]))
             self.hooks = [hook for hook, _, _ in normalized]
-
-    def set_precision(self, mode: str) -> None:
-        """Configure training precision and sync the AMP ``GradScaler``.
-
-        Delegates to :meth:`molix.config.MolnexConfig.set_precision` (which
-        writes ``ftype`` / ``use_amp`` / ``amp_dtype`` into the global
-        :data:`molix.config.config`), then (re)creates ``self.scaler`` to
-        match ``config["use_amp"]`` and updates the checkpoint aggregate so
-        the new scaler is saved/loaded.
-
-        Must be called **before** ``trainer.train()``. For ``"fp64"`` the
-        model must additionally be constructed (or cast) with the new
-        ``ftype``, because layers bake in ``config["ftype"]`` at ``__init__``.
-
-        Args:
-            mode: One of ``"fp32"``, ``"fp64"``, ``"fp16-mixed"``,
-                ``"bf16-mixed"``.
-
-        Raises:
-            ValueError: If ``mode`` is not a supported preset.
-        """
-        config.set_precision(mode)
-        self.scaler = torch.amp.GradScaler() if config["use_amp"] else None
-        self._checkpoint.scaler = self.scaler
+        foreign = [type(hook).__name__ for hook in self.hooks if not isinstance(hook, BaseHook)]
+        if foreign:
+            raise TypeError(
+                f"hooks {foreign} are not BaseHook subclasses; subclass "
+                "molix.core.hook.BaseHook, which declares every event as a no-op"
+            )
 
     def train(
         self,
@@ -231,27 +282,29 @@ class Trainer:
         own errors should catch them itself.
         """
         for hook in self.hooks:
-            method = getattr(hook, hook_name, None)
-            if method is not None and callable(method):
-                try:
-                    method(*args, **kwargs)
-                except Exception:
-                    logger.error(
-                        f"Fatal error in hook {hook.__class__.__name__}.{hook_name}",
-                        exc_info=True,
-                    )
-                    raise
+            # Every hook is a BaseHook (checked at construction), which declares
+            # every event; the name is one of those events.
+            method = getattr(hook, hook_name)
+            try:
+                method(*args, **kwargs)
+            except Exception:
+                logger.error(
+                    f"Fatal error in hook {hook.__class__.__name__}.{hook_name}",
+                    exc_info=True,
+                )
+                raise
 
     @staticmethod
     def _needs_device_move(batch: Any, device: torch.device) -> bool:
         """Whether *batch* has any leaf not already on *device*.
 
         Decided once per epoch / eval phase on the first batch (batches from
-        one dataloader are device-homogeneous), so the per-step loop skips
-        both the ``batch_to`` call and its leaf-device walk when the data is
-        already in place — the dominant Trainer-loop overhead in same-device
-        (CPU, or pre-moved) training. A genuine move (CPU→cuda) returns True
-        and ``batch_to`` runs every step as before.
+        one dataloader are device-homogeneous), so the per-step loop skips the
+        move entirely when the data is already in place — the dominant
+        Trainer-loop overhead in same-device (CPU, or pre-moved) training.
+        ``TensorDict.to`` has no same-device shortcut of its own: it rebuilds the
+        tree either way (measured 10 us on a one-leaf batch), which is why this
+        guard lives at the call site rather than inside a wrapper around it.
 
         Args:
             batch: A collated batch (``TensorDict`` / dict / tensor).
@@ -261,8 +314,8 @@ class Trainer:
             ``True`` if a move is required (or cannot be ruled out cheaply).
         """
         values = getattr(batch, "values", None)
-        if not callable(getattr(batch, "apply", None)):
-            return True  # plain dict / tensor / unknown — let batch_to decide
+        if not callable(getattr(batch, "to", None)):
+            return True  # not a TensorDict — the move will say so, loudly
         dev = getattr(batch, "device", None)
         if dev is not None:
             return dev != device
@@ -271,6 +324,23 @@ class Trainer:
             return any(v.device != device for v in leaves)
         except (AttributeError, TypeError):
             return True
+
+    def _resume(self) -> None:
+        """Restore ``resume_from_checkpoint`` once, at the first :meth:`evaluate` or :meth:`train`.
+
+        An evaluation before the train loop fires ``on_eval_step_complete``, and a
+        ``CheckpointHook`` there writes ``last.pt`` — the file being resumed —
+        with the unrestored step-0 state; restoring only inside :meth:`train`
+        then read that back and restarted at step 0 (rondo-enc phase 2,
+        2026-10-29).
+        """
+        if self._resume_from_checkpoint is None:
+            return
+        path, self._resume_from_checkpoint = self._resume_from_checkpoint, None
+        if self.device is not None:
+            self.model = self.model.to(self.device)
+            self._checkpoint.model = self.model
+        self._load_checkpoint(path)
 
     def _load_checkpoint(self, path: str | Path) -> None:
         """Load checkpoint and restore all training state.
@@ -343,6 +413,12 @@ class Trainer:
         - **Real-data check.** Running actual dataloader batches surfaces
           shape / dtype / NaN problems immediately, before training starts. A
           non-finite warmup loss aborts loudly.
+        - **The configured region.** Forward and objective come from
+          ``train_step.forward_loss`` — the very callable ``train`` runs,
+          whose traced body :meth:`compile` (``step=True``) swapped for its
+          compiled wrapper — so a Step that owns its losses
+          (``Trainer(loss_fn=None)``) warms up the objective it will train,
+          and smoke compiles exactly the graph training uses.
 
         The pass fires **no hooks** and does **not** advance ``global_step``, so
         nothing reaches the journal, metrics, checkpoints or the step counters.
@@ -372,15 +448,15 @@ class Trainer:
         t0 = time.perf_counter()
 
         # Snapshot every mutable piece so the warmup is invisible to the real run.
-        model_snap = {k: v.detach().clone() for k, v in self.model.state_dict().items()}
+        # A state_dict may carry non-tensor extra state, not only tensors —
+        # cloning with ``.detach()`` raises (profile 2026-09-13).
+        model_snap = snapshot_state_dict(self.model.state_dict())
         opt_snap = copy.deepcopy(self.optimizer.state_dict())
         scaler_snap = copy.deepcopy(self.scaler.state_dict()) if self.scaler is not None else None
         cpu_rng = torch.get_rng_state()
         cuda_rng = torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None
 
         model_device = next(self.model.parameters()).device
-        amp_enabled = bool(config["use_amp"])
-        amp_dtype = config["amp_dtype"]
         device_type = model_device.type
 
         try:
@@ -393,17 +469,18 @@ class Trainer:
                 except StopIteration:
                     it = iter(loader)
                     batch = next(it)
-                batch = batch_to(batch, device=model_device)
+                batch = batch.to(model_device)
 
                 ctx = (
-                    torch.amp.autocast(device_type, dtype=amp_dtype)
-                    if amp_enabled
+                    torch.amp.autocast(device_type, dtype=self.autocast)
+                    if self.autocast is not None
                     else nullcontext()
                 )
                 self.optimizer.zero_grad(set_to_none=True)
+                # The one region: the same attribute ``train`` calls and
+                # ``compile(step=True)`` swaps, so smoke warms the real graph.
                 with ctx:
-                    predictions = self.model(batch)
-                    loss = self.loss_fn(predictions, batch)
+                    loss, _ = self.train_step.forward_loss(self, self.state, batch)
                 if not torch.isfinite(loss).all():
                     raise RuntimeError(
                         f"Smoke warmup produced a non-finite loss ({loss.detach()}) on "
@@ -418,17 +495,15 @@ class Trainer:
                     self.optimizer.step()
 
             # Best-effort eval-graph warmup (a separate compile under eval()).
-            val_dl = getattr(datamodule, "val_dataloader", None)
-            if callable(val_dl):
-                try:
-                    self.model.eval()
-                    vbatch = batch_to(next(iter(val_dl())), device=model_device)
-                    self.eval_step.on_eval_batch(self, self.state, vbatch)
-                except Exception as exc:  # noqa: BLE001
-                    logger.info(f"Smoke warmup: eval-graph warmup skipped ({exc!r}).")
+            try:
+                self.model.eval()
+                vbatch = next(iter(datamodule.val_dataloader())).to(model_device)
+                self.eval_step.on_eval_batch(self, self.state, vbatch)
+            except Exception as exc:  # noqa: BLE001
+                logger.info(f"Smoke warmup: eval-graph warmup skipped ({exc!r}).")
         finally:
             # Restore: the real run must start from the exact pre-warmup state.
-            self.model.load_state_dict(model_snap)
+            restore_state_dict(self.model, model_snap)
             self.optimizer.load_state_dict(opt_snap)
             if self.scaler is not None and scaler_snap is not None:
                 self.scaler.load_state_dict(scaler_snap)
@@ -440,6 +515,35 @@ class Trainer:
 
         logger.info(f"Smoke done in {time.perf_counter() - t0:.1f}s (state restored).")
 
+    def stop(self, reason: str) -> None:
+        """Ask the training loop to finish, cleanly, at the next boundary.
+
+        The counterpart to raising from a hook: the current batch and epoch are
+        completed, the epoch-end eval and checkpoint run as usual, and
+        :meth:`train` returns its state normally. A hook that raises instead
+        unwinds the loop, and a staged run then has no checkpoint for the next
+        stage to continue from.
+
+        Idempotent: the first reason given is the one reported, because it is the
+        condition that actually ended the run.
+
+        Args:
+            reason: Why training is ending, for the log and the returned state.
+        """
+        if self._stop_reason is None:
+            self._stop_reason = str(reason)
+            logger.info(f"Stop requested: {self._stop_reason}")
+
+    @property
+    def checkpoint(self) -> Checkpoint:
+        """What the trainer saves and how it picks the best state (``best_metric_name``)."""
+        return self._checkpoint
+
+    @property
+    def stop_reason(self) -> str | None:
+        """Why the loop ended, or ``None`` if it ran to its epoch/step limit."""
+        return self._stop_reason
+
     def _train(
         self,
         datamodule: DataModuleProtocol,
@@ -448,8 +552,10 @@ class Trainer:
     ) -> TrainState:
         """Execute training loop.
 
-        Stops at whichever limit (epochs or steps) is reached first.
+        Stops at whichever comes first: the epoch limit, the step limit, or a
+        hook's :meth:`stop`.
         """
+        self._stop_reason = None
         epoch_limit = max_epochs if max_epochs is not None else float("inf")
         step_limit = max_steps if max_steps is not None else float("inf")
 
@@ -460,17 +566,18 @@ class Trainer:
         # ``setup`` / ``on_epoch_start`` are optional on the datamodule
         # contract so ad-hoc / test harnesses don't need to spell out empty
         # method bodies just to satisfy the Trainer.
-        setup = getattr(datamodule, "setup", None)
-        if callable(setup):
-            setup("fit")
+        datamodule.setup("fit")
 
-        if self._resume_from_checkpoint is not None:
-            self._load_checkpoint(self._resume_from_checkpoint)
+        self._resume()
+
+        self._wrap_distributed()
+        self._data_wait_s = 0.0
+        self._compute_s = 0.0
 
         self._log_setup_banner(datamodule, max_epochs, max_steps)
 
         # AMP without grad clip → occasional outlier-gradient metric spikes.
-        if config["use_amp"]:
+        if self.autocast is not None:
             from molix.hooks.training import GradClipHook as _GradClipHook
 
             if not any(isinstance(h, _GradClipHook) for h in self.hooks):
@@ -488,11 +595,9 @@ class Trainer:
         step_limit_reached = False
         warned_eval_starved = False
 
-        while epoch < epoch_limit and not step_limit_reached:
+        while epoch < epoch_limit and not step_limit_reached and self._stop_reason is None:
             epoch_start_step = self.state.global_step
-            on_epoch_start = getattr(datamodule, "on_epoch_start", None)
-            if callable(on_epoch_start):
-                on_epoch_start(epoch)
+            datamodule.on_epoch_start(epoch)
             self._call_hooks("on_epoch_start", self, self.state)
 
             # Training phase
@@ -502,13 +607,22 @@ class Trainer:
             model_device = next(self.model.parameters()).device
             accum = self.accumulate_grad_batches
             needs_move: bool | None = None
-            for batch in datamodule.train_dataloader():
+            batches = iter(datamodule.train_dataloader())
+            while True:
+                fetch_at = time.perf_counter()
+                try:
+                    batch = next(batches)
+                except StopIteration:
+                    break
+                ready_at = time.perf_counter()
                 if needs_move is None:
                     needs_move = self._needs_device_move(batch, model_device)
                 if needs_move:
-                    batch = batch_to(batch, device=model_device)
+                    batch = batch.to(model_device)
                 self._call_hooks("on_train_batch_start", self, self.state, batch)
                 outputs = self.train_step.on_train_batch(self, self.state, batch)
+                self._data_wait_s += ready_at - fetch_at
+                self._compute_s += time.perf_counter() - ready_at
                 self._call_hooks("on_train_batch_end", self, self.state, batch, outputs)
 
                 self._micro_step += 1
@@ -544,6 +658,12 @@ class Trainer:
 
                 if self.state.global_step >= step_limit:
                     step_limit_reached = True
+                    break
+                if self._stop_reason is not None:
+                    # Leave the epoch now rather than after however many batches
+                    # remain: a wall-clock budget is worth nothing if it waits for
+                    # a 1 323-step epoch to finish. The epoch-end eval and
+                    # checkpoint below still run.
                     break
 
             # Epoch-end validation. When eval_every_n_steps is set, that
@@ -591,6 +711,20 @@ class Trainer:
             self.state.increment_epoch()
             epoch += 1
 
+        if self.state.global_step == start_global_step:
+            # Zero steps is a legitimate request (``max_steps`` already met),
+            # but after a resume it is almost always an accident: the restored
+            # epoch counter already satisfies ``max_epochs``, so the loop never
+            # runs and the run looks successful while training nothing. Caught
+            # on a Class-I resume gate that reported success for a no-op.
+            logger.warning(
+                f"Training ran 0 steps (epoch {start_epoch} of limit {epoch_limit}, "
+                f"step {start_global_step} of limit {max_steps}). "
+                "After a resume this usually means the restored epoch or step "
+                "counter already meets the limit — raise max_epochs/max_steps "
+                "above what the checkpoint carries."
+            )
+
         self._call_hooks("on_train_end", self, self.state)
 
         elapsed = time.perf_counter() - start_time
@@ -601,6 +735,59 @@ class Trainer:
         )
         return self.state
 
+    def _wrap_distributed(self) -> None:
+        """Wrap ``model`` in DDP when this process is already in a group.
+
+        The caller owns process-group setup (``torchrun``). This method
+        only puts the replica seam on the module the step calls, so
+        backward all-reduces gradients. ``find_unused_parameters`` stays
+        on: a staged head that requires grad and receives none in this
+        step is normal here, and DDP otherwise errors.
+
+        ``compile(step=True)`` is refused under the group. That compile
+        traces ``model(batch)``; once the model is DDP, the call is the
+        gradient-sync seam and does not belong in the compiled region.
+        ``compile(step=False)`` compiles the module, and this wrap puts
+        DDP around that compiled module.
+        """
+        import torch.distributed as dist
+
+        if not dist.is_available() or not dist.is_initialized():
+            return
+        if isinstance(self.model, torch.nn.parallel.DistributedDataParallel):
+            return
+        for step in (self.train_step, self.eval_step):
+            if step.traced_bodies is not None:
+                raise ValueError(
+                    f"{type(step).__name__} runs the model's tables / energy / "
+                    "partial_hessian methods, not its forward. DistributedDataParallel "
+                    "all-reduces only through forward, so under a process group this "
+                    "step would never synchronise gradients. Joint training is "
+                    "single-process."
+                )
+            if self._step_compiled:
+                raise ValueError(
+                    "compile(step=True) traces model(batch) inside the step. Under a "
+                    "process group that call is DistributedDataParallel.forward, the "
+                    "gradient-sync seam, and it does not belong in the compiled region. "
+                    "Call compile(step=False): the module is compiled, and train() wraps "
+                    "DDP around it."
+                )
+        params = [p for p in self.model.parameters()]
+        if not params:
+            raise ValueError(
+                "DistributedDataParallel needs a model with parameters; "
+                f"{type(self.model).__name__} has none."
+            )
+        device = params[0].device
+        kwargs: dict[str, Any] = {"find_unused_parameters": True}
+        if device.type == "cuda":
+            index = torch.cuda.current_device() if device.index is None else device.index
+            kwargs["device_ids"] = [index]
+            kwargs["output_device"] = index
+        self.model = torch.nn.parallel.DistributedDataParallel(self.model, **kwargs)
+        self._checkpoint.model = self.model
+
     def compile(
         self,
         *,
@@ -609,25 +796,61 @@ class Trainer:
         fullgraph: bool = False,
         dynamic: bool | None = None,
         mode: str | None = None,
+        step: bool = True,
     ) -> "Trainer":
-        """Compile the model with ``torch.compile`` for optimized execution.
+        """Compile the training step — or the model alone — with ``torch.compile``.
+
+        ``step=True`` (default) compiles the traced body of
+        ``train_step.forward_loss`` and ``eval_step.forward_loss``
+        (``_traced_forward_loss``) in place: forward pass and objective are
+        one traced region and AOTAutograd emits its backward, so ``backward()``
+        runs compiled as well. ``forward_loss`` itself stays eager — it is the
+        prologue that marks the derivative op's leaves on the batch before
+        the region. Outside the region, eager Python as before: the
+        accumulation window, ``GradScaler``, the ``on_after_backward`` hooks,
+        the optimizer and the LR scheduler. The model object is untouched, so
+        checkpoints and ``state_dict`` see the plain module. ``step=False``
+        compiles ``self.model`` alone (the loss stays eager). A step whose
+        objective truly cannot trace declares ``untraceable`` and is refused
+        with ``step=True``. :class:`~molix.core.steps.multitask.MultiTaskTrainStep`
+        reads the task label in the eager prologue, outside the traced body,
+        so ``step=True`` compiles one region per task. A step that declares
+        ``traced_bodies`` (:class:`~molix.core.steps.joint.JointTrainStep`)
+        has one region per objective: each entry is compiled in place and
+        ``_traced_forward_loss`` is left alone.
 
         Can be chained after construction::
 
-            # Force training (energy → functorch force → loss is one fullgraph):
-            # the benchmarked winning config — ~10x eager on PiNet/GH200.
+            # Force training on padded, fixed-shape batches: one region per
+            # step under CUDA graphs — the benchmarked winning config.
             trainer = Trainer(model, ...).compile(cuda_graphs=True)
 
             # Custom config:
             trainer = Trainer(model, ...).compile(mode="max-autotune")
+
+            # Multi-task: the label read stays eager; the body compiles.
+            trainer = Trainer(model, None, ..., train_step=MultiTaskTrainStep(router))
+            trainer.compile()
+
+        Which shipped losses trace is listed on
+        :class:`~molix.core.steps.train.DefaultTrainStep`. A force-supervised
+        region (``Derivative(..., wrt=("atoms.pos",))``) is one graph with
+        zero breaks on stock torch 2.15: ``forward_loss`` marks the position
+        leaf *before* the traced body (:meth:`molix.autograd.Derivative.mark_leaves`),
+        so it is a graph input — a leaf made inside the region would leak
+        through the attached forces and break there ("requires_grad_()
+        intermediate leaked as output", pytorch/pytorch#196653). ``fullgraph=True``
+        and ``cuda_graphs=True`` are therefore available for force training;
+        see ``docs/molix/explanation/throughput-and-compilation.md``.
 
         Args:
             cuda_graphs: Apply :data:`molix.compile.Compiler.CUDA_GRAPH_PRESET`
                 (``backend="inductor", fullgraph=True, dynamic=False,
                 mode="reduce-overhead"``) — inductor fusion + CUDA graphs, the
                 fastest force-training config. Overrides the four params below.
-                REQUIRES static shapes: register
-                :class:`molix.data.tasks.PadMolecularBatch` and set the train
+                REQUIRES static shapes: pass
+                :class:`~molix.data.FrameCollator` with a
+                :class:`~molix.data.MoleculePadder` and set the train
                 loader's ``drop_last=True`` (see
                 ``docs/molix/explanation/throughput-and-compilation.md``).
             backend: Compile backend (default: ``"inductor"``).
@@ -635,21 +858,52 @@ class Trainer:
             dynamic: Enable dynamic shape tracing.
             mode: Compile mode (``"default"``, ``"reduce-overhead"``,
                 ``"max-autotune"``).
+            step: Compile the two steps' ``forward_loss`` (``True``, default)
+                or the model alone (``False``).
 
         Returns:
             ``self`` for method chaining.
+
+        Raises:
+            ValueError: ``step=True`` and a step declares its objective
+                untraceable (``train_step.untraceable`` /
+                ``eval_step.untraceable``).
         """
         from molix.compile import Compiler
 
-        self.model = Compiler(
+        compiler = Compiler(
             cuda_graphs=cuda_graphs,
             backend=backend,
             fullgraph=fullgraph,
             dynamic=dynamic,
             mode=mode,
-        )(self.model)
-        # Keep checkpoint in sync so state_dict() sees the compiled wrapper
-        self._checkpoint.model = self.model
+        )
+        if not step:
+            self.model = compiler(self.model)
+            # Keep checkpoint in sync so state_dict() sees the compiled wrapper
+            self._checkpoint.model = self.model
+            return self
+
+        for target in (self.train_step, self.eval_step):
+            reason = target.untraceable
+            if reason:
+                raise ValueError(
+                    f"compile(step=True): {type(target).__name__}.forward_loss cannot be "
+                    f"traced — {reason}. Pass step=False to compile the model alone."
+                )
+        # A bound method stays callable with the same signature, and the
+        # eager ``forward_loss`` (the leaf prologue) reads the instance
+        # attribute, so the swap is the whole install. A joint step's regions
+        # are its ``traced_bodies``: K explicit compiled objects, never one
+        # region specialised K times.
+        for target in (self.train_step, self.eval_step):
+            bodies = target.traced_bodies
+            if bodies is not None:
+                for name in tuple(bodies):
+                    bodies[name] = compiler(bodies[name])
+                continue
+            target._traced_forward_loss = compiler(target._traced_forward_loss)
+        self._step_compiled = True
         return self
 
     def _log_setup_banner(
@@ -662,17 +916,14 @@ class Trainer:
         n_params = sum(p.numel() for p in self.model.parameters())
         n_trainable = sum(p.numel() for p in self.model.parameters() if p.requires_grad)
         model_device = next((p.device for p in self.model.parameters()), torch.device("cpu"))
-        model_dtype = next((p.dtype for p in self.model.parameters()), config["ftype"])
-
-        use_amp = bool(config["use_amp"])
-        amp_dtype = config["amp_dtype"] if use_amp else None
+        model_dtype = next((p.dtype for p in self.model.parameters()), torch.float32)
 
         opt_name = type(self.optimizer).__name__
         lrs = [g.get("lr") for g in self.optimizer.param_groups]
         lr_str = ", ".join(f"{lr:.3e}" for lr in lrs if lr is not None) or "n/a"
         sched_name = type(self.lr_scheduler).__name__ if self.lr_scheduler else "None"
         hooks_str = ", ".join(h.__class__.__name__ for h in self.hooks) or "None"
-        batch_size = getattr(datamodule, "batch_size", "n/a")
+        batch_size = datamodule.batch_size if isinstance(datamodule, DataModule) else "n/a"
 
         cuda_ok = torch.cuda.is_available()
         if cuda_ok:
@@ -702,8 +953,7 @@ class Trainer:
             f"    parameters   : {n_params:,} ({n_trainable:,} trainable)",
             "-" * 72,
             "  Precision",
-            f"    ftype        : {config['ftype']}",
-            f"    use_amp      : {use_amp}" + (f"  (amp_dtype={amp_dtype})" if use_amp else ""),
+            f"    autocast     : {self.autocast if self.autocast is not None else 'off'}",
             f"    matmul       : {torch.get_float32_matmul_precision()}",
             "-" * 72,
             "  Optimization",
@@ -763,7 +1013,7 @@ class Trainer:
             f"    epoch        : {self.state.epoch}",
             f"    global_step  : {self.state.global_step}",
         ]
-        best = self.state.get("best_metric") if hasattr(self.state, "get") else None
+        best = self.state.get("best_metric")
         if best is not None:
             lines.append(f"    best_metric  : {best}")
         if peak_mem_line is not None:
@@ -790,6 +1040,7 @@ class Trainer:
             the eval hooks (e.g. ``{"E_MAE": ..., "F_MAE": ..., "loss": ...}``),
             in the model's native units. Empty if no eval hook published anything.
         """
+        self._resume()
         self._run_eval_phase(datamodule)
         evals = self.state.get("eval")
         return dict(evals) if evals else {}
@@ -811,16 +1062,56 @@ class Trainer:
         # regardless of trigger (step-based or epoch-end).
         self._call_hooks("on_eval_phase_start", self, self.state)
 
+        # The step writes its scalars per batch; what the phase publishes is
+        # their mean over the val set. Without this the published value was
+        # the *last* batch's, and best-checkpoint selection and patience read
+        # one batch (Class-I: 12.5 published against a 9-batch mean of 1e4).
+        # Per-key counts, because a routed step writes only its own task's key.
+        declared = self.eval_step.scalar_keys
+        if not declared:
+            own = self.eval_step.objective if isinstance(self.eval_step, DefaultEvalStep) else None
+            declared = (("eval", "loss"), *term_keys("eval", own or self.loss_fn))
+        paths = [
+            path
+            for path in declared
+            if isinstance(path, tuple) and len(path) == 2 and path[0] == "eval"
+        ]
+        totals: dict[str, Any] = {}
+        counts: dict[str, int] = {}
+        for _, name in paths:
+            self.state["eval"].pop(name, None)
+
         model_device = next(self.model.parameters()).device
         needs_move: bool | None = None
         for batch in datamodule.val_dataloader():
             if needs_move is None:
                 needs_move = self._needs_device_move(batch, model_device)
             if needs_move:
-                batch = batch_to(batch, device=model_device)
+                batch = batch.to(model_device)
             self._call_hooks("on_eval_batch_start", self, self.state, batch)
             outputs = self.eval_step.on_eval_batch(self, self.state, batch)
             self._call_hooks("on_eval_batch_end", self, self.state, batch, outputs)
+            for _, name in paths:
+                value = self.state["eval"].pop(name, None)
+                if value is None:
+                    continue
+                if torch.is_tensor(value):
+                    # detach() still aliases a CUDA-graph output. The next
+                    # eval batch replays into that storage, so the running
+                    # sum has to own its own copy.
+                    value = value.detach().clone()
+                totals[name] = value if name not in totals else totals[name] + value
+                counts[name] = counts.get(name, 0) + 1
+            # A step that evaluates with grad on (a force or Hessian loss)
+            # returns a loss and predictions that hold this batch's whole
+            # autograd graph, and the predictions are the sub-batches it wrote
+            # into. Kept in this loop variable they would stay alive through
+            # the next batch's forward, doubling the eval peak (a large tier
+            # that survived its smoke steps OOMed in its baseline eval).
+            del outputs
+
+        for name, total in totals.items():
+            self.state["eval"][name] = total / counts[name]
 
         self._call_hooks("on_eval_step_complete", self, self.state)
 

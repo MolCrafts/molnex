@@ -1,18 +1,15 @@
-"""Modular potential composition.
+"""Modular potential composition: :class:`Sonata` and the generic :class:`PotentialComposer`.
 
-Build force fields by composing pooling, parameter heads, and potentials::
-
-    pool = LayerPooling("mean")
-    composer = PotentialComposer(
-        head=LJParameterHead(feature_dim=16),
-        potentials={"lj": LJ126()},
-    )
-    node_features = pool(encoder_output)
-    outputs = composer(node_features=node_features, data=data)
+Both are :class:`molix.autograd.Potential` products — ``energy(frame)`` plus
+the ``forward`` built from ``wrt`` — over the parameter heads in
+:mod:`molpot.composition.heads`. Classical force fields live under
+:mod:`molpot.forcefield` (:class:`~molpot.forcefield.ForceField`,
+:class:`~molpot.forcefield.OPLSAAForceField`); the learnable Class-I heads
+are :mod:`molpot.classical` and the torch twins of the molrs styles are
+:mod:`molpot.potentials`.
 """
 
 from molpot.composition.composer import PotentialComposer
-from molpot.composition.energy_force import EnergyForceModel
 from molpot.composition.heads import (
     ChargeHead,
     ChargeTransferParameterHead,
@@ -21,7 +18,7 @@ from molpot.composition.heads import (
     TSScalingHead,
 )
 from molpot.composition.multihead import MultiHead
-from molpot.composition.sonata import Sonata, SonataSpec, build_sonata
+from molpot.composition.sonata import Sonata, SonataSpec
 
 __all__ = [
     "LJParameterHead",
@@ -31,8 +28,6 @@ __all__ = [
     "TSScalingHead",
     "MultiHead",
     "PotentialComposer",
-    "EnergyForceModel",
     "Sonata",
     "SonataSpec",
-    "build_sonata",
 ]

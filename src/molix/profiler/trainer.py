@@ -1,8 +1,8 @@
 """Trainer-loop overhead profiler.
 
-Unlike :class:`~molix.profiler.module.ModuleProfiler` (which times a model in
-isolation), :class:`TrainerProfiler` profiles the **Trainer's own per-step
-machinery** — Step-protocol dispatch, hook calls, ``batch_to``, TrainState
+Unlike :class:`~molix.profiler.module.Profiler` (which times a model in
+isolation), :class:`Profiler` profiles the **Trainer's own per-step
+machinery** — Step-protocol dispatch, hook calls, batch moves, TrainState
 writes, the optimizer/scheduler/eval-cadence bookkeeping — by driving a real
 :class:`~molix.core.trainer.Trainer` over a near-zero-compute
 :class:`~molix.profiler.mock.MockModel`. With model FLOPs out of the way, a
@@ -11,14 +11,14 @@ functions, surfacing framework hotspots.
 
 Example::
 
-    from molix.profiler import TrainerProfiler
+    from molix.profiler import trainer
 
-    result = TrainerProfiler().run(n_steps=2000)
+    result = trainer.Profiler().run(n_steps=2000)
     result.print_report()        # per-step wall + top framework hotspots
 
     # price hook dispatch by adding hooks
     from molix.hooks import StepSpeedHook
-    TrainerProfiler(hooks=[StepSpeedHook()]).run(n_steps=2000).print_report()
+    trainer.Profiler(hooks=[StepSpeedHook()]).run(n_steps=2000).print_report()
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from molix.profiler.mock import MockBatch, MockModel, mock_node_feature_loss
 
 
 @dataclass
-class TrainerResult:
+class Result:
     """Trainer-loop profiling results.
 
     Attributes:
@@ -51,7 +51,9 @@ class TrainerResult:
             (Trainer self-time minus raw-loop baseline) / ``gross_us``
             (raw Trainer self-time) / ``calls``.
         model_name: ``type(model).__name__``.
-        data_description: Human-readable batch description.
+        data_description: Human-readable batch description — the
+            :class:`~molix.profiler.mock.MockBatch` config when the default
+            batch was built, else the supplied batch's namespace shape.
         baseline_ms_per_step: Raw-loop (no Trainer) wall per step.
         overhead_ms_per_step: ``wall_ms_per_step - baseline_ms_per_step``.
     """
@@ -109,7 +111,7 @@ class _ReplayDataModule:
         return iter(self._batches[:1])
 
 
-class TrainerProfiler:
+class Profiler:
     """Profile the Trainer loop's per-step framework overhead.
 
     Args:
@@ -154,7 +156,7 @@ class TrainerProfiler:
         n_warmup: int = 50,
         batch=None,
         top: int = 15,
-    ) -> TrainerResult:
+    ) -> Result:
         """Run the Trainer loop and attribute per-step wall time to functions.
 
         Args:
@@ -165,11 +167,21 @@ class TrainerProfiler:
             top: Number of hotspot rows to keep.
 
         Returns:
-            A :class:`TrainerResult`.
+            A :class:`Result`.
         """
         if batch is None:
-            batch = MockBatch(n_atoms=32, n_edges=128, n_graphs=4, device=str(self.device))()
-        desc = "MockBatch(n_atoms=32, n_edges=128, n_graphs=4)"
+            factory = MockBatch(n_atoms=32, n_pairs=128, n_graphs=4, device=str(self.device))
+            batch = factory()
+            desc = factory.describe()
+        else:
+            # Caller-supplied batch: label it from the per-namespace batch_size
+            # of the post-collate contract (``graphs`` is optional there).
+            shape = [
+                f"{tag}={batch[ns].batch_size[0]}"
+                for tag, ns in (("N", "atoms"), ("E", "pairs"), ("B", "graphs"))
+                if ns in batch
+            ]
+            desc = f"TensorDict({', '.join(shape)})"
 
         # Warm up both the raw-loop baseline and the Trainer path.
         if n_warmup > 0:
@@ -185,11 +197,11 @@ class TrainerProfiler:
         # Subtract the baseline per-function self-time so the table shows only
         # what the Trainer *adds* over a bare loop — run_backward, the model
         # forward, optimizer.step appear in both and cancel, leaving framework
-        # machinery (batch_to, hooks, the Step wrapper, state writes, _train).
+        # machinery (batch moves, hooks, the Step wrapper, state writes, _train).
         hotspots = self._extract_hotspots(trainer_pr, base_pr, n_steps, top)
         overhead = max(0.0, trainer_wall - base_wall)
 
-        return TrainerResult(
+        return Result(
             n_steps=n_steps,
             device=str(self.device),
             n_hooks=len(self.hooks),

@@ -1,24 +1,18 @@
-"""Physical quantity derivation modules.
+"""Physical quantity derivation: aggregation and the Cartesian Hessian.
 
-Modules that derive physical quantities (energy, forces, stress) from
-atomic-level predictions. These consume representation outputs and produce
-observable physical quantities.
+Batch-level derivatives — ``F = -∂E/∂pos``, ``W = ∂E/∂ε`` — are
+:class:`molix.autograd.Derivative`, composed over any ``energy(frame) ->
+frame`` (a potential's ``energy`` method, or a potential built with
+``wrt=...``). What lives here is
+:class:`~molpot.derivation.hessian.HessianDerivation` for the Cartesian
+second derivative ``H = ∂²E/∂pos²`` and
+:class:`~molpot.derivation.energy.EnergyAggregation` for the per-graph sum.
 """
 
 from molpot.derivation.energy import EnergyAggregation
-from molpot.derivation.force import (
-    ForceDerivation,
-    autograd_forces,
-    functorch_forces,
-    functorch_forces_with_aux,
-)
-from molpot.derivation.stress import StressDerivation
+from molpot.derivation.hessian import HessianDerivation
 
 __all__ = [
     "EnergyAggregation",
-    "ForceDerivation",
-    "StressDerivation",
-    "autograd_forces",
-    "functorch_forces",
-    "functorch_forces_with_aux",
+    "HessianDerivation",
 ]

@@ -17,11 +17,17 @@ plain-`TensorDict` batch contract used by models and losses (namespaces
 - [Trainer](user-guide/trainer.md): configure the training loop.
 - [Hooks](user-guide/hooks.md): add logging, metrics, checkpointing, and custom
   lifecycle behavior.
-- [Data Pipeline](user-guide/data.md): understand sources, preprocessing,
-  caching, collation, and data modules.
-- [Data Loading](user-guide/data-loading.md): convert flat samples into
-  `GraphBatch` objects.
+- [Data Loading](user-guide/data-loading.md): convert molpy frames into
+  collated nested `TensorDict` batches (dataset acquisition itself lives in
+  MolHub).
 - [Data Modules](user-guide/data-modules.md): wire datasets into `Trainer`.
+- [Profiling](user-guide/profiling.md): measure task, module, DataLoader,
+  Trainer and dataset cost with the `molix.profiler` suite.
+- [Molecular Dynamics](user-guide/md.md): run trajectories over a trained
+  potential with `MD` — force fields, MD hooks, and the split MD/inference
+  precision model.
+- [Units](user-guide/units.md): pint-style `molix.units.units`
+  (`molpy.UnitSystem`).
 
 ## Explanation
 

@@ -1,0 +1,6 @@
+random one-orbital graphs (200 cases): bond-resolved > exact in 19 cases, worst excess 3.630 eV; mean (exact-pinch)/atom 0.2695, mean (exact-bond)/atom 0.1696
+toy sp molecules, E - E_exact (eV):  pinch | bond(share) | bond(own lone channel)
+   HF    -1.615 | -1.615 | +0.921
+   H2O   -2.957 | -2.957 | +0.080
+   C2H4  -2.910 | -2.228 | -2.157
+   C3H8  -4.223 | -4.163 | -4.162

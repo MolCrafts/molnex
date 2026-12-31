@@ -1,0 +1,71 @@
+"""Shared toy potential / batch fixtures for the derivation unit tests.
+
+The toy is the analytic quadratic potential used throughout this directory::
+
+    E_g = s · Σ_{i ∈ g} ‖r_i‖²        (eV, positions in Å)
+    F_i = -∂E/∂r_i = -2 s · r_i       (eV/Å)
+
+The Hessian tests differentiate it twice and compare against the closed form,
+so it pins the derivation without any reference implementation. ``n_forward``
+counts energy-core invocations. Float64 for the 1e-12 assertions.
+"""
+
+from __future__ import annotations
+
+import torch
+import torch.nn as nn
+from tensordict import TensorDict
+
+
+class KernelToyPotential(nn.Module):
+    """``E = s · Σ‖pos‖²`` written onto the batch; counts energy-core calls.
+
+    Args:
+        scale: Initial value of the single parameter ``s`` (eV/Å²).
+        write_atomic: Also write per-atom energies at ``("atoms", "energy")``.
+            ``False`` exercises the "no atomic energy" branch of the head.
+    """
+
+    def __init__(self, *, scale: float = 1.0, write_atomic: bool = True) -> None:
+        super().__init__()
+        self.scale = nn.Parameter(torch.tensor(scale, dtype=torch.float64))
+        self.write_atomic = write_atomic
+        self.n_forward = 0
+
+    def forward(self, batch: TensorDict) -> TensorDict:
+        """Write ``graphs.energy`` (eV) for ``batch`` and return it in place."""
+        self.n_forward += 1
+        pos = batch["atoms", "pos"]
+        atom_batch = batch["atoms", "batch"]
+        atom_energy = self.scale.to(pos.dtype) * (pos * pos).sum(dim=-1)
+        n_graphs = int(batch["graphs"].batch_size[0])
+        energy = torch.zeros(n_graphs, dtype=pos.dtype, device=pos.device)
+        energy = energy.index_add(0, atom_batch, atom_energy)
+        batch["graphs", "energy"] = energy
+        if self.write_atomic:
+            batch["atoms", "energy"] = atom_energy
+        return batch
+
+    def total_energy(self, pos: torch.Tensor) -> torch.Tensor:
+        """Scalar total energy (eV) for raw positions ``(N, 3)`` — finite-difference oracle."""
+        return self.scale.to(pos.dtype) * (pos * pos).sum()
+
+
+def kernel_toy_batch(
+    n_atoms: int = 4,
+    n_graphs: int = 2,
+    *,
+    dtype: torch.dtype = torch.float64,
+) -> TensorDict:
+    """Post-collate batch with ``pos = arange(3 N).reshape(N, 3) * 0.1`` Å."""
+    per_graph = n_atoms // n_graphs
+    pos = torch.arange(n_atoms * 3, dtype=dtype).reshape(n_atoms, 3) * 0.1
+    return TensorDict(
+        atoms=TensorDict(
+            pos=pos,
+            batch=torch.arange(n_graphs).repeat_interleave(per_graph),
+            batch_size=[n_atoms],
+        ),
+        graphs=TensorDict(batch_size=[n_graphs]),
+        batch_size=[],
+    )

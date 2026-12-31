@@ -17,9 +17,9 @@ Object model (strategy pattern, no free functions):
   registers the parametrization on every float weight in place; the model's own
   code is never edited. PTQ on a checkpoint is :meth:`Quantizer.quantize_state_dict`.
 
-Compute *dtype* (fp32/fp64/mixed) is the orthogonal axis and stays with
-:meth:`molix.config.MolnexConfig.set_precision`. Quantization here perturbs
-weight *values* while compute stays at ``config["ftype"]``.
+Compute *dtype* (fp32/fp64) is the orthogonal axis: the ``dtype`` every module
+is built at. Quantization here perturbs weight *values* while compute stays at
+the module's build dtype.
 """
 
 from __future__ import annotations
@@ -30,6 +30,9 @@ from abc import ABC, abstractmethod
 import torch
 import torch.nn as nn
 import torch.nn.utils.parametrize as parametrize
+
+from molix.schema import FORCES_KEY
+from molix.units import units
 
 
 class QuantScheme(ABC):
@@ -252,8 +255,10 @@ class ForceDelta:
     @classmethod
     def between(cls, model_ref: nn.Module, model_quant: nn.Module, batch: object) -> ForceDelta:
         """ΔF from a reference vs quantized model on a fresh clone of ``batch`` each."""
-        f_ref = model_ref(batch.clone(), compute_forces=True)["forces"].detach()  # type: ignore[union-attr]
-        f_quant = model_quant(batch.clone(), compute_forces=True)["forces"].detach()  # type: ignore[union-attr]
+        # Potentials fix force derivation at construction (monomorphic forward,
+        # since b85d12f); both models must already be built with it.
+        f_ref = model_ref(batch.clone())[FORCES_KEY].detach()
+        f_quant = model_quant(batch.clone())[FORCES_KEY].detach()
         return cls(f_quant - f_ref)
 
     def summary(self) -> dict[str, float]:
@@ -289,8 +294,8 @@ class EffectiveTemperature:
     for the dimensionless reported quantity.
     """
 
-    #: Boltzmann constant in eV/K
-    KB_EV_PER_K: float = 8.617333262e-5
+    #: Boltzmann constant in eV/K (pint: ``(1.0 * units.k_B).to("eV / kelvin")``).
+    KB_EV_PER_K: float = (1.0 * units.k_B).to("eV / kelvin").value
 
     def __init__(self, *, dt: float, gamma: float, mass: float, dof: int):
         self.dt = dt

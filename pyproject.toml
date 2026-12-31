@@ -2,7 +2,7 @@
 # ``cmake>=4`` and ``ninja`` are pinned in build-system.requires so that
 # scikit-build-core's build environment uses the right toolchain even on
 # CI runners where the system cmake is 3.x.  ``torch>=2.10`` is required
-# during build because ``src/molix/op/CMakeLists.txt`` does
+# during build because ``csrc/CMakeLists.txt`` does
 # ``find_package(Torch REQUIRED)`` and consumes its CMake config.
 requires = ["scikit-build-core>=0.10", "torch>=2.10", "cmake>=4.0.0", "ninja"]
 build-backend = "scikit_build_core.build"
@@ -26,15 +26,20 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Physics",
 ]
 dependencies = [
-  "torch>=2.10",
-  "tensordict",
-  "cuequivariance",
-  "cuequivariance-torch",
-  "molcrafts-molpy>=0.3.0",
+  "torch>=2.14",
+  # TypedTensorDict backs molix.TensorFrame.
+  "tensordict>=0.14",
+  # General FF uses native preprocessing and LAMMPS APIs added after the PyPI
+  # release; [tool.uv.sources] builds molpy from ../molpy.
+  "molcrafts-molpy>=0.20.1",
   "python-multipart",
-  "molcrafts-mollog>=1.0.0",
-  "molcrafts-molcfg>=1.0.0",
+  "molcrafts-mollog>=1.3.0",
   "numpy",
+  # Equivariance frontend (molrep.eq), ported from cuEquivariance 0.13.0.
+  "scipy",
+  "sympy",
+  "networkx",
+  "opt_einsum",
   "opt_einsum_fx",
   "pydantic",
   "tqdm",
@@ -45,37 +50,56 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# cuEquivariance's kernel wheel. molnex's models never call it — every
+# contraction runs molrep.equivariance — but the ported frontend's own torch
+# primitives (molrep.eq.torch) reach for it when present, and the out-of-tree
+# comparison harness needs it. Install the extra matching the local CUDA
+# major version.
+cueq-cu12 = ["cuequivariance-ops-torch-cu12>=0.12"]
+cueq-cu13 = ["cuequivariance-ops-torch-cu13>=0.12"]
 dev = [
   "pytest>=7.0",
+  "pytest-xdist>=3.5",
   "pytest-cov>=4.0",
   "pytest-benchmark>=4.0",
   "ruff>=0.15",
-  "ty>=0.0.25",
+  "ty>=0.0.94",  # 0.0.93 aborts in ld.so on glibc 2.34 (the cluster nodes)
   "tox>=4.23",
 ]
 docs = [
-  "zensical>=0.0.27",
+  "zensical>=0.0.51",
+  "molcrafts-zensical-theme>=0.2.3",
   "mkdocstrings[python]>=0.30",
 ]
-bench = ["pytest-benchmark>=4.0"]
+# Optional solvers and readers used by the General FF research tests.
+bench = ["pytest-benchmark>=4.0", "clarabel", "h5py", "lmdb"]
 
 [project.scripts]
 molnex = "molix.cli:app"
+molnex-ff = "molzoo.general_ff.cli:main"
+
+# molpy comes from the sibling checkout CI places at ../molpy, at the version
+# .github/ci.toml names -- never from PyPI.
+[tool.uv.sources]
+molcrafts-molpy = { path = "../molpy/molpy", editable = true }
 
 [project.urls]
-Repository = "https://github.com/molcrafts/molnex"
+Repository = "https://github.com/MolCrafts/molnex"
 
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
 python_files = ["test_*", "bm_*"]
 python_classes = ["Test*", "BM*"]
 markers = [
-  "slow: marks tests that compile/AOT-export models (deselect with '-m \"not slow\"')",
-  "regression: numerical reference-value parity suites under tests/regression/ (excluded by default; run with '-m regression')",
+  "slow: compiles / dynamo-traces / AOT-exports a model, spawns DataLoader workers or rolls out MD — excluded from the default run; run on demand with '-m slow' (CI runs it as its own step)",
+  "gpu: needs a CUDA device — excluded from the default run, which hides every device (tests/conftest.py); run on a GPU node with '-m gpu'",
 ]
-# Unit runs stay fast: tests/regression/ is auto-marked and skipped by default.
-# A CLI -m overrides this (e.g. `pytest -m regression`, `pytest -m ""` for everything).
-addopts = ["-m", "not regression"]
+# Test tiers: the default `pytest` run is the fast CPU-only unit tier (a couple
+# of minutes on 12 workers; no device is visible to it); `-m slow` is the
+# on-demand tier; `-m gpu` runs the CUDA tests, on a GPU node only;
+# `scripts/affected_tests.py` runs only the tests mirrored by a git diff.
+# A CLI -m overrides this (`pytest -m slow` for the slow tier, `pytest -m ""` for everything).
+addopts = ["-m", "not slow and not gpu", "--durations=10"]
 
 [tool.scikit-build]
 wheel.packages = ["src/molix", "src/molrep", "src/molpot", "src/molzoo"]
@@ -87,7 +111,7 @@ line-length = 100
 src = ["src"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I"]
+select = ["E", "F", "W", "I", "TID251"]
 ignore = [
   "E402",  # module-level import not at top (needed for conditional imports)
   "E741",  # ambiguous variable name (common in ML: l for layers, etc.)
@@ -97,10 +121,29 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401"]  # re-exports don't need to be "used"
+# Ported cuEquivariance frontend. ruff format wraps code; the remaining long
+# lines are upstream docstrings and golden strings whose text is the contract.
+# Import order is load-bearing (the package init cycle); isort must not reorder it.
+"src/molrep/eq/**" = ["E501", "I001"]
+"tests/test_molrep/test_eq/**" = ["E501", "I001"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# Rule (CLAUDE.md, third-party surface): no lammps / openmm Python imports under
+# src/, tests/, scripts/. LAMMPS-driven code lives only under interface/; OpenMM
+# export is text-only. Enforced here (ci-lint on every commit), not by a test.
+"lammps".msg = "LAMMPS-driven Python lives only under interface/ (CLAUDE.md third-party surface rule)"
+"openmm".msg = "OpenMM export is text-only; no openmm import under src/, tests/, scripts/ (CLAUDE.md)"
+"cuequivariance".msg = "The equivariance frontend is molrep.eq. Do not import the cuequivariance package."
+"cuequivariance_torch".msg = "The torch equivariance frontend is molrep.eq.torch; the kernels are molrep.equivariance."
 
 [tool.ty]
 [tool.ty.rules]
-# Downgrade false positives from torch ops stubs and third-party libraries
+# Downgrade false positives from torch ops stubs and third-party libraries.
+# Audited 2026-08-30: every bucket sampled; the real defects found (MD force
+# field contract, BatchTask dict/TensorDict, ValueStat invariance, trainer
+# hook list) were fixed in code rather than suppressed. Error severity is 0
+# and CI blocks on it (ty check src/ --exit-zero-on-warning); this warn tier
+# is the printed, rule-scoped remainder — shrink it, never silence it.
 invalid-argument-type = "warn"
 # not-subscriptable: register_buffer returns None in stubs but attr is Tensor at runtime
 not-subscriptable = "warn"
@@ -127,6 +170,21 @@ missing-argument = "warn"
 unresolved-import = "warn"
 not-iterable = "warn"
 no-matching-overload = "warn"
+# invalid-mutable-override (ty >= 0.0.94): torch's stubs declare
+# nn.Module.forward as a writable Callable attribute, so every Module
+# subclass's forward method trips it (195 sites). Audited 2026-10-30: the
+# non-forward hits were real and fixed in code (MACE spec family frozen,
+# ScalarHook.scalar_keys a read-only property, P3M's narrowed kspace_filter);
+# a new non-forward hit printed in the warn tier is a defect, not noise.
+invalid-mutable-override = "warn"
+# ty >= 0.0.100 split three rules out of buckets this table already set, and
+# made them errors by default. They keep their old tier, printed:
+#   missing-union-attribute (was possibly-missing-attribute, default ignore)
+#   lost-keyword-for-regular-parameter (was invalid-method-override, above)
+#   invalid-implicit-return (was invalid-return-type, above)
+missing-union-attribute = "warn"
+lost-keyword-for-regular-parameter = "warn"
+invalid-implicit-return = "warn"
 
 [tool.ty.environment]
 python-version = "3.12"
@@ -142,7 +200,7 @@ skip_install = true
 base_python = ["python3.12"]
 deps = [
   "ruff>=0.15",
-  "ty>=0.0.25",
+  "ty>=0.0.94",  # 0.0.93 aborts in ld.so on glibc 2.34 (the cluster nodes)
 ]
 commands = [
   # ty is advisory in CI (continue-on-error); keep local gate = ruff check only.
@@ -173,5 +231,5 @@ commands_pre = [
   ],
 ]
 commands = [
-  ["{envpython}", "-m", "pytest", "tests/", "-q", "-p", "no:cacheprovider"],
+  ["{envpython}", "-m", "pytest", "tests/", "-q", "-p", "no:cacheprovider", "-n", "auto", "--dist", "worksteal"],
 ]

@@ -1,0 +1,19 @@
+== Hueckel, mu=0: adding whole rings as fragments (ring-LM) ==
+  benzene      exact -8.0000  LM-1 -8.4853  LM-2(bond frags) -8.4853  ring-LM -8.0000
+  naphthalene  exact -13.6832  LM-1 -14.6810  LM-2(bond frags) -14.5057  ring-LM -14.0256
+  styrene      exact -10.4243  LM-1 -10.8831  LM-2(bond frags) -10.8831  ring-LM -10.6387
+== RHF/STO-3G Fock matrices in Loewdin basis (dense, all-electron): 2*sum(eps_occ) ==
+  ethylene twist (HCH 120): phi, exact, dE exact, dE LM atom-blocks, dE LM united-blocks, abs err atom, united [eV]
+     0  -1396.499   0.000   0.000   0.000     -3.554   -0.457
+    30  -1395.265   1.234   1.317   1.332     -3.471   -0.360
+    60  -1391.702   4.797   5.028   5.021     -3.323   -0.233
+    90  -1382.045  14.455  14.039  14.899     -3.969   -0.013
+  water bend (r=0.96): angle, dE exact, dE LM atom-blocks, abs err   [eV]
+    90   -2.574   -2.440    -1.031
+   100   -1.055   -1.009    -1.118
+   105    0.000    0.000    -1.165
+   110    1.255    1.198    -1.222
+   120    4.368    4.152    -1.380
+   140   12.820   12.092    -1.893
+   180   27.035   25.405    -2.795
+done

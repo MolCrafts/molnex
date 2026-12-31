@@ -1,0 +1,2 @@
+H2O SPH   core1 nprim  15 npar  50 E -65.99849 r 1.0136 A angle   91.35  nit 394 35s
+H2O MB    core1 nprim  10 npar  57 E -65.58091 r 1.1455 A angle   40.34  nit 108 2s

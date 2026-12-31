@@ -1,0 +1,22 @@
+ethane torsion: phi   relaxed   frozen-transported   (kcal/mol rel. staggered)   max |dE/dxi| at transported xi
+   60    0.000    0.000    2.87e-09
+   45    0.709    0.721    2.70e-03
+   30    2.440    2.468    3.86e-03
+   15    4.196    4.225    3.28e-03
+    0    4.932    4.955    3.43e-03
+H2: R  E_relaxed  E_frozen-exponent  diff(kcal/mol)
+   1.0   -0.87455   -0.83975    21.83
+   1.2   -0.93470   -0.92616     5.36
+   1.4   -0.95469   -0.95469     0.00
+   1.6   -0.95296   -0.94502     4.99
+   2.0   -0.91897   -0.85429    40.59
+   2.5   -0.85701   -0.66954   117.64
+   3.0   -0.79342   -0.45649   211.43
+CH4 single C-H stretch: scale  relaxed  transported(fixed fraction 0.599, fixed exponent)  (kcal/mol)
+   0.85    29.87    42.03
+   0.92     9.00    12.39
+   1.00    -0.00    -0.00
+   1.08     1.64     4.87
+   1.15     8.52    19.73
+   1.30    29.72    74.20
+   1.50    54.04   173.20

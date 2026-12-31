@@ -1,28 +1,29 @@
-"""Validated configuration snapshot for :class:`~molzoo.pinet.encoder.PiNet`."""
+"""Validated configuration for the PiNet2 products.
+
+Torch-free: imports only ``typing``, ``pydantic`` and the encoder spec. The
+encoder's fields and rules are :class:`~molrep.encoders.pinet.spec.PiNetEncoderSpec`;
+this adds the energy readout.
+"""
 
 from __future__ import annotations
 
-from typing import Literal
+from pydantic import Field
 
-from pydantic import BaseModel, ConfigDict, Field
+from molrep.encoders.pinet.spec import PiNetEncoderSpec
+
+__all__ = ["PiNetSpec"]
 
 
-class PiNetSpec(BaseModel):
-    """Configuration snapshot for :class:`~molzoo.pinet.encoder.PiNet`."""
+class PiNetSpec(PiNetEncoderSpec):
+    """Configuration of the PiNet2 products: the encoder's fields and the readout.
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    Field names follow ``src/molzoo/specs/pinet2.md`` §6 (PiNN names there).
+    """
 
-    atom_types: list[int] = Field(default_factory=lambda: [1, 6, 7, 8], min_length=1)
-    r_max: float = Field(default=4.0, gt=0.0)
-    cutoff_type: Literal["f1", "f2", "hip"] = "f1"
-    basis_type: Literal["polynomial", "gaussian"] = "polynomial"
-    n_basis: int = Field(default=4, gt=0)
-    gamma: float | list[float] = 3.0
-    center: float | list[float] | None = None
-    pp_nodes: list[int] = Field(default_factory=lambda: [16, 16], min_length=1)
-    pi_nodes: list[int] = Field(default_factory=lambda: [16, 16], min_length=1)
-    ii_nodes: list[int] = Field(default_factory=lambda: [16, 16], min_length=1)
-    depth: int = Field(default=4, gt=0)
-    activation: str = "tanh"
-    weighted: bool = False
-    rank: Literal[1, 3, 5] = 3
+    #: Energy readout (``OutLayer``) widths and activation; ``None`` is PiNN's.
+    out_nodes: list[int] = Field(default_factory=lambda: [16, 16], min_length=1)
+    out_activation: str | None = None
+    #: Multiplier on the summed network output (PiNN ``1 / e_scale``). PiNN's
+    #: ``e_dress`` is not a field: it is :class:`molix.data.AtomicDress`,
+    #: outside the network (spec §4).
+    scale: float = 1.0

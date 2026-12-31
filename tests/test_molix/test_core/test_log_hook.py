@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import pytest
-import torch
 
 from molix.core.hook import ScalarHook
 from molix.core.state import TrainState
+from molix.core.steps import DefaultEvalStep, DefaultTrainStep
 from molix.hooks import (
     GPUMemoryHook,
     Log,
@@ -35,11 +35,21 @@ def test_log_accepts_scalar_hook_instances(capsys):
     log.on_train_start(trainer=None, state=TrainState())
     lines = capsys.readouterr().out.rstrip("\n").split("\n")
     assert len(lines) == 2
-    assert lines[0].split() == ["performance", "gpu", "gpu", "gpu", "train"]
+    assert lines[0].split() == [
+        "performance",
+        "performance",
+        "performance",
+        "gpu",
+        "gpu",
+        "gpu",
+        "train",
+    ]
     assert lines[1].split() == [
         "step",
         "epoch",
         "step_per_second",
+        "compute_step_per_second",
+        "data_wait_s",
         "alloc_gib",
         "resv_gib",
         "peak_gib",
@@ -50,7 +60,11 @@ def test_log_accepts_scalar_hook_instances(capsys):
 def test_log_deduplicates_keys():
     speed = StepSpeedHook()
     log = Log(1, keys=[speed, ("performance", "step_per_second"), speed])
-    assert log.keys == [("performance", "step_per_second")]
+    assert log.keys == [
+        ("performance", "step_per_second"),
+        ("performance", "compute_step_per_second"),
+        ("performance", "data_wait_s"),
+    ]
 
 
 def test_log_prints_row_every_n_steps(capsys):
@@ -115,6 +129,8 @@ def test_log_validates_keys_against_advertised_paths():
 
     class _FakeTrainer:
         hooks = []  # no hooks registered → only built-ins are advertised
+        train_step = DefaultTrainStep()
+        eval_step = DefaultEvalStep()
 
     # ``("train", "loss")`` is a built-in (DefaultTrainStep) — accepted.
     Log(1, keys=[("train", "loss")]).on_train_start(trainer=_FakeTrainer(), state=TrainState())
@@ -132,9 +148,41 @@ def test_log_validation_accepts_advertised_hook_paths(capsys):
 
     class _FakeTrainer:
         hooks = [speed]
+        train_step = DefaultTrainStep()
+        eval_step = DefaultEvalStep()
 
     log = Log(1, keys=["performance/step_per_second"])
     log.on_train_start(trainer=_FakeTrainer(), state=TrainState())  # no raise
+
+
+def test_log_validation_accepts_step_advertised_paths():
+    """Per-task scalars are written by the *Step*, not a hook: a step that
+    advertises ``scalar_keys`` makes them valid ``Log`` columns."""
+
+    class _AdvertisingStep:
+        scalar_keys = (("train", "loss_hessian"),)
+
+    class _FakeTrainer:
+        hooks = []
+        train_step = _AdvertisingStep()
+        eval_step = DefaultEvalStep()
+
+    log = Log(1, keys=[("train", "loss_hessian")])
+    log.on_train_start(trainer=_FakeTrainer(), state=TrainState())  # no raise
+
+
+def test_log_validation_rejects_step_path_without_an_advertising_step():
+    """Same key with no advertising step is still rejected — the union widens
+    the advertised set, it does not disable validation."""
+
+    class _FakeTrainer:
+        hooks = []
+        train_step = DefaultTrainStep()
+        eval_step = DefaultEvalStep()
+
+    log = Log(1, keys=[("train", "loss_hessian")])
+    with pytest.raises(ValueError, match="not advertised"):
+        log.on_train_start(trainer=_FakeTrainer(), state=TrainState())
 
 
 def test_log_validation_skipped_when_trainer_none():
@@ -264,18 +312,27 @@ def test_log_announce_forces_header_reprint_on_next_row(capsys):
 
 
 def test_gpu_memory_hook_noop_on_cpu():
+    """The default tier hides every device (tests/conftest.py): the hook reports zeros."""
     hook = GPUMemoryHook()
     state = TrainState()
 
     hook.on_train_start(trainer=None, state=state)
     hook.on_train_batch_end(trainer=None, state=state, batch=None, outputs=None)
 
-    if torch.cuda.is_available():
-        assert state["gpu"]["alloc_gib"] >= 0.0
-    else:
-        assert state["gpu"]["alloc_gib"] == 0.0
-        assert state["gpu"]["resv_gib"] == 0.0
-        assert state["gpu"]["peak_gib"] == 0.0
+    assert state["gpu"]["alloc_gib"] == 0.0
+    assert state["gpu"]["resv_gib"] == 0.0
+    assert state["gpu"]["peak_gib"] == 0.0
+
+
+@pytest.mark.gpu
+def test_gpu_memory_hook_reads_the_device():
+    hook = GPUMemoryHook()
+    state = TrainState()
+
+    hook.on_train_start(trainer=None, state=state)
+    hook.on_train_batch_end(trainer=None, state=state, batch=None, outputs=None)
+
+    assert state["gpu"]["alloc_gib"] >= 0.0
 
 
 def test_gpu_memory_hook_selects_metrics():
@@ -302,7 +359,32 @@ def test_gpu_memory_hook_rejects_unknown_metrics():
 def test_step_speed_hook_is_scalar_hook():
     h = StepSpeedHook()
     assert isinstance(h, ScalarHook)
-    assert h.scalar_keys == (("performance", "step_per_second"),)
+    assert h.scalar_keys == (
+        ("performance", "step_per_second"),
+        ("performance", "compute_step_per_second"),
+        ("performance", "data_wait_s"),
+    )
+
+
+def test_step_speed_hook_reports_delivered_rate_not_the_burst():
+    """A stall in the dataloader counts in ``step_per_second`` and in ``data_wait_s``."""
+    from types import SimpleNamespace
+
+    from molix.core.state import TrainState
+
+    hook = StepSpeedHook()
+    state = TrainState()
+    trainer = SimpleNamespace(
+        accumulate_grad_batches=1,
+        _micro_step=0,
+        _data_wait_s=4.0,
+        _compute_s=1.0,
+    )
+    hook.on_train_start(trainer, state)
+    hook.on_train_batch_end(trainer, state, batch=None, outputs=None)
+    assert state["performance"]["step_per_second"] == pytest.approx(0.2)
+    assert state["performance"]["compute_step_per_second"] == pytest.approx(1.0)
+    assert state["performance"]["data_wait_s"] == pytest.approx(4.0)
 
 
 def test_metrics_hook_scalar_keys_are_dynamic():

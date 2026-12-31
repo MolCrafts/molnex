@@ -1,15 +1,21 @@
-from typing import Any
-
 import torch
 
 from molpot.potentials.base import BasePotential
+from molpot.potentials.bonded_forces import angle_theta_grad
+from molpot.potentials.geom import bond_cos_sin
 
 
 class AngleHarmonic(BasePotential):
     """Harmonic angle bending potential.
 
-    Energy formula:
+    Energy formula (AMBER / OpenMM table convention)::
+
         E = 0.5 * k * (theta - theta0)^2
+
+    LAMMPS ``angle_style harmonic`` writes the same polynomial as
+    ``E = K (θ − θ0)²`` and states that the usual 1/2 is included in ``K``,
+    so ``K_LAMMPS = k / 2``. ``θ = atan2(sin, cos)`` with the C^infty
+    ``(cos, sin)`` of :func:`~molpot.potentials.geom.bond_cos_sin`.
 
     Parameters are stored as type-indexed vectors:
         k[angle_type]: Force constant
@@ -21,7 +27,7 @@ class AngleHarmonic(BasePotential):
     """
 
     name = "angle_harmonic_torch"
-    type = "angle"
+    category = "angle"
 
     k: torch.Tensor
     theta0: torch.Tensor
@@ -52,75 +58,105 @@ class AngleHarmonic(BasePotential):
         self.register_buffer("k", k)
         self.register_buffer("theta0", theta0)
 
-    def forward(self, data: dict[str, Any] | None = None, **kwargs: Any) -> torch.Tensor:
+    def forward(
+        self,
+        *,
+        pos: torch.Tensor,
+        angle_index: torch.Tensor,
+        angle_types: torch.Tensor | None = None,
+        term_batch: torch.Tensor | None = None,
+        num_graphs: int,
+        k: torch.Tensor | None = None,
+        theta0: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         """Compute harmonic angle energy.
 
         Args:
-            data: Optional dictionary with molecular fields
-            **kwargs: Alternate way to pass explicit tensors, including:
-                - pos: Positions [N, 3]
-                - angle_index: Angle indices [3, num_angles] (i-j-k triplets)
-                - angle_types: Angle types [num_angles]
+            pos: Positions ``[N, 3]``.
+            angle_index: Angle indices ``[3, num_angles]`` (i-j-k triplets,
+                ``j`` central).
+            angle_types: Angle types ``[num_angles]``, or ``None`` when the
+                tables already carry one row per angle.
+            term_batch: Graph index per angle ``[num_angles]``; ``None`` sums
+                to a scalar.
+            num_graphs: Graph count ``B`` — the length of the per-graph energy.
+            k: Per-call force-constant table; ``None`` prices the registered one.
+            theta0: Per-call equilibrium-angle table; ``None`` prices the
+                registered one.
 
         Returns:
-            Total angle energy (scalar)
+            Per-graph energy ``(B,)`` when ``term_batch`` is given, else a scalar.
         """
-        # Extract data
-        pos = kwargs.get("pos")
-        angle_index = kwargs.get("angle_index")
-        angle_types = kwargs.get("angle_types")
+        tables = {"k": k, "theta0": theta0}
 
-        if pos is None and data is not None:
-            if isinstance(data, dict):
-                pos = data.get("pos")
-                angle_index = data.get("angle_index") if angle_index is None else angle_index
-                angle_types = data.get("angle_types") if angle_types is None else angle_types
-                if pos is None and "atoms" in data:
-                    pos = data["atoms"]["x"]
+        # Vectors from the central atom j
+        vec_ji = pos[angle_index[0]] - pos[angle_index[1]]  # [num_angles, 3]
+        vec_jk = pos[angle_index[2]] - pos[angle_index[1]]  # [num_angles, 3]
+        cos_theta, sin_theta = bond_cos_sin(vec_ji, vec_jk)
+        theta = torch.atan2(sin_theta, cos_theta)
 
-        if pos is None or angle_index is None or angle_types is None:
-            raise ValueError("AngleHarmonic requires pos, angle_index, and angle_types.")
+        k_angles = self.rows("k", tables, angle_types)  # [num_angles]
+        theta0_angles = self.rows("theta0", tables, angle_types)  # [num_angles]
 
-        # Convert numpy to torch if needed
-        if not isinstance(pos, torch.Tensor):
-            pos = torch.from_numpy(pos).float()
-            angle_index = torch.from_numpy(angle_index).long()
-            angle_types = torch.from_numpy(angle_types).long()
+        displacement = theta - theta0_angles
+        energy_per_angle = 0.5 * k_angles * displacement**2
+        return self.per_graph(energy_per_angle, term_batch, num_graphs)
 
-        # Handle empty angles
-        if angle_index.size(1) == 0:
-            return torch.tensor(0.0, device=pos.device, dtype=pos.dtype)
+    def energy_forces(
+        self,
+        *,
+        pos: torch.Tensor,
+        angle_index: torch.Tensor,
+        angle_types: torch.Tensor | None = None,
+        term_batch: torch.Tensor | None = None,
+        num_graphs: int,
+        k: torch.Tensor | None = None,
+        theta0: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Energy and analytic forces ``F = -∂E/∂pos`` in one pass.
 
-        # Get positions for each angle (i-j-k where j is the central atom)
-        pos_i = pos[angle_index[0]]  # [num_angles, 3]
-        pos_j = pos[angle_index[1]]  # [num_angles, 3] (central atom)
-        pos_k = pos[angle_index[2]]  # [num_angles, 3]
+        ``E = ½k(θ − θ0)²`` with the C^∞ angle of
+        :func:`~molpot.potentials.geom.bond_cos_sin`; forces use the exact
+        gradient of that angle (:func:`angle_theta_grad`) with
+        ``F_i = −g ∂θ/∂u``, ``F_k = −g ∂θ/∂v``, ``F_j = −(F_i + F_k)`` where
+        ``g = k(θ − θ0)``.
 
-        # Compute vectors from central atom
-        vec_ji = pos_i - pos_j  # [num_angles, 3]
-        vec_jk = pos_k - pos_j  # [num_angles, 3]
+        Args:
+            pos: Positions ``[N, 3]``.
+            angle_index: Angle indices ``[3, num_angles]``.
+            angle_types: Angle types ``[num_angles]``, or ``None`` for
+                per-interaction tables.
+            term_batch: Graph index per angle; ``None`` sums to a scalar.
+            num_graphs: Graph count ``B``.
+            k: Per-call force-constant table; ``None`` prices the registered one.
+            theta0: Per-call equilibrium-angle table; ``None`` prices the
+                registered one.
 
-        # Normalize vectors
-        vec_ji_norm = vec_ji / (torch.norm(vec_ji, dim=-1, keepdim=True) + 1e-8)
-        vec_jk_norm = vec_jk / (torch.norm(vec_jk, dim=-1, keepdim=True) + 1e-8)
+        Returns:
+            ``(energy, forces)`` — energy ``(B,)`` (or scalar) and forces
+            ``[N, 3]``.
+        """
+        tables = {"k": k, "theta0": theta0}
 
-        # Compute angle using dot product
-        cos_theta = torch.sum(vec_ji_norm * vec_jk_norm, dim=-1)  # [num_angles]
-        cos_theta = torch.clamp(cos_theta, -1.0, 1.0)  # Avoid numerical issues
-        theta = torch.acos(cos_theta)  # [num_angles]
-
-        # Look up parameters for each angle
-        k_angles = self.k[angle_types]  # [num_angles]
-        theta0_angles = self.theta0[angle_types]  # [num_angles]
-
-        # Compute harmonic energy: E = 0.5 * k * (theta - theta0)^2
+        u = pos[angle_index[0]] - pos[angle_index[1]]
+        v = pos[angle_index[2]] - pos[angle_index[1]]
+        cos_theta, sin_theta = bond_cos_sin(u, v)
+        theta = torch.atan2(sin_theta, cos_theta)
+        k_angles = self.rows("k", tables, angle_types)
+        theta0_angles = self.rows("theta0", tables, angle_types)
         displacement = theta - theta0_angles
         energy_per_angle = 0.5 * k_angles * displacement**2
 
-        # Sum over all angles
-        total_energy = energy_per_angle.sum()
-
-        return total_energy
+        du, dv = angle_theta_grad(u, v)
+        g = k_angles * displacement
+        force_on_i = -(g.unsqueeze(-1) * du)
+        force_on_k = -(g.unsqueeze(-1) * dv)
+        force_on_j = -(force_on_i + force_on_k)
+        forces = pos.new_zeros((pos.shape[0], 3))
+        forces.index_add_(0, angle_index[0], force_on_i)
+        forces.index_add_(0, angle_index[1], force_on_j)
+        forces.index_add_(0, angle_index[2], force_on_k)
+        return self.per_graph(energy_per_angle, term_batch, num_graphs), forces
 
     def __repr__(self) -> str:
         num_types = len(self.k)

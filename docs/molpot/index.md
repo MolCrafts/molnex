@@ -8,11 +8,17 @@ force derivation, and potential composition.
 
 - [Build a Potential](tutorials/build-a-potential.md): call a potential term and
   compose learned parameters with pairwise distances.
+- [Class-I ForceField](tutorials/class-i-forcefield.md): fill an
+  `OPLSAAForceField`, evaluate with torch `to_potentials()`, write LAMMPS
+  via `molpy.io`.
 
 ## User Guide
 
 - [Components](user-guide/components.md): potential terms, heads, pooling, and
   composition layers.
+- [ForceField](user-guide/forcefield.md): classical styles, param tables,
+  `to_potentials()`, and `to_ir()`.
+- [体系级力场与 MolPy I/O](user-guide/forcefield-system.md) covers GAFF2 and OPLS-AA round trips.
 - [Gradients and Forces](user-guide/gradients.md): derive forces from energies
   with autograd.
 

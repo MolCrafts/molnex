@@ -3,8 +3,14 @@
 Pure PyTorch components for molecular ML potentials.
 """
 
-# Potentials
-# Composition
+from molpot.charge import (
+    AtomicChargeModel,
+    ChargeEquilibrationProblem,
+    ChiEtaHead,
+    DiagonalHardnessKernel,
+    ElectronegativityEqualization,
+    ShieldedCoulombKernel,
+)
 from molpot.composition import (
     ChargeHead,
     ChargeTransferParameterHead,
@@ -15,16 +21,55 @@ from molpot.composition import (
     Sonata,
     SonataSpec,
     TSScalingHead,
-    build_sonata,
 )
-
-# Physical derivation
-from molpot.derivation import EnergyAggregation, ForceDerivation, StressDerivation
-
-# Prediction heads
+from molpot.contract import (
+    Contribution,
+    CutoffKind,
+    Derivative,
+    ExclusionClass,
+    InteractionContract,
+    ParamFrame,
+    TermSpec,
+)
+from molpot.derivation import (
+    EnergyAggregation,
+    HessianDerivation,
+)
+from molpot.forcefield import (
+    ClassIForceField,
+    ExclusionTable,
+    ForceField,
+    ForceFieldSchemaView,
+    OPLSAAForceField,
+    PotentialMeta,
+    WilsonBMatrix,
+)
 from molpot.heads import AtomicEnergyMLP, EnergyHead, TypeHead
-
-# Pooling
+from molpot.ir import (
+    CLASS_I_CANONICAL,
+    AngleBag,
+    BondBag,
+    ChargeBag,
+    ExclusionScales,
+    ImproperHarmonicBag,
+    ImproperPeriodicBag,
+    LJBag,
+    NonbondedMethodRecord,
+    NonbondedScaling,
+    PotentialIR,
+    ProperTorsionBag,
+    UnitTag,
+)
+from molpot.manifest import (
+    ElectrostaticsRecord,
+    InteractionRecord,
+    ModelManifest,
+    NumericsRecord,
+    ParamTableRecord,
+    ProvenanceRecord,
+    RepresentationRecord,
+    SolverRecord,
+)
 from molpot.pooling import (
     EdgeToNodePooling,
     LayerPooling,
@@ -38,50 +83,88 @@ from molpot.potentials import (
     BasePotential,
     BondHarmonic,
     ChargeTransfer,
-    DihedralHarmonic,
     DispersionC6,
+    MixingRule,
     Polarization,
+    Potentials,
     RepulsionExp6,
     geometric_arithmetic_mixing,
+    geometric_mixing,
     lorentz_berthelot,
 )
 
 __all__ = [
-    # Potentials
-    "BasePotential",
-    "LJ126",
-    "lorentz_berthelot",
-    "BondHarmonic",
+    "AngleBag",
     "AngleHarmonic",
-    "DihedralHarmonic",
-    "RepulsionExp6",
-    "DispersionC6",
-    "ChargeTransfer",
-    "Polarization",
-    "geometric_arithmetic_mixing",
-    # Heads
+    "AtomicChargeModel",
     "AtomicEnergyMLP",
-    "EnergyHead",
-    "TypeHead",
-    # Derivation
-    "EnergyAggregation",
-    "ForceDerivation",
-    "StressDerivation",
-    # Pooling
-    "LayerPooling",
-    "EdgeToNodePooling",
-    "SumPooling",
-    "MeanPooling",
-    "MaxPooling",
-    # Composition
-    "LJParameterHead",
-    "RepulsionParameterHead",
-    "ChargeTransferParameterHead",
+    "BasePotential",
+    "BondBag",
+    "BondHarmonic",
+    "CLASS_I_CANONICAL",
+    "ChargeBag",
+    "ChargeEquilibrationProblem",
     "ChargeHead",
-    "TSScalingHead",
+    "ChargeTransfer",
+    "ChargeTransferParameterHead",
+    "ChiEtaHead",
+    "Contribution",
+    "CutoffKind",
+    "Derivative",
+    "DiagonalHardnessKernel",
+    "DispersionC6",
+    "EdgeToNodePooling",
+    "ElectronegativityEqualization",
+    "ElectrostaticsRecord",
+    "EnergyAggregation",
+    "EnergyHead",
+    "ExclusionClass",
+    "ExclusionScales",
+    "ExclusionTable",
+    "ForceField",
+    "ForceFieldSchemaView",
+    "HessianDerivation",
+    "ImproperHarmonicBag",
+    "ImproperPeriodicBag",
+    "InteractionContract",
+    "InteractionRecord",
+    "LJ126",
+    "LJBag",
+    "LJParameterHead",
+    "LayerPooling",
+    "MaxPooling",
+    "MeanPooling",
+    "MixingRule",
+    "ModelManifest",
     "MultiHead",
+    "NonbondedMethodRecord",
+    "NonbondedScaling",
+    "NumericsRecord",
+    "ClassIForceField",
+    "OPLSAAForceField",
+    "ParamFrame",
+    "ParamTableRecord",
+    "Polarization",
     "PotentialComposer",
+    "PotentialIR",
+    "PotentialMeta",
+    "Potentials",
+    "ProperTorsionBag",
+    "ProvenanceRecord",
+    "RepresentationRecord",
+    "RepulsionExp6",
+    "RepulsionParameterHead",
+    "ShieldedCoulombKernel",
+    "SolverRecord",
     "Sonata",
     "SonataSpec",
-    "build_sonata",
+    "SumPooling",
+    "TSScalingHead",
+    "TermSpec",
+    "TypeHead",
+    "UnitTag",
+    "WilsonBMatrix",
+    "geometric_arithmetic_mixing",
+    "geometric_mixing",
+    "lorentz_berthelot",
 ]

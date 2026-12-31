@@ -1,0 +1,52 @@
+diethyl-ether-like  C2-O-C2  (15 atoms, HOMO -14.06 LUMO -2.82)
+   [bare] exact   E  -871.0821  q(O) -0.1462  O atomic dipole [0.298 0.    0.   ]  n_p(O) [1.047 1.329 1.94 ]  N-err +0.00000  |dip| 0.3321  alpha [2.156 1.93  2.842] iso 2.310
+   [bare] pinch   E  -881.3891  q(O) +0.5261  O atomic dipole [ 0.164 -0.     0.   ]  n_p(O) [1.089 1.145 1.326]  N-err +0.00000  |dip| 0.0940  alpha [ 13.968   7.834 115.191] iso 45.664
+   [bare] BZ T=0  E  -870.9251  q(O) -0.2159  O atomic dipole [ 0.293  0.    -0.   ]  n_p(O) [1.054 1.346 1.984]  N-err +0.20522  |dip| 0.5776  alpha [2.408 1.975 2.871] iso 2.418
+   [bare] BZ T=1  E  -871.0816  q(O) -0.1466  O atomic dipole [0.298 0.    0.   ]  n_p(O) [1.047 1.33  1.94 ]  N-err +0.00231  |dip| 0.3314  alpha [2.158 1.93  2.897] iso 2.328
+   [bare] BZ T=2  E  -871.0821  q(O) -0.1462  O atomic dipole [0.298 0.    0.   ]  n_p(O) [1.047 1.329 1.94 ]  N-err +0.00000  |dip| 0.3321  alpha [2.156 1.93  2.842] iso 2.310
+   [bare] BZ T=3  E  -871.0821  q(O) -0.1462  O atomic dipole [0.298 0.    0.   ]  n_p(O) [1.047 1.329 1.94 ]  N-err +0.00000  |dip| 0.3321  alpha [2.156 1.93  2.842] iso 2.310
+   (2s)
+   [scc ] exact   E  -871.0455  q(O) -0.1114  O atomic dipole [ 0.302  0.    -0.   ]  n_p(O) [1.033 1.313 1.937]  N-err -0.00000  |dip| 0.3106  alpha [1.766 1.645 2.585] iso 1.999
+   [scc ] pinch   E  -881.0590  q(O) +0.1691  O atomic dipole [ 0.163 -0.     0.   ]  n_p(O) [1.154 1.244 1.515]  N-err -0.00000  |dip| 0.0336  alpha [ 7.597  5.806 25.772] iso 13.058
+   [scc ] BZ T=1  E  -871.0451  q(O) -0.1117  O atomic dipole [ 0.302  0.    -0.   ]  n_p(O) [1.032 1.314 1.937]  N-err +0.00234  |dip| 0.3098  alpha [1.768 1.645 2.654] iso 2.023
+   [scc ] BZ T=2  E  -871.0455  q(O) -0.1114  O atomic dipole [ 0.302 -0.    -0.   ]  n_p(O) [1.033 1.313 1.937]  N-err +0.00000  |dip| 0.3106  alpha [1.766 1.645 2.585] iso 1.999
+   (11s)
+dipropyl-ether-like C3-O-C3  (21 atoms, HOMO -14.06 LUMO -3.05)
+   [bare] exact   E -1208.2868  q(O) -0.1459  O atomic dipole [-0.298 -0.    -0.   ]  n_p(O) [1.047 1.33  1.94 ]  N-err +0.00000  |dip| 0.3296  alpha [3.007 2.865 3.761] iso 3.211
+   [bare] pinch   E -1221.6874  q(O) +0.5588  O atomic dipole [-0.164 -0.    -0.   ]  n_p(O) [1.084 1.136 1.308]  N-err -0.00000  |dip| 0.2237  alpha [ 20.059  11.637 299.158] iso 110.285
+   [bare] BZ T=0  E -1207.9873  q(O) -0.2229  O atomic dipole [-0.293 -0.     0.   ]  n_p(O) [1.053 1.345 1.992]  N-err +0.30888  |dip| 1.2677  alpha [  2.048   2.937 -35.356] iso -10.123
+   [bare] BZ T=1  E -1208.2877  q(O) -0.1467  O atomic dipole [-0.298 -0.     0.   ]  n_p(O) [1.047 1.331 1.94 ]  N-err +0.00388  |dip| 0.3317  alpha [2.997 2.865 2.948] iso 2.937
+   [bare] BZ T=2  E -1208.2868  q(O) -0.1459  O atomic dipole [-0.298 -0.     0.   ]  n_p(O) [1.047 1.33  1.94 ]  N-err +0.00007  |dip| 0.3297  alpha [3.007 2.865 3.765] iso 3.212
+   [bare] BZ T=3  E -1208.2868  q(O) -0.1459  O atomic dipole [-0.298  0.     0.   ]  n_p(O) [1.047 1.33  1.94 ]  N-err +0.00000  |dip| 0.3296  alpha [3.007 2.865 3.761] iso 3.211
+   (3s)
+   [scc ] exact   E -1208.2463  q(O) -0.1101  O atomic dipole [-0.303  0.    -0.   ]  n_p(O) [1.032 1.313 1.937]  N-err -0.00000  |dip| 0.3063  alpha [2.45  2.394 3.506] iso 2.784
+   [scc ] pinch   E -1221.3323  q(O) +0.1736  O atomic dipole [-0.163 -0.    -0.   ]  n_p(O) [1.153 1.243 1.513]  N-err -0.00000  |dip| 0.0403  alpha [10.68   8.409 51.101] iso 23.397
+   [scc ] BZ T=1  E -1208.2474  q(O) -0.1106  O atomic dipole [-0.302  0.    -0.   ]  n_p(O) [1.032 1.314 1.937]  N-err +0.00381  |dip| 0.3083  alpha [2.454 2.395 3.889] iso 2.913
+   [scc ] BZ T=2  E -1208.2464  q(O) -0.1101  O atomic dipole [-0.303 -0.    -0.   ]  n_p(O) [1.032 1.313 1.937]  N-err +0.00007  |dip| 0.3063  alpha [2.451 2.394 3.512] iso 2.786
+   (17s)
+pentanol-like C5-OH  (18 atoms, HOMO -14.08 LUMO -2.34)
+   [bare] exact   E -1038.9357  q(O) -0.1556  O atomic dipole [ 0.321 -0.    -0.022]  n_p(O) [1.035 1.353 1.969]  N-err -0.00000  |dip| 0.3933  alpha [2.535 2.435 3.163] iso 2.711
+   [bare] pinch   E -1050.4470  q(O) +0.4593  O atomic dipole [ 0.185 -0.    -0.009]  n_p(O) [1.085 1.14  1.411]  N-err -0.00000  |dip| 1.6474  alpha [ 17.444   9.731 204.47 ] iso 77.215
+   [bare] BZ T=0  E -1038.7406  q(O) -0.1705  O atomic dipole [ 0.318  0.    -0.024]  n_p(O) [1.038 1.364 1.969]  N-err +0.23768  |dip| 0.8932  alpha [ 2.737  2.483 14.407] iso 6.542
+   [bare] BZ T=1  E -1038.9372  q(O) -0.1559  O atomic dipole [ 0.321  0.    -0.022]  n_p(O) [1.035 1.353 1.969]  N-err +0.00243  |dip| 0.3931  alpha [2.538 2.435 3.274] iso 2.749
+   [bare] BZ T=2  E -1038.9357  q(O) -0.1556  O atomic dipole [ 0.321  0.    -0.022]  n_p(O) [1.035 1.353 1.969]  N-err +0.00002  |dip| 0.3933  alpha [2.535 2.435 3.165] iso 2.712
+   [bare] BZ T=3  E -1038.9357  q(O) -0.1556  O atomic dipole [ 0.321 -0.    -0.022]  n_p(O) [1.035 1.353 1.969]  N-err +0.00000  |dip| 0.3933  alpha [2.535 2.435 3.163] iso 2.711
+   (2s)
+   [scc ] exact   E -1038.8969  q(O) -0.1229  O atomic dipole [ 0.325  0.    -0.022]  n_p(O) [1.02  1.337 1.967]  N-err -0.00000  |dip| 0.3739  alpha [2.088 2.018 2.897] iso 2.335
+   [scc ] pinch   E -1050.2335  q(O) +0.1479  O atomic dipole [ 0.184 -0.    -0.009]  n_p(O) [1.137 1.22  1.588]  N-err +0.00000  |dip| 0.1973  alpha [ 9.152  6.941 34.17 ] iso 16.754
+   [scc ] BZ T=1  E -1038.8985  q(O) -0.1231  O atomic dipole [ 0.325  0.    -0.022]  n_p(O) [1.02  1.338 1.967]  N-err +0.00248  |dip| 0.3739  alpha [2.092 2.019 3.015] iso 2.375
+   [scc ] BZ T=2  E -1038.8969  q(O) -0.1229  O atomic dipole [ 0.325  0.    -0.022]  n_p(O) [1.02  1.337 1.967]  N-err +0.00003  |dip| 0.3739  alpha [2.089 2.018 2.899] iso 2.335
+   (12s)
+octanol-like C8-OH  (27 atoms, HOMO -14.08 LUMO -2.45)
+   [bare] exact   E -1544.7549  q(O) -0.1556  O atomic dipole [ 0.321 -0.    -0.022]  n_p(O) [1.035 1.353 1.969]  N-err +0.00000  |dip| 0.3947  alpha [3.799 3.809 4.531] iso 4.046
+   [bare] pinch   E -1560.8731  q(O) +0.4892  O atomic dipole [ 0.185  0.    -0.009]  n_p(O) [1.081 1.133 1.393]  N-err +0.00000  |dip| 2.6555  alpha [ 26.887  15.433 649.336] iso 230.552
+   [bare] BZ T=0  E -1544.4036  q(O) -0.1704  O atomic dipole [ 0.318  0.    -0.024]  n_p(O) [1.038 1.364 1.969]  N-err +0.38478  |dip| 2.0878  alpha [ 4.142  3.927 53.178] iso 20.416
+   [bare] BZ T=1  E -1544.7577  q(O) -0.1559  O atomic dipole [ 0.321 -0.    -0.022]  n_p(O) [1.035 1.353 1.969]  N-err +0.00453  |dip| 0.3960  alpha [3.804 3.81  5.112] iso 4.242
+   [bare] BZ T=2  E -1544.7550  q(O) -0.1556  O atomic dipole [ 0.321 -0.    -0.022]  n_p(O) [1.035 1.353 1.969]  N-err +0.00011  |dip| 0.3947  alpha [3.799 3.809 4.547] iso 4.052
+   [bare] BZ T=3  E -1544.7549  q(O) -0.1556  O atomic dipole [ 0.321  0.    -0.022]  n_p(O) [1.035 1.353 1.969]  N-err +0.00000  |dip| 0.3947  alpha [3.799 3.809 4.532] iso 4.046
+   (4s)
+   [scc ] exact   E -1544.7116  q(O) -0.1228  O atomic dipole [ 0.325 -0.    -0.022]  n_p(O) [1.02  1.337 1.967]  N-err +0.00000  |dip| 0.3760  alpha [3.105 3.105 4.249] iso 3.486
+   [scc ] pinch   E -1560.6321  q(O) +0.1491  O atomic dipole [ 0.184 -0.    -0.009]  n_p(O) [1.137 1.22  1.588]  N-err -0.00000  |dip| 0.2543  alpha [13.894 10.77  81.446] iso 35.370
+   [scc ] BZ T=1  E -1544.7148  q(O) -0.1231  O atomic dipole [ 0.325 -0.    -0.022]  n_p(O) [1.02  1.338 1.967]  N-err +0.00466  |dip| 0.3778  alpha [3.111 3.106 4.858] iso 3.692
+   [scc ] BZ T=2  E -1544.7117  q(O) -0.1229  O atomic dipole [ 0.325 -0.    -0.022]  n_p(O) [1.02  1.337 1.967]  N-err +0.00011  |dip| 0.3760  alpha [3.105 3.105 4.268] iso 3.493
+   (24s)

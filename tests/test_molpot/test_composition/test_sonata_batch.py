@@ -1,4 +1,4 @@
-"""Multi-system batch independence — ac-010.
+"""Multi-system batch independence.
 
 Per-graph energy from a batched ``Sonata`` forward must match the
 single-graph energy each constituent graph would yield if forwarded on
@@ -6,7 +6,8 @@ its own. The test exercises three systems with different ``N`` and
 distinct cell geometries — ``cell=None`` (free), ``cell=8 Å I``, and
 ``cell=12 Å I`` — to ensure the per-graph dispatch in
 ``EwaldMultipoleEnergy`` (``cell.dim() == 3 ⇒ index by graph``) is
-honoured by Sonata.
+honoured by Sonata. The pipeline stays unbound: each graph enumerates its
+own reciprocal grid, batched or alone.
 
 Tolerance ≤ 1e-8 (float64). The only place the batched and single-graph
 paths can diverge is in the per-graph dispatch and per-graph
@@ -20,50 +21,14 @@ import pytest
 import torch
 from tensordict import TensorDict
 
-from molix.config import config
-from molpot.composition import Sonata, build_sonata
-from molzoo import Allegro
-
-# ---------------------------------------------------------------------------
-# Module-local pipeline (so this file is independent of conftest's cache).
-# ---------------------------------------------------------------------------
+from molix.schema import ENERGY_KEY
+from molpot.composition import Sonata
+from tests.test_molpot.test_composition.conftest import sonata_fp64
 
 
 @pytest.fixture(scope="module")
-def sonata_fp64() -> Sonata:
-    orig_ftype = config["ftype"]
-    config["ftype"] = torch.float64
-    try:
-        torch.manual_seed(0)
-        encoder = Allegro(
-            num_elements=10,
-            num_scalar_features=16,
-            num_tensor_features=4,
-            r_max=5.0,
-            num_bessel=8,
-            num_layers=2,
-            l_max=2,
-            type_embed_dim=16,
-            latent_mlp_depth=1,
-            latent_mlp_width=32,
-            avg_num_neighbors=12.0,
-            expose_tensor_track=True,
-        )
-        sonata = build_sonata(
-            encoder,
-            sigma=1.0,
-            dl=2.0,
-            charge=True,
-            dipole=True,
-            quadrupole=True,
-            constrain_total_charge=True,
-            avg_num_neighbors=12.0,
-        )
-        sonata = sonata.double()
-        sonata.eval()
-        yield sonata
-    finally:
-        config["ftype"] = orig_ftype
+def sonata_unbound() -> Sonata:
+    return sonata_fp64()
 
 
 # ---------------------------------------------------------------------------
@@ -79,11 +44,11 @@ def _make_single_graph(
     total_charge: float,
 ) -> TensorDict:
     n = pos.shape[0]
-    edge_index = torch.tensor(
+    pair_index = torch.tensor(
         [[i, j] for i in range(n) for j in range(n) if i != j], dtype=torch.long
     )
-    edge_diff = pos[edge_index[:, 1]] - pos[edge_index[:, 0]]
-    edge_dist = edge_diff.norm(dim=-1)
+    pair_diff = pos[pair_index[:, 1]] - pos[pair_index[:, 0]]
+    pair_dist = pair_diff.norm(dim=-1)
     batch_idx = torch.zeros(n, dtype=torch.long)
     num_atoms = torch.tensor([n], dtype=torch.long)
 
@@ -97,11 +62,11 @@ def _make_single_graph(
 
     return TensorDict(
         atoms=TensorDict(Z=Z, pos=pos, batch=batch_idx, batch_size=[n]),
-        edges=TensorDict(
-            edge_index=edge_index,
-            edge_diff=edge_diff,
-            edge_dist=edge_dist,
-            batch_size=[edge_index.shape[0]],
+        pairs=TensorDict(
+            pair_index=pair_index,
+            pair_diff=pair_diff,
+            pair_dist=pair_dist,
+            batch_size=[pair_index.shape[0]],
         ),
         graphs=TensorDict(**graphs_kwargs),
         batch_size=[],
@@ -126,12 +91,12 @@ def _stack_graphs(graphs: list[TensorDict]) -> TensorDict:
     for gi, g in enumerate(graphs):
         n_g = g["atoms", "pos"].shape[0]
         batch_parts.append(torch.full((n_g,), gi, dtype=torch.long))
-        edge_parts.append(g["edges", "edge_index"] + offset)
+        edge_parts.append(g["pairs", "pair_index"] + offset)
         offset += n_g
     batch_idx = torch.cat(batch_parts, dim=0)
-    edge_index = torch.cat(edge_parts, dim=0)
-    edge_diff = pos[edge_index[:, 1]] - pos[edge_index[:, 0]]
-    edge_dist = edge_diff.norm(dim=-1)
+    pair_index = torch.cat(edge_parts, dim=0)
+    pair_diff = pos[pair_index[:, 1]] - pos[pair_index[:, 0]]
+    pair_dist = pair_diff.norm(dim=-1)
 
     total_charge = torch.cat([g["graphs", "total_charge"] for g in graphs], dim=0)  # (B,)
 
@@ -147,11 +112,11 @@ def _stack_graphs(graphs: list[TensorDict]) -> TensorDict:
 
     return TensorDict(
         atoms=TensorDict(Z=Z, pos=pos, batch=batch_idx, batch_size=[pos.shape[0]]),
-        edges=TensorDict(
-            edge_index=edge_index,
-            edge_diff=edge_diff,
-            edge_dist=edge_dist,
-            batch_size=[edge_index.shape[0]],
+        pairs=TensorDict(
+            pair_index=pair_index,
+            pair_diff=pair_diff,
+            pair_dist=pair_dist,
+            batch_size=[pair_index.shape[0]],
         ),
         graphs=TensorDict(
             num_atoms=num_atoms,
@@ -164,17 +129,15 @@ def _stack_graphs(graphs: list[TensorDict]) -> TensorDict:
 
 
 # ---------------------------------------------------------------------------
-# 9 — Multi-system batching independence (ac-010)
+# 9 — Multi-system batching independence
 # ---------------------------------------------------------------------------
 
 
-def test_batch_independence(sonata_fp64: Sonata) -> None:
+def test_batch_independence(sonata_unbound: Sonata) -> None:
     """Three graphs with N ∈ {4, 6, 5}, geometries: free / cubic 8Å / cubic 12Å.
 
     ``Sonata(batch).energy[i] == Sonata(graph_i).energy`` to ≤ 1e-8.
     """
-    torch.manual_seed(31)
-
     pos0 = torch.tensor(
         [
             [0.10, 0.20, 0.05],
@@ -219,12 +182,8 @@ def test_batch_independence(sonata_fp64: Sonata) -> None:
     g2 = _make_single_graph(pos=pos2, Z=Z2, cell=cell2, total_charge=0.0)
 
     with torch.no_grad():
-        E_single = []
-        for g in [g0, g1, g2]:
-            E_single.append(float(sonata_fp64(g)["energy"][0]))
-
-        batched = _stack_graphs([g0, g1, g2])
-        E_batch = sonata_fp64(batched)["energy"]
+        E_single = [float(sonata_unbound.energy(g)[ENERGY_KEY][0]) for g in (g0, g1, g2)]
+        E_batch = sonata_unbound.energy(_stack_graphs([g0, g1, g2]))[ENERGY_KEY]
 
     for i, e_s in enumerate(E_single):
         diff = abs(float(E_batch[i]) - e_s)

@@ -13,11 +13,14 @@ Covers:
 
 from __future__ import annotations
 
-import cuequivariance as cue
 import pytest
 import torch
 
+import molrep.eq as meq
 from molpot.heads import HardnessHead, PolarizabilityHead
+
+#: Floating dtype every module under test is built at.
+DTYPE = torch.float32
 
 SEEDS = (0, 1, 2, 3, 4)
 
@@ -31,7 +34,7 @@ class TestHardnessHead:
     @pytest.mark.parametrize("seed", SEEDS)
     def test_softplus_positivity(self, seed: int) -> None:
         torch.manual_seed(seed)
-        head = HardnessHead(input_dim=8, hidden_dim=16)
+        head = HardnessHead(input_dim=8, hidden_dim=16, dtype=DTYPE)
         # Use large negative inputs to verify softplus saturates above 0.
         x = -100.0 * torch.ones(7, 8)
         kappa = head(x)
@@ -41,7 +44,7 @@ class TestHardnessHead:
     @pytest.mark.parametrize("seed", SEEDS)
     def test_random_input_positivity(self, seed: int) -> None:
         torch.manual_seed(seed)
-        head = HardnessHead(input_dim=8, hidden_dim=16)
+        head = HardnessHead(input_dim=8, hidden_dim=16, dtype=DTYPE)
         x = torch.randn(10, 8)
         kappa = head(x)
         assert (kappa > 0).all()
@@ -52,7 +55,7 @@ class TestHardnessHead:
         feature dim unchanged. Mirrors the encoder-side scalar invariance
         check; sanity rather than equivariance."""
         torch.manual_seed(0)
-        head = HardnessHead(input_dim=8, hidden_dim=16)
+        head = HardnessHead(input_dim=8, hidden_dim=16, dtype=DTYPE)
         x = torch.randn(7, 8)
         # The only "rotation" l=0 features see is identity in the feature
         # dim — but a permutation along the feature axis would break
@@ -72,7 +75,7 @@ class TestPolarizabilityHeadIsotropic:
     @pytest.mark.parametrize("seed", SEEDS)
     def test_alpha_iso_positivity(self, seed: int) -> None:
         torch.manual_seed(seed)
-        head = PolarizabilityHead(input_dim=8, hidden_dim=16, anisotropic=False)
+        head = PolarizabilityHead(input_dim=8, hidden_dim=16, anisotropic=False, dtype=DTYPE)
         x = torch.randn(5, 8)
         alpha = head(x)
         assert isinstance(alpha, torch.Tensor)
@@ -81,7 +84,7 @@ class TestPolarizabilityHeadIsotropic:
 
     def test_iso_returns_tensor_not_dict(self) -> None:
         torch.manual_seed(0)
-        head = PolarizabilityHead(input_dim=8, anisotropic=False)
+        head = PolarizabilityHead(input_dim=8, anisotropic=False, dtype=DTYPE)
         x = torch.randn(3, 8)
         out = head(x)
         # Type assertion: isotropic path returns a bare tensor.
@@ -95,36 +98,37 @@ class TestPolarizabilityHeadIsotropic:
 
 def _build_anisotropic_head(input_dim: int = 4, mul: int = 3) -> PolarizabilityHead:
     """Construct an aniso head for tests, with simple ``l=0 + l=1 + l=2`` irreps."""
-    irreps = cue.Irreps(cue.O3, [(mul, "0e"), (mul, "1o"), (mul, "2e")])
+    irreps = meq.Irreps(meq.O3, [(mul, "0e"), (mul, "1o"), (mul, "2e")])
     return PolarizabilityHead(
         input_dim=input_dim,
         hidden_dim=8,
         anisotropic=True,
         tensor_irreps=irreps,
         avg_num_neighbors=4.0,
+        dtype=DTYPE,
     )
 
 
 class TestPolarizabilityHeadAnisotropic:
     @pytest.mark.parametrize("seed", SEEDS)
     def test_alpha_dev_is_symmetric_traceless(self, seed: int) -> None:
-        """Per spec ac-010: ``α_dev`` symmetric traceless to <1e-12 in float64."""
+        """``α_dev`` symmetric traceless to <1e-12 in float64."""
         torch.manual_seed(seed)
         mul = 3
         head = _build_anisotropic_head(mul=mul).to(torch.float64)
 
         n_nodes = 5
-        n_edges = 12
+        n_pairs = 12
         rng = torch.Generator().manual_seed(seed)
         atom_features = torch.randn(n_nodes, 4, generator=rng, dtype=torch.float64)
         # Tensor track has irrep dim = mul·(1 + 3 + 5) = 9·mul.
         irreps_dim = 9 * mul
-        tensor_features = torch.randn(n_edges, irreps_dim, generator=rng, dtype=torch.float64)
-        scalar_edge = torch.randn(n_edges, 4, generator=rng, dtype=torch.float64)
-        edge_index = torch.stack(
+        tensor_features = torch.randn(n_pairs, irreps_dim, generator=rng, dtype=torch.float64)
+        scalar_edge = torch.randn(n_pairs, 4, generator=rng, dtype=torch.float64)
+        pair_index = torch.stack(
             [
-                torch.randint(0, n_nodes, (n_edges,), generator=rng),
-                torch.randint(0, n_nodes, (n_edges,), generator=rng),
+                torch.randint(0, n_nodes, (n_pairs,), generator=rng),
+                torch.randint(0, n_nodes, (n_pairs,), generator=rng),
             ],
             dim=1,
         )
@@ -132,7 +136,7 @@ class TestPolarizabilityHeadAnisotropic:
         out = head(
             atom_features,
             tensor_features=tensor_features,
-            edge_index=edge_index,
+            pair_index=pair_index,
             scalar_edge_features=scalar_edge,
             n_nodes=n_nodes,
         )
@@ -159,16 +163,16 @@ class TestPolarizabilityHeadAnisotropic:
         head = _build_anisotropic_head().to(torch.float64)
 
         n_nodes = 5
-        n_edges = 12
+        n_pairs = 12
         atom_features = torch.randn(n_nodes, 4, dtype=torch.float64)
-        tensor_features = torch.randn(n_edges, 9 * 3, dtype=torch.float64)
-        scalar_edge = torch.randn(n_edges, 4, dtype=torch.float64)
-        edge_index = torch.randint(0, n_nodes, (n_edges, 2))
+        tensor_features = torch.randn(n_pairs, 9 * 3, dtype=torch.float64)
+        scalar_edge = torch.randn(n_pairs, 4, dtype=torch.float64)
+        pair_index = torch.randint(0, n_nodes, (n_pairs, 2))
 
         out = head(
             atom_features,
             tensor_features=tensor_features,
-            edge_index=edge_index,
+            pair_index=pair_index,
             scalar_edge_features=scalar_edge,
             n_nodes=n_nodes,
         )

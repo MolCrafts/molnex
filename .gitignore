@@ -118,6 +118,9 @@ cython_debug/
 
 # Benchmarks
 .benchmarks/
+# default --root of scripts/store/bench_block_read.py (deleted unless --keep)
+.bench-scratch/
+.scratch/
 
 # Examples (not shipped)
 /examples/
@@ -132,3 +135,41 @@ molnex-bench-*.out
 
 # Benchmark scratch outputs (paper artifacts live in pinet-quant)
 benchmarks/results/
+
+# machine-local benchmark/probe run logs and arch-tagged op builds
+benchmarks/*.err
+benchmarks/*.out
+.claude/scheduled_tasks.lock
+
+# machine-local toolchains and virtualenvs (GH200/L40 build environments)
+.cargo-gh200/
+.rustup-gh200/
+.venv*/
+# repo-root slurm job logs
+/*.out
+
+# Quasi-production look-see artifacts
+runs/
+/checkpoints/
+
+# molq MCP runtime state + downloaded aarch64 wheels
+.molq/
+.wheels-gh200/
+
+# Slurm job stdout/stderr; evidence worth keeping goes to the molab workspace
+logs/
+# molnex's own cargo home (scripts/env/build_env.sh)
+.cargo-home/
+.jobs/
+
+# Local developer scripts (env build, test helpers, ports): not tracked.
+scripts/
+
+# Internal only (operator ruling 2026-10-16); see csrc/cueq/INTERNAL.md. Never publish.
+csrc/cueq/
+
+# macOS Finder metadata
+.DS_Store
+
+# A lock resolved against the sibling ../molpy checkout records that checkout's metadata, not the pin.
+uv.lock

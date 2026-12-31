@@ -18,18 +18,17 @@ batch keys. This mirrors the molrep / molzoo encoder convention.
 
 from __future__ import annotations
 
-import cuequivariance as cue
-import cuequivariance_torch as cuet
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from pydantic import BaseModel, ConfigDict, Field
 
-from molix import config
+import molrep.eq as meq
 from molpot.heads._common import scalar_mlp as _scalar_mlp
+from molrep.equivariance import Linear
 
 
-def _find_irrep_offset(tensor_irreps: cue.Irreps, target_ir: cue.Irrep) -> int:
+def _find_irrep_offset(tensor_irreps: meq.Irreps, target_ir: meq.Irrep) -> int:
     offset = 0
     for mul, ir in tensor_irreps:
         if ir == target_ir:
@@ -87,7 +86,7 @@ def _equivariant_l_readout(
 
     Slices the ``lℓ`` block of the encoder's tensor track, gates per
     channel by an l=0 scalar projection of ``scalar_feats``, collapses
-    ``u·lℓ → 1·lℓ`` via ``cuet.Linear``, then scatter-sums to source
+    ``u·lℓ → 1·lℓ`` via ``molrep.equivariance.Linear``, then scatter-sums to source
     atoms.  Strictly SO(3)-equivariant under Wigner ``Dˡ(R)``.
     """
     e = tensor_feats.shape[0]
@@ -153,12 +152,19 @@ class HardnessHead(nn.Module):
             ReLU. Default 1.0.
     """
 
-    def __init__(self, *, input_dim: int, hidden_dim: int = 128, softplus_beta: float = 1.0):
+    def __init__(
+        self,
+        *,
+        input_dim: int,
+        hidden_dim: int = 128,
+        softplus_beta: float = 1.0,
+        dtype: torch.dtype,
+    ):
         super().__init__()
         self.config = HardnessHeadSpec(
             input_dim=input_dim, hidden_dim=hidden_dim, softplus_beta=softplus_beta
         )
-        self.mlp = _scalar_mlp(input_dim, [hidden_dim], 1)
+        self.mlp = _scalar_mlp(input_dim, [hidden_dim], 1, dtype=dtype)
         self.softplus_beta = softplus_beta
 
     def forward(self, atom_features: torch.Tensor) -> torch.Tensor:
@@ -213,8 +219,9 @@ class PolarizabilityHead(nn.Module):
         hidden_dim: int = 128,
         anisotropic: bool = False,
         softplus_beta: float = 1.0,
-        tensor_irreps: cue.Irreps | None = None,
+        tensor_irreps: meq.Irreps | None = None,
         avg_num_neighbors: float | None = None,
+        dtype: torch.dtype,
     ):
         super().__init__()
         self.config = PolarizabilityHeadSpec(
@@ -223,7 +230,7 @@ class PolarizabilityHead(nn.Module):
             anisotropic=anisotropic,
             softplus_beta=softplus_beta,
         )
-        self.iso_mlp = _scalar_mlp(input_dim, [hidden_dim], 1)
+        self.iso_mlp = _scalar_mlp(input_dim, [hidden_dim], 1, dtype=dtype)
         self.softplus_beta = softplus_beta
         self.anisotropic = anisotropic
         self.avg_num_neighbors = avg_num_neighbors
@@ -250,11 +257,12 @@ class PolarizabilityHead(nn.Module):
                     f"build the encoder with l_max>=2. ({e})"
                 ) from None
             self._dev_size = 5 * self._u
-            self.dev_proj = nn.Linear(input_dim, self._u, dtype=config.ftype)
-            self.dev_collapse = cuet.Linear(
-                irreps_in=cue.Irreps(G, [(self._u, "2e")]),
-                irreps_out=cue.Irreps(G, [(1, "2e")]),
-                layout=cue.ir_mul,
+            self.dev_proj = nn.Linear(input_dim, self._u, dtype=dtype)
+            self.dev_collapse = Linear(
+                irreps_in=meq.Irreps(G, [(self._u, "2e")]),
+                irreps_out=meq.Irreps(G, [(1, "2e")]),
+                layout=meq.ir_mul,
+                dtype=dtype,  # was torch's default, not the model's, under fp64 builds
             )
 
     def forward(
@@ -262,7 +270,7 @@ class PolarizabilityHead(nn.Module):
         atom_features: torch.Tensor,
         *,
         tensor_features: torch.Tensor | None = None,
-        edge_index: torch.Tensor | None = None,
+        pair_index: torch.Tensor | None = None,
         scalar_edge_features: torch.Tensor | None = None,
         n_nodes: int | None = None,
     ) -> torch.Tensor | dict[str, torch.Tensor]:
@@ -278,7 +286,7 @@ class PolarizabilityHead(nn.Module):
             atom_features: ``(N, F)`` pooled atom features for the l=0 head.
             tensor_features: ``(E, irreps_dim)`` encoder tensor track,
                 required when ``anisotropic=True``.
-            edge_index: ``(E, 2)`` int tensor with source-target edge pairs,
+            pair_index: ``(E, 2)`` int tensor with source-target edge pairs,
                 required when ``anisotropic=True``.
             scalar_edge_features: ``(E, F)`` per-edge scalar features for
                 the l=2 readout's gate; required when ``anisotropic=True``.
@@ -293,16 +301,16 @@ class PolarizabilityHead(nn.Module):
 
         if (
             tensor_features is None
-            or edge_index is None
+            or pair_index is None
             or scalar_edge_features is None
             or n_nodes is None
         ):
             raise ValueError(
-                "anisotropic=True forward requires tensor_features, edge_index, "
+                "anisotropic=True forward requires tensor_features, pair_index, "
                 "scalar_edge_features, n_nodes."
             )
 
-        src = edge_index[:, 0]
+        src = pair_index[:, 0]
         dev_5 = _equivariant_l_readout(
             tensor_features,
             scalar_edge_features,

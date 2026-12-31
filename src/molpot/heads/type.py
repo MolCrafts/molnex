@@ -7,7 +7,7 @@ import torch.nn as nn
 class TypeHead(nn.Module):
     """Predict atom types from atomic representations."""
 
-    def __init__(self, hidden_dim: int = 64, num_types: int = 100):
+    def __init__(self, hidden_dim: int = 64, num_types: int = 100, *, dtype: torch.dtype):
         """Initialize type head.
 
         Args:
@@ -16,9 +16,9 @@ class TypeHead(nn.Module):
         """
         super().__init__()
         self.module = nn.Sequential(
-            nn.Linear(hidden_dim, hidden_dim),
+            nn.Linear(hidden_dim, hidden_dim, dtype=dtype),
             nn.SiLU(),
-            nn.Linear(hidden_dim, num_types),
+            nn.Linear(hidden_dim, num_types, dtype=dtype),
         )
 
     def forward(self, atoms_h: torch.Tensor) -> torch.Tensor:
@@ -31,3 +31,23 @@ class TypeHead(nn.Module):
             Type logits [N, num_types]
         """
         return self.module(atoms_h)
+
+    def decode(self, logits: torch.Tensor) -> torch.Tensor:
+        """Decode logits to type indices."""
+        return logits.argmax(dim=-1)
+
+    def decode_with_confidence(
+        self,
+        logits: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Decode with confidence scores (softmax max).
+
+        Args:
+            logits: Type logits ``(N, num_types)``.
+
+        Returns:
+            ``(indices, confidence)`` each of shape ``(N,)``.
+        """
+        probs = torch.softmax(logits, dim=-1)
+        confidence, indices = probs.max(dim=-1)
+        return indices, confidence

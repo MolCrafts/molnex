@@ -1,32 +1,31 @@
-"""Pipeline task profiler.
+"""Single-transform profiler.
 
-Profiles a single :class:`~molix.data.task.Task` (SampleTask, DatasetTask,
-or BatchTask) in complete isolation.  Accepts either a
-:class:`~molix.profiler.mock.MockSource` or a real
-:class:`~molix.data.source.DataSource` as the sample provider.
+Times one transform in complete isolation. Dispatch is **structural**, so any
+object works: a :class:`~molix.data.NeighborList`, a
+:class:`~molix.data.task.BatchTask`, or a plain callable. Samples come from
+anything with ``__len__`` / ``__getitem__`` — a
+:class:`~molix.profiler.mock.MockSource` or a real dataset source.
 
-For :class:`~molix.data.task.DatasetTask`, a ``fit()`` call is made on the
-provided source before timing begins (mirroring what
-:meth:`~molix.data.pipeline.PipelineSpec.run` does).
+A task that carries a callable ``fit`` is fitted once over the whole source
+before timing begins, so a two-phase transform is measured in its fitted state.
 
 Example::
 
-    from molix.profiler.task import TaskProfiler
+    from molix.profiler import task
     from molix.profiler.mock import MockSource
-    from molix.data.tasks import NeighborList
+    from molix.neighbor import NeighborList
 
     source = MockSource(n_samples=500, n_atoms=(5, 20))
-    profiler = TaskProfiler(NeighborList(cutoff=5.0))
+    profiler = task.Profiler(NeighborList(cutoff=5.0))
     result = profiler.run(source, n_samples=100)
     result.print_report()
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from molix.data.pipeline import Node
-from molix.data.task import DatasetTask
 from molix.profiler._utils import Timer, TimingStat, _fmt_table
 
 # ---------------------------------------------------------------------------
@@ -35,7 +34,7 @@ from molix.profiler._utils import Timer, TimingStat, _fmt_table
 
 
 @dataclass
-class TaskResult:
+class Result:
     """Profiling results for a single pipeline task.
 
     Attributes:
@@ -81,19 +80,21 @@ class TaskResult:
 # ---------------------------------------------------------------------------
 
 
-class TaskProfiler:
-    """Profile a single pipeline :class:`~molix.data.task.Task`.
+class Profiler:
+    """Profile a single sample transform.
 
-    Measures the wall-clock time of ``task.execute(sample)`` in isolation.
-    For :class:`~molix.data.task.DatasetTask`, ``fit()`` is called once on
-    the source before timing starts.
+    Measures the wall-clock time of ``task.execute(sample)`` in isolation,
+    falling back to ``task(sample)`` when the task carries no ``execute``.
+    A task carrying a callable ``fit`` is fitted once on the source before
+    timing starts.
 
     Args:
-        task: The task to profile.
+        task: The transform to profile — anything with an ``execute`` method
+            or anything callable.
 
     Example::
 
-        profiler = TaskProfiler(NeighborList(cutoff=5.0))
+        profiler = task.Profiler(NeighborList(cutoff=5.0))
 
         # Mock source
         result = profiler.run(MockSource(n_samples=500, n_atoms=(5, 20)), n_samples=100)
@@ -112,42 +113,61 @@ class TaskProfiler:
         source: object,
         n_samples: int = 100,
         n_warmup: int = 10,
-    ) -> TaskResult:
+    ) -> Result:
         """Run the task profiler on ``source``.
 
         Args:
-            source: A :class:`~molix.data.source.DataSource` (or
-                :class:`~molix.profiler.mock.MockSource`) providing raw samples.
+            source: A sample provider supporting ``__len__`` / ``__getitem__``
+                (e.g. :class:`~molix.profiler.mock.MockSource` or a dataset).
             n_samples: Number of samples to time (after warmup).
             n_warmup: Number of samples to discard at the start.
 
         Returns:
-            :class:`TaskResult` with timing statistics.
-        """
-        n_source = len(source)  # type: ignore[arg-type]
+            :class:`Result` with timing statistics.
 
-        # For DatasetTask: fit on the full source first
-        if isinstance(self.task, DatasetTask):
-            all_samples = [source[i] for i in range(n_source)]  # type: ignore[index]
-            self.task.fit(all_samples)
+        Raises:
+            TypeError: *task* has neither an ``execute`` method nor a
+                ``__call__``, so there is nothing to time.
+        """
+        n_source = len(source)
+
+        # Two-phase transform: fit over the whole source before timing, so the
+        # measured ``execute`` is the fitted one.
+        fit = getattr(self.task, "fit", None)
+        if callable(fit):
+            all_samples = [source[i] for i in range(n_source)]
+            fit(all_samples)
 
         task_name = type(self.task).__name__
         task_id = getattr(self.task, "task_id", task_name)
-        entry = Node(name=task_name, task=self.task)
+        # Dispatch structurally: ``execute`` when the task carries one, else the
+        # task's own ``__call__``. The profiler times the transform, so it must
+        # not route through a DAG wrapper it would otherwise be timing too.
+        run_once: Callable[[object], object]
+        execute = getattr(self.task, "execute", None)
+        call = getattr(self.task, "__call__", None)
+        if callable(execute):
+            run_once = execute
+        elif callable(call):
+            run_once = call
+        else:
+            raise TypeError(
+                f"Task {task_name} has neither an execute() nor a __call__: {type(self.task)}"
+            )
 
         total = n_warmup + n_samples
         times_ms: list[float] = []
 
         for i in range(total):
             idx = i % n_source
-            sample = source[idx]  # type: ignore[index]
+            sample = source[idx]
             with Timer() as t:
-                entry.apply(sample)
+                run_once(sample)
             if i >= n_warmup:
                 times_ms.append(t.elapsed * 1000)
         desc = getattr(source, "describe", lambda: type(source).__name__)()
 
-        return TaskResult(
+        return Result(
             task_name=task_name,
             task_id=str(task_id),
             timing=TimingStat.from_list(times_ms),

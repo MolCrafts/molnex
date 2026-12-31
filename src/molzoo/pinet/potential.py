@@ -1,93 +1,110 @@
-"""PiNet energy + force potential (encoder composition + derivation).
+"""PiNet2 energy model: the feature body plus PiNN's per-block energy readout.
 
-Physics (force derivation, energy aggregation) lives in ``molpot`` via
-:class:`molpot.composition.energy_force.EnergyForceModel`. This module only
-wires the PiNet encoder + per-block OutLayers — the long-term home for a fully
-generic encoder→energy façade remains ``molpot``; public import stays
-``from molzoo.pinet import PiNetPotential``.
+:class:`PiNetPotential` is a :class:`~molix.autograd.Potential` over the
+:class:`~molrep.encoders.pinet.encoder.PiNetEncoder` body and registers its heads at
+the module root (``out_layers``), so its ``state_dict`` is flat. It mirrors
+PiNN's ``pot_model`` over ``PiNet2`` without the dress:
+
+.. math::
+
+    E_g = s \\sum_{i \\in g} m_i\\, o_{\\mathrm{depth}, i},
+    \\qquad o_t = W_t\\, \\mathrm{FF}_t(p^1_t) + o_{t-1}
+
+with ``s = 1 / e_scale`` (spec ``src/molzoo/specs/pinet2.md`` §5). That is the
+residual energy: as in PiNN, the per-element dress ``e_dress`` stays outside
+the trained network. Train against ``graphs.energy_residual``
+(:class:`molix.data.EnergyResidual`); export or report absolute energies
+through :class:`molix.deploy.DressedPotential`.
+
+Two public methods, the potential contract: :meth:`PiNetPotential.energy`
+reads the frame's columns and writes ``atoms.energy`` and ``graphs.energy``;
+``forward`` is the one :class:`molix.autograd.Derivative` over ``energy``,
+fixed by ``wrt=`` at construction.
+
+Reference:
+    Li et al. "PiNN: Equivariant Neural Network Suite for Modeling
+    Electrochemical Systems" J. Chem. Theory Comput. 21, 1382 (2025).
+    https://doi.org/10.1021/acs.jctc.4c01570
 """
 
 from __future__ import annotations
 
-from typing import Literal
+from collections.abc import Sequence
 
 import torch
 import torch.nn as nn
-from tensordict import TensorDict
+from tensordict import TensorDictBase
 
-from molpot.composition.energy_force import EnergyForceModel
-from molpot.derivation import EnergyAggregation
-from molrep.interaction.pinet import OutLayer
+from molix.autograd import Derivative, Potential
+from molix.F.scatter import scatter_sum_compile_safe
+from molix.schema import ATOMIC_ENERGY_KEY, ENERGY_KEY
+from molrep.encoders.pinet.encoder import PiNetEncoder
+from molzoo.pinet.layers import OutLayer
+from molzoo.pinet.spec import PiNetSpec
 
-from .encoder import PiNet
 
+class PiNetPotential(Potential, PiNetEncoder):
+    """PiNet2 energy (+ derivatives fixed by ``wrt``), written into the frame.
 
-class PiNetPotential(EnergyForceModel):
-    """PiNet energy + force prediction model — ready to use from hyperparameters.
+    ::
 
-    Pass PiNet hyperparameters directly; the encoder is built internally::
+        model = PiNetPotential(
+            PiNetSpec(atomic_numbers=[1, 6, 8]), wrt=("atoms.pos",), dtype=torch.float64
+        )
+        frame = model(frame)  # graphs.energy, atoms.energy, atoms.forces
 
-        model = PiNetPotential(atom_types=[1, 6, 7, 8], r_max=4.5, depth=5,
-                               hidden_dim=64, compute_forces=True)
-
-    Forces use ``ForceDerivation(method="functorch")`` (pure-PyTorch graph)
-    through :class:`EnergyForceModel`. All linears are fully specified at
-    construction — no lazy materialisation.
+    Args:
+        spec: The configuration; the head fields are ``out_nodes`` /
+            ``out_activation`` (the ``OutLayer`` readout) and ``scale`` (PiNN
+            ``1 / e_scale``).
+        wrt: TensorFrame keys :meth:`forward` differentiates the energy
+            against (``"atoms.pos"`` → forces, ``"graphs.strain"`` → virial);
+            ``()`` is energy only.
+        dtype: Floating dtype every parameter and buffer is built at.
     """
 
     def __init__(
         self,
+        spec: PiNetSpec = PiNetSpec(),
         *,
-        hidden_dim: int = 64,
-        layer_reduction: Literal["mean", "sum", "last"] = "mean",
-        compute_forces: bool = False,
-        encoder: PiNet | None = None,
-        **pinet_kwargs: object,
+        wrt: Sequence[str | Sequence[str]] = (),
+        dtype: torch.dtype,
     ) -> None:
-        super().__init__(force_method="functorch", compute_forces=compute_forces)
-        if encoder is not None and pinet_kwargs:
-            raise ValueError("Pass either encoder=... or PiNet kwargs, not both.")
-        self.encoder = encoder if encoder is not None else PiNet(**pinet_kwargs)  # type: ignore[arg-type]
-        # Accepted for API compatibility; PiNet2 accumulates per-block OutLayers
-        # residually — there is no layer axis to reduce for energy.
-        self.layer_reduction = layer_reduction
-
-        depth: int = int(getattr(self.encoder, "depth", 1))
-        feature_dim: int = int(getattr(self.encoder, "feature_dim", hidden_dim))
+        super().__init__(spec, dtype=dtype)
         self.out_layers = nn.ModuleList(
-            [
-                OutLayer(
-                    [hidden_dim],
-                    in_dim=feature_dim,
-                    out_units=1,
-                    activation="tanh",
-                )
-                for _ in range(depth)
-            ]
+            OutLayer(
+                spec.out_nodes,
+                in_dim=self.feature_dim,
+                activation=spec.out_activation,
+                dtype=self.dtype,
+            )
+            for _ in range(spec.depth)
         )
-        self.energy_aggregation = EnergyAggregation(pooling="sum")
+        self.scale = spec.scale
+        self._derivative = Derivative(self.energy, wrt=wrt)
 
-    def energy_forward(self, batch: TensorDict) -> dict[str, torch.Tensor]:
-        """Compilable energy: encoder → per-block OutLayer sum → aggregate."""
-        batch = self.encoder(batch)
+    def energy(self, frame: TensorDictBase) -> TensorDictBase:
+        """Write ``atoms.energy`` ``(N,)`` and ``graphs.energy`` ``(B,)`` in eV, in place.
 
-        block_outputs = batch["atoms", "p1_block_outputs"]  # (N, depth, D)
-        output = block_outputs.new_zeros(block_outputs.shape[0], 1)
-        for i, out_layer in enumerate(self.out_layers):
-            output = out_layer(block_outputs[:, i, :], output)
-        atom_energy = output.squeeze(-1)
+        Reads ``atoms.pos``, ``atoms.Z``, ``pairs.pair_index`` and, when
+        present, the imaged ``pairs.pair_diff`` and the real-atom
+        ``atoms.mask`` (ghost atoms get 0). What
+        :class:`~molix.autograd.Derivative` differentiates; detaches nothing.
 
-        atom_batch = batch["atoms", "batch"]
-        if "mask" in batch["atoms"].keys():
-            atom_energy = atom_energy * batch["atoms", "mask"].to(atom_energy.dtype)
-        num_graphs = batch["graphs"].batch_size[0]
-        energy = self.energy_aggregation(atom_energy, atom_batch, num_graphs=num_graphs)
-
-        return {
-            "atomic_energy": atom_energy,
-            "energy": energy,
-        }
-
-    # Back-compat alias used by older call sites / docs.
-    def _energy_forward(self, batch: TensorDict) -> dict[str, torch.Tensor]:
-        return self.energy_forward(batch)
+        Raises:
+            ValueError: On the first eager call, if an atomic number lies
+                outside the element table.
+        """
+        layers, _, _ = self._batch_layers(frame)
+        positions = frame["atoms", "pos"]
+        output = positions.new_zeros(positions.shape[0], 1)
+        for out_layer, layer in zip(self.out_layers, layers):
+            output = out_layer(layer.block.p1, output)
+        per_atom = self.scale * output.squeeze(-1)
+        if ("atoms", "mask") in frame.keys(include_nested=True):
+            per_atom = per_atom * frame["atoms", "mask"].to(per_atom.dtype)
+        frame[ATOMIC_ENERGY_KEY] = per_atom
+        frame[ENERGY_KEY] = scatter_sum_compile_safe(
+            per_atom, frame["atoms", "batch"], frame["graphs"].batch_size[0]
+        )
+        return frame

@@ -7,21 +7,20 @@ a topological energy must therefore equal the sum of per-molecule energies.
 
 import torch
 
-from molix.data.cache import PackedCache
-from molix.data.collate import collate_molecules, collate_packed
-from molix.data.dataset import MmapDataset
-from molix.datasets._bond_adapter import bond_index_from_columns
+from molix.data.bond_adapter import bond_index_from_columns
+from molix.data.collate import collate_molecules
 from molpot.potentials.bonds import BondHarmonic
+from tests.conftest import frame
 
 
 def _mol(pos, bonds, types):
-    pos = torch.tensor(pos)
-    return {
-        "Z": torch.ones(pos.shape[0], dtype=torch.long),
-        "pos": pos,
-        "bond_index": torch.tensor(bonds, dtype=torch.long),  # [2, n]
-        "bond_types": torch.tensor(types, dtype=torch.long),
-    }
+    """One frame: all-hydrogen geometry plus a bond block."""
+    return frame(
+        Z=[1] * len(pos),
+        pos=pos,
+        bonds=(bonds[0], bonds[1]),
+        bond_types=types,
+    )
 
 
 def test_bond_index_offset_and_types_preserved():
@@ -49,13 +48,20 @@ def test_two_molecule_bondharmonic_equals_sum():
     )
 
     def energy(m):
-        return pot(pos=m["pos"], bond_index=m["bond_index"], bond_types=m["bond_types"])
+        one = collate_molecules([m])
+        return pot(
+            pos=one["atoms", "pos"],
+            bond_index=one["bonds", "bond_index"],
+            bond_types=one["bonds", "bond_types"],
+            num_graphs=1,
+        )
 
     batch = collate_molecules([m1, m2])
     batched = pot(
         pos=batch["atoms", "pos"],
         bond_index=batch["bonds", "bond_index"],
         bond_types=batch["bonds", "bond_types"],
+        num_graphs=2,
     )
     assert torch.allclose(batched, energy(m1) + energy(m2), atol=1e-6)
 
@@ -67,41 +73,8 @@ def test_bond_index_from_columns_roundtrip():
     bi, bt = bond_index_from_columns(atomi, atomj, types)
     assert bi.tolist() == [[0, 1], [1, 2]]
     assert bt.tolist() == [0, 1]
-    # feeds straight into a sample for collation
-    sample = {
-        "Z": torch.ones(3, dtype=torch.long),
-        "pos": torch.zeros(3, 3),
-        "bond_index": bi,
-        "bond_types": bt,
-    }
-    batch = collate_molecules([sample])
+    # feeds straight into a frame for collation
+    batch = collate_molecules(
+        [frame(Z=[1, 1, 1], pos=torch.zeros(3, 3), bonds=(atomi, atomj), bond_types=types)]
+    )
     assert torch.equal(batch["bonds", "bond_index"], bi)
-
-
-def test_packed_cache_bonds_roundtrip_equals_molecules(tmp_path):
-    # bond_index survives PackedCache save/load and collate_packed equals the
-    # collate_molecules oracle on the bonds namespace (ac-004 packed path).
-    samples = [
-        _mol([[0.0, 0.0, 0.0], [1.2, 0.0, 0.0]], [[0], [1]], [0]),
-        _mol(
-            [[0.0, 0.0, 0.0], [0.9, 0.0, 0.0], [0.9, 0.9, 0.0]],
-            [[0, 1], [1, 2]],
-            [0, 1],
-        ),
-    ]
-    # add edges-free Z/pos only; cache requires consistent schema
-    sink = tmp_path / "bonded.pt"
-    PackedCache(sink).save(samples)
-    ds = MmapDataset(sink)
-
-    # per-sample unpack restores bond_index/bond_types
-    assert torch.equal(ds[1]["bond_index"], samples[1]["bond_index"])
-    assert torch.equal(ds[1]["bond_types"], samples[1]["bond_types"])
-
-    indices = [0, 1]
-    fast = collate_packed(ds.packed_view(), indices)
-    oracle = collate_molecules([ds[i] for i in indices])
-    assert torch.equal(fast["bonds", "bond_index"], oracle["bonds", "bond_index"])
-    assert torch.equal(fast["bonds", "bond_types"], oracle["bonds", "bond_types"])
-    # offset applied: m2's bonds rebased by +2 atoms
-    assert fast["bonds", "bond_index"].tolist() == [[0, 2, 3], [1, 3, 4]]

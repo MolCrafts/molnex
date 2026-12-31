@@ -1,36 +1,23 @@
-"""MolZoo: molecular model zoo.
+"""MolZoo: named networks.
 
-This package provides encoder architectures and potential models.
+Each subpackage is one network: a composition of encoders
+(:mod:`molrep.encoders`) and heads (:mod:`molpot`) into a model with its own
+spec and, where official weights exist, their loader. Nothing is exported at
+this level; import a network from its subpackage, eagerly::
+
+    from molzoo.mace import MaceMatpes, MACEMatpesSpec
+    from molzoo.allegro import AllegroPotential, AllegroSpec
+    from molzoo.pinet import PiNetPotential, PiNetSpec
+    from molzoo.presto import PrestoPotential, PrestoSpec
+    from molzoo.rondo import Rondo
+    from molzoo.byteff import ByteFF
+
+* :mod:`molzoo.mace` — MACE (MatPES, OMol, OFF, LES, polar products)
+* :mod:`molzoo.allegro` — Allegro (``.nequip.zip`` official packages)
+* :mod:`molzoo.pinet` — PiNet2 (energy, dipole, polarizability products)
+* :mod:`molzoo.presto` — Presto, a topology-free potential on Cartesian moments
+* :mod:`molzoo.rondo` — Rondo, the learnable Class-I force field
+* :mod:`molzoo.byteff` — ByteFF (ByteFF-26 official weights)
+* :mod:`molzoo.molff` — MolFF, a shared graph model for classical force fields
+* :mod:`molzoo.general_ff` — offline parameterization and table utilities
 """
-
-from typing import TYPE_CHECKING
-
-from molzoo.allegro import Allegro, AllegroSpec
-from molzoo.mace import MACE, MACESpec
-from molzoo.pinet import PiNet, PiNetSpec
-
-if TYPE_CHECKING:
-    from molzoo.mace_omol import MACEOMol, load_omol_state_dict
-
-# Lazily exported (PEP 562): MACEOMol pulls in the full MACE-OMOL cuEquivariance
-# stack + weight-conversion helpers, which not every molzoo consumer needs.
-_LAZY = {"MACEOMol", "load_omol_state_dict"}
-
-__all__ = [
-    "Allegro",
-    "AllegroSpec",
-    "MACE",
-    "MACESpec",
-    "MACEOMol",
-    "PiNet",
-    "PiNetSpec",
-    "load_omol_state_dict",
-]
-
-
-def __getattr__(name: str):
-    if name in _LAZY:
-        from molzoo import mace_omol
-
-        return getattr(mace_omol, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -1,0 +1,15 @@
+# Tests pull requests from forks, and everything on master. The checks are in
+# .github/ci.toml, the scheme in MolCrafts/molcrafts-ci/docs/ci.md.
+name: test
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [dev, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: MolCrafts/molcrafts-ci/.github/workflows/ci.yml@v1
+    secrets: inherit

@@ -8,25 +8,18 @@ from pathlib import Path
 import pytest
 import torch
 import torch.nn as nn
+from tensordict import TensorDict
 
-from molix.config import config
 from molix.core.checkpoint import (
     Checkpoint,
     TorchSaveBackend,
     capture_rng_states,
     restore_rng_states,
 )
+from molix.core.hook import BaseHook
 from molix.core.state import TrainState
 from molix.core.trainer import Trainer
 from molix.hooks import CheckpointHook
-
-
-@pytest.fixture(autouse=True)
-def _reset_precision():
-    config.set_precision("fp32")
-    yield
-    config.set_precision("fp32")
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -47,7 +40,15 @@ def _simple_loss(predictions, batch):
 
 
 def _make_batch():
-    return {"x": torch.randn(4, 10), "targets": {"y_energy": torch.randn(4, 1)}}
+    # A TensorDict, not a plain dict: the batch schema is a nested TensorDict and
+    # the Trainer moves batches with `TensorDict.to`.
+    return TensorDict(
+        {
+            "x": torch.randn(4, 10),
+            "targets": TensorDict({"y_energy": torch.randn(4, 1)}, batch_size=[4]),
+        },
+        batch_size=[4],
+    )
 
 
 class _MockDataModule:
@@ -137,6 +138,25 @@ class TestTorchSaveBackend:
         backend.save({"a": 1}, filepath)
         tmp_files = list(tmp_path.glob("*.tmp"))
         assert len(tmp_files) == 0
+
+    def test_atomic_on_failed_write_keeps_old_file(self, tmp_path, monkeypatch):
+        """A killed mid-save leaves the old checkpoint intact, never a torn file."""
+        backend = TorchSaveBackend()
+        filepath = tmp_path / "ckpt.pt"
+        backend.save({"a": 1}, filepath)
+
+        def _failing_save(obj, path, *args, **kwargs):
+            with open(path, "wb") as f:
+                f.write(b"partial")
+            raise OSError("simulated kill mid-save")
+
+        monkeypatch.setattr(torch, "save", _failing_save)
+        with pytest.raises(OSError, match="simulated kill"):
+            backend.save({"a": 2}, filepath)
+
+        # Old payload is untouched and the tmp file was cleaned up.
+        assert backend.load(filepath)["a"] == 1
+        assert list(tmp_path.glob("*.tmp")) == []
 
 
 # ---------------------------------------------------------------------------
@@ -254,21 +274,15 @@ class TestCheckpoint:
 
         assert sched2.last_epoch == sched.last_epoch
 
-    def test_ddp_unwrap(self):
-        """state_dict unwraps model.module if present (simulated)."""
+    def test_compiled_model_checkpoints_under_plain_keys(self):
+        """A ``torch.compile`` wrapper never leaks ``_orig_mod.`` into the checkpoint."""
         model = _SimpleModel()
+        compiled = torch.compile(model)
+        opt = torch.optim.SGD(compiled.parameters(), lr=0.01)
 
-        class FakeDDP(nn.Module):
-            def __init__(self, module):
-                super().__init__()
-                self.module = module
+        sd = Checkpoint(model=compiled, optimizer=opt).state_dict()
 
-        wrapped = FakeDDP(model)
-        opt = torch.optim.SGD(wrapped.parameters(), lr=0.01)
-        ts = Checkpoint(model=wrapped, optimizer=opt)
-        sd = ts.state_dict()
-
-        assert "linear.weight" in sd["model_state_dict"]
+        assert set(sd["model_state_dict"]) == set(model.state_dict())
 
     def test_roundtrip_via_backend(self, tmp_path):
         """Full save→load roundtrip through TorchSaveBackend."""
@@ -305,10 +319,6 @@ class TestCheckpoint:
 
 
 class TestTrainStateBestMetric:
-    def test_best_metric_default_none(self):
-        state = TrainState()
-        assert state.best_metric is None
-
     def test_best_metric_setter(self):
         state = TrainState()
         state.best_metric = 0.42
@@ -336,15 +346,17 @@ class TestTrainerNewParams:
         assert trainer.lr_scheduler is not None
         assert trainer._checkpoint.lr_scheduler is trainer.lr_scheduler
 
-    def test_use_amp(self):
-        trainer = _make_trainer()
-        trainer.set_precision("fp16-mixed")
+    def test_float16_autocast_owns_the_grad_scaler(self):
+        trainer = _make_trainer(autocast=torch.float16)
         assert trainer.scaler is not None
         assert trainer._checkpoint.scaler is trainer.scaler
 
-    def test_resume_path_stored(self):
-        trainer = _make_trainer(resume_from_checkpoint="/tmp/test.pt")
-        assert trainer._resume_from_checkpoint == "/tmp/test.pt"
+    def test_bfloat16_autocast_needs_no_grad_scaler(self):
+        assert _make_trainer(autocast=torch.bfloat16).scaler is None
+
+    def test_autocast_takes_a_half_dtype_or_none(self):
+        with pytest.raises(ValueError, match="autocast"):
+            _make_trainer(autocast=torch.float64)
 
     def test_resolve_checkpoint_path_missing(self):
         result = Trainer._resolve_checkpoint_path("/nonexistent/path.pt")
@@ -392,6 +404,28 @@ class TestTrainerResume:
         assert state2.epoch == 4
         assert state2.global_step == 12  # 6 from before + 6 new
 
+    def test_evaluate_before_train_does_not_clobber_the_resumed_checkpoint(self, tmp_path):
+        """An eval ahead of the loop restores first, so CheckpointHook writes the resumed state."""
+        ckpt_dir = tmp_path / "ckpts"
+        dm = _MockDataModule(batches_per_epoch=3)
+        val = _make_batch()
+        dm.val_dataloader = lambda: iter([val])
+        _make_trainer(hooks=[CheckpointHook(checkpoint_dir=str(ckpt_dir), save_best=True)]).train(
+            dm, max_epochs=1
+        )
+        best = (ckpt_dir / "best.pt").stat().st_mtime_ns
+
+        trainer = _make_trainer(
+            hooks=[CheckpointHook(checkpoint_dir=str(ckpt_dir), save_best=True)],
+            resume_from_checkpoint=str(ckpt_dir / "last.pt"),
+        )
+        trainer.evaluate(dm)
+
+        assert trainer.state.global_step == 3
+        assert TorchSaveBackend().load(ckpt_dir / "last.pt")["global_step"] == 3
+        # The resumed best is the bar: re-scoring the same weights is no improvement.
+        assert (ckpt_dir / "best.pt").stat().st_mtime_ns == best
+
     def test_resume_from_nonexistent_starts_fresh(self, tmp_path):
         """Resume from missing file starts from epoch 0."""
         dm = _MockDataModule(batches_per_epoch=2)
@@ -426,6 +460,14 @@ class TestCheckpointHookIntegration:
         assert sd["epoch"] == 1
         assert sd["global_step"] == 2
 
+    def test_no_tmp_files_left_after_hook_save(self, tmp_path):
+        """The hook routes through the atomic backend: no stray tmp files."""
+        ckpt_dir = str(tmp_path / "ckpts")
+        hook = CheckpointHook(checkpoint_dir=ckpt_dir, save_last=True)
+        trainer = _make_trainer(hooks=[hook])
+        trainer.train(_MockDataModule(batches_per_epoch=2), max_epochs=1)
+        assert list(Path(ckpt_dir).glob("*.tmp")) == []
+
     def test_save_best(self, tmp_path):
         """Best checkpoint saved when metric improves."""
         ckpt_dir = str(tmp_path / "ckpts")
@@ -443,7 +485,7 @@ class TestCheckpointHookIntegration:
         # (MetricsHook or eval step normally does this). Writes from
         # on_eval_step_complete so save_best (which also fires there)
         # sees the updated value.
-        class FakeMetricHook:
+        class FakeMetricHook(BaseHook):
             """Writes a decreasing eval/loss each eval phase."""
 
             def __init__(self):

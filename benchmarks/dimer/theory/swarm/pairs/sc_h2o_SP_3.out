@@ -1,0 +1,2 @@
+h2o SP core3 nprim 15 scan: 85:3.19 90:0.79 95:0.00 100:0.68 105:2.66 110:5.74 115:9.72 120:14.40  Emin -74.67367 max|g| 1.0e-04
+h2o SP core3 nprim 15 npar 49 JOINT E -74.67567 r 0.9756 A angle 94.79 |g| 1.9e-04 161s

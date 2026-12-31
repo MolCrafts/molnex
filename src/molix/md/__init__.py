@@ -1,63 +1,82 @@
 """Component-based, compilable in-process MD engine.
 
-Component layecake (mirrors molpy's ``Potential`` vs ``ForceField`` split):
+:class:`~molix.md.driver.MD` is the composer: ``MD(dtype).set_forcefield(ff)
+.set_neighbors(nl).set_integrator(Integrator(dt)).to(device)``. It owns the
+MD-side precision only. :class:`~molix.md.forcefield.ForceField` is
+identically :class:`molpy.ff.forcefield.ForceField`. The neighbour-list cadence belongs to
+:class:`~molix.md.neighbors.NeighborList`. The lower layers are the primitives
+the caller composes:
 
-* :class:`~molix.md.types.ForceOutput` / :class:`~molix.md.types.MDState` —
-  typed pytree contracts crossing component boundaries.
-* :class:`~molix.md.forcefield.ForceField` (``PotentialForceField`` over a
-  molpot Potential; ``HarmonicForceField`` / ``LennardJonesForceField`` analytic)
-  — binds a model to a system, maps positions to ``(energy, forces)``.
-* :class:`~molix.md.integrators.LangevinVerletIntegrator` — advances an
-  ``MDState`` (BAOAB); ``step`` / ``rollout`` ``torch.compile(fullgraph=True)``
-  to a single graph including a traceable force field.
-* :class:`~molix.md.runner.MDRunner` — drives the integrator through the molix
-  hook lifecycle; :class:`~molix.md.runner.TrajectoryHook` captures trajectories.
+* :class:`~molix.md.types.MDState` / :class:`~molix.md.types.MDObservables` —
+  typed pytree contracts for the stepped state and hook snapshot. The force
+  provider returns a plain ``dict`` (``energy`` / ``forces``, optional
+  ``virial``).
+* :class:`~molix.md.forcefield.ForceField` — ``molpy.ff.forcefield.ForceField`` re-export;
+  mount with :meth:`~molix.md.driver.MD.set_forcefield`.
+* :class:`~molix.md.integrators.Integrator` /
+  :class:`~molix.md.integrators.VelocityVerletIntegrator` (NVE — constant
+  atom number, volume and total energy) /
+  :class:`~molix.md.integrators.LangevinVerletIntegrator` (γ>0) — constructed
+  with ``dt`` (Langevin also γ / kT); mass is ``atoms.mass``, bound at run.
+* :class:`~molix.md.barostat.BerendsenBarostat` — isotropic NPT rescale,
+  mounted with :meth:`~molix.md.driver.MD.set_barostat`.
+* :class:`~molix.md.runner.MDRunner` — drives the integrator through the
+  :class:`~molix.md.runner.MDHook` lifecycle;
+  :class:`~molix.md.runner.TrajectoryHook` captures trajectories,
+  :class:`~molix.md.runner.MDCheckpointHook` persists restartable state,
+  :class:`~molix.md.runner.EnergyDriftHook` reports the NVE conservation gate
+  (:class:`~molix.md.runner.EnergyDrift`).
+* :class:`~molix.md.driver.MaxwellBoltzmann` — velocity distribution;
+  :class:`~molix.md.runner.VelocityInitHook` applies it at ``on_init``.
 
-Scope: open (non-periodic) systems, short small-displacement trajectories. The
-neighbour list (``edge_index``) is frozen for the whole run — there is no
-rebuild — so this is a study/inference engine for near-equilibrium dynamics, not
-general production MD. See :class:`~molix.md.forcefield.PotentialForceField`.
+Periodic systems are supported through
+:class:`~molix.md.neighbors.NeighborList`, which **owns the rebuild policy**:
+a Verlet ``skin`` under the LAMMPS ``every`` / ``delay`` / ``check`` gate,
+rebuilt in place into fixed-capacity buffers so the force path can stay inside
+a CUDA graph. Mount it with :meth:`~molix.md.driver.MD.set_neighbors`. There
+is exactly one caller — :meth:`~molix.md.integrators.Integrator.eval_force`
+asks once per force evaluation, at the positions being evaluated, iff a list
+is mounted. Omit :meth:`~molix.md.driver.MD.set_neighbors` to freeze the list.
 """
 
-from molix.md.ase_shim import HAS_ASE, make_pinet_calculator
-from molix.md.dynamics import (
-    TrajectoryArtifact,
-    build_paired_trajectory,
-    evaluate_delta_along_trajectory,
-    run_trajectory,
+from molix.md.barostat import BerendsenBarostat, instantaneous_pressure, pressure_bar_to_md
+from molix.md.driver import MD, MaxwellBoltzmann
+from molix.md.forcefield import ForceField, MDForceField
+from molix.md.integrators import Integrator, LangevinVerletIntegrator, VelocityVerletIntegrator
+from molix.md.neighbors import NeighborList, NeighborStrategy
+from molix.md.runner import (
+    EnergyDrift,
+    EnergyDriftHook,
+    MDCheckpointHook,
+    MDHook,
+    MDRunner,
+    TrajectoryHook,
+    VelocityInitHook,
 )
-from molix.md.forcefield import (
-    ForceField,
-    HarmonicForceField,
-    LennardJonesForceField,
-    PotentialForceField,
-)
-from molix.md.integrators import (
-    EV_PER_AMU_A2_FS2,
-    Integrator,
-    LangevinVerletIntegrator,
-    as_mass_col,
-)
-from molix.md.runner import MDRunner, TrajectoryHook
-from molix.md.types import ForceOutput, MDState
+from molix.md.types import MDObservables, MDState
+from molix.units import units
 
 __all__ = [
-    "EV_PER_AMU_A2_FS2",
-    "HAS_ASE",
+    "BerendsenBarostat",
+    "EnergyDrift",
+    "EnergyDriftHook",
     "ForceField",
-    "ForceOutput",
-    "HarmonicForceField",
     "Integrator",
     "LangevinVerletIntegrator",
-    "LennardJonesForceField",
+    "MD",
+    "MDCheckpointHook",
+    "MDForceField",
+    "MDHook",
+    "MDObservables",
     "MDRunner",
     "MDState",
-    "PotentialForceField",
-    "TrajectoryArtifact",
+    "MaxwellBoltzmann",
+    "NeighborList",
+    "NeighborStrategy",
     "TrajectoryHook",
-    "as_mass_col",
-    "build_paired_trajectory",
-    "evaluate_delta_along_trajectory",
-    "make_pinet_calculator",
-    "run_trajectory",
+    "VelocityInitHook",
+    "VelocityVerletIntegrator",
+    "instantaneous_pressure",
+    "pressure_bar_to_md",
+    "units",
 ]

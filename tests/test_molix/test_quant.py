@@ -15,10 +15,10 @@ from molix.quant import (
     Quantizer,
     QuantScheme,
 )
-from molzoo.pinet import PiNetPotential
+from molzoo.pinet import PiNetPotential, PiNetSpec
 from tests.conftest import make_graph_batch
 
-# PiNet uses lazy params and make_graph_batch builds CPU metadata; keep tensors on CPU.
+# make_graph_batch builds CPU metadata; keep tensors on CPU.
 _DEVICE = torch.device("cpu")
 
 
@@ -182,15 +182,20 @@ def _tiny_potential() -> PiNetPotential:
     torch.manual_seed(0)
     return (
         PiNetPotential(
-            atom_types=[1, 6, 7, 8],
-            r_max=4.0,
-            n_basis=3,
-            pp_nodes=[8, 8],
-            pi_nodes=[8, 8],
-            ii_nodes=[8, 8],
-            depth=2,
-            rank=3,
-            hidden_dim=16,
+            PiNetSpec(
+                atomic_numbers=[1, 6, 7, 8],
+                r_max=4.0,
+                n_basis=3,
+                pp_nodes=[8, 8],
+                pi_nodes=[8, 8],
+                ii_nodes=[8, 8],
+                depth=2,
+                rank=3,
+                out_nodes=[16],
+            ),
+            # Monomorphic: what is derived is fixed at construction.
+            wrt=("atoms.pos",),
+            dtype=torch.float32,
         )
         .to(_DEVICE)
         .eval()
@@ -204,21 +209,21 @@ def _tiny_batch():
         device=_DEVICE,
     )
     z = torch.tensor([1, 6, 7, 8], dtype=torch.long, device=_DEVICE)
-    edge_index = torch.tensor(
+    pair_index = torch.tensor(
         [[0, 1], [1, 0], [0, 2], [2, 0], [1, 3], [3, 1], [2, 3], [3, 2]],
         dtype=torch.long,
         device=_DEVICE,
     )
     batch = torch.zeros(4, dtype=torch.long, device=_DEVICE)
-    return make_graph_batch(pos, z, edge_index, batch)
+    return make_graph_batch(pos, z, pair_index, batch)
 
 
 def test_null_control_identical_weights_zero_delta():
     model = _tiny_potential()
     twin = _tiny_potential()
     batch = _tiny_batch()
-    model(batch.clone(), compute_forces=False)  # materialise lazy params
-    twin(batch.clone(), compute_forces=False)
+    model(batch.clone())  # materialise lazy params
+    twin(batch.clone())
     twin.load_state_dict(model.state_dict())  # identical weights
     s = ForceDelta.between(model, twin, batch).summary()
     assert s["F_rms"] == pytest.approx(0.0, abs=1e-10)
@@ -229,8 +234,8 @@ def test_int4_ptq_perturbs_forces():
     model = _tiny_potential()
     quant = _tiny_potential()
     batch = _tiny_batch()
-    model(batch.clone(), compute_forces=False)
-    quant(batch.clone(), compute_forces=False)
+    model(batch.clone())
+    quant(batch.clone())
     quant.load_state_dict(Quantizer("int4").quantize_state_dict(model.state_dict()))
     s = ForceDelta.between(model, quant, batch).summary()
     assert s["F_rms"] > 0.0

@@ -1,88 +1,66 @@
 """Development profiler suite for MolNex.
 
-Standalone, OOP profiling tools for identifying performance bottlenecks
-**before and outside** of training.  No Trainer, no hooks.
+Standalone, OOP profiling tools for finding performance bottlenecks before and
+outside of training: no Trainer, no hooks. Each module owns one ``Profiler``
+(and its ``Result`` where it has one); this package decides which modules are
+loaded and exposes them by name — a profiler is reached through its module,
+never through a flat re-export:
 
-Three profilers, each targeting a single component:
-
-- :class:`TaskProfiler` — wall-clock timing of a single pipeline task
-  (:class:`~molix.data.task.SampleTask`, :class:`~molix.data.task.DatasetTask`,
-  or :class:`~molix.data.task.BatchTask`).
-
-- :class:`ModuleProfiler` — forward/backward timing and GPU memory for any
-  :class:`torch.nn.Module`.
-
-- :class:`DataLoaderProfiler` — DataLoader stall-time measurement.
-
-- :class:`TrainerProfiler` — Trainer-loop per-step framework overhead.
-  Drives a real Trainer over a near-zero-compute
-  :class:`~molix.profiler.mock.MockModel` so a ``cProfile`` window
-  attributes wall time to loop machinery (Step dispatch, hooks,
-  ``batch_to``, TrainState writes), not model FLOPs.
-
-Two data generators for use when no real dataset is available:
-
-- :class:`MockBatch` — callable that produces a
-  ``TensorDict`` with configurable (optionally random)
-  atom / edge / graph counts.
-
-- :class:`MockSource` — :class:`~molix.data.source.DataSource` returning
-  synthetic ``{"Z": ..., "pos": ...}`` sample dicts.
+- :mod:`.task` — wall-clock timing of a single transform
+  (:class:`~molix.data.NeighborList`, a :class:`~molix.data.task.BatchTask`,
+  or any callable), dispatched structurally.
+- :mod:`.module` — reproducible model and end-to-end workload measurement
+  (``ProfileSweep`` / ``ProfileSpec`` / ``Profiler`` / ``Report``).
+- :mod:`.dataloader` — DataLoader stall-time measurement.
+- :mod:`.dataset` — dataset characterisation: exact packed-pointer size
+  distributions, per-sample access latency and byte footprint, field layout
+  and per-target value statistics.
+- :mod:`.trainer` — Trainer-loop per-step framework overhead, driving a real
+  Trainer over a near-zero-compute :class:`~molix.profiler.mock.MockModel`.
+- :mod:`.operator` — a compiled CUDA operator or energy/force model: explicit
+  preparation, uninstrumented CUDA-event timing, Torch tracing, a bounded
+  Nsight capture window, and the comparison of two measurements.
+- :mod:`.nsight` — Nsight Systems / Nsight Compute wrappers and the kernel
+  summary of a capture; :mod:`.ptxas` — registers and spills from a build log.
+- :mod:`.mock` — synthetic batches, sample sources and a near-zero model.
 
 Typical workflow::
 
-    from molix.profiler import TaskProfiler, MockSource
-    from molix.data.tasks import NeighborList
+    from molix.profiler import task, mock
+    from molix.neighbor import NeighborList
 
-    # Profile a single task with synthetic data
-    profiler = TaskProfiler(NeighborList(cutoff=5.0))
-    result = profiler.run(MockSource(n_samples=500, n_atoms=(5, 20)), n_samples=100)
+    profiler = task.Profiler(NeighborList(cutoff=5.0))
+    result = profiler.run(mock.MockSource(n_samples=500, n_atoms=(5, 20)), n_samples=100)
     result.print_report()
 
-    # Profile a model with a mock batch factory (TensorDict modules)
-    from molix.profiler import ModuleProfiler, MockBatch
+    from molix.profiler import module
 
-    profiler = ModuleProfiler(encoder, loss_fn=my_loss, device="cuda:0")
-    result = profiler.run(MockBatch(n_atoms=(32, 96), n_edges=(100, 600), n_graphs=4))
-    result.print_report()
-
-    # Profile a sub-module with arbitrary inputs (run_fn)
-    dist = torch.rand(512)
-    result = ModuleProfiler(rbf).run_fn(
-        forward_fn=lambda: rbf(dist),
-        backward_fn=lambda out: out.sum(),
-        label="edge_dist E=512",
+    spec = module.ProfileSpec("my-model", model_class=MyModel, dataloader_class=DataLoader)
+    config = module.ProfilerConfig(
+        device="cpu", warmup=10, steps=100, transfer_batch=False,
+        memory="none", activities=("cpu",), hotspot_steps=5, hotspot_limit=20,
     )
-    result.print_report()
+    report = module.Profiler().profile(spec, config)
+    print(report.model_dump_json(indent=2))
 
-    # Profile DataLoader throughput
-    from molix.profiler import DataLoaderProfiler
+    from molix.profiler import dataloader
 
-    profiler = DataLoaderProfiler(batch_size=32, num_workers=4)
-    result = profiler.run(MockSource(n_samples=2000, n_atoms=(5, 20)))
+    profiler = dataloader.Profiler(batch_size=32, num_workers=4)
+    result = profiler.run(mock.MockSource(n_samples=2000, n_atoms=(5, 20)))
     result.print_report()
 """
 
-from molix.profiler.dataloader import DataLoaderProfiler, DataLoaderResult
-from molix.profiler.mock import MockBatch, MockModel, MockSource, mock_node_feature_loss
-from molix.profiler.module import ModuleProfiler, ModuleResult
-from molix.profiler.task import TaskProfiler, TaskResult
-from molix.profiler.trainer import TrainerProfiler, TrainerResult
+from molix.profiler import dataloader, dataset, mock, module, nsight, operator, ptxas, task, trainer
 
+# The modules this package loads, alphabetized (notes.md 2026-08-09).
 __all__ = [
-    # Profilers
-    "TaskProfiler",
-    "ModuleProfiler",
-    "DataLoaderProfiler",
-    "TrainerProfiler",
-    # Results
-    "TaskResult",
-    "ModuleResult",
-    "DataLoaderResult",
-    "TrainerResult",
-    # Data generators
-    "MockBatch",
-    "MockSource",
-    "MockModel",
-    "mock_node_feature_loss",
+    "dataloader",
+    "dataset",
+    "mock",
+    "module",
+    "nsight",
+    "operator",
+    "ptxas",
+    "task",
+    "trainer",
 ]

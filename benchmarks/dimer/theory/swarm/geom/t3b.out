@@ -1,0 +1,10 @@
+== butadiene C4H6 (22e) sp model, torsion about central C-C; 180 = s-trans ==
+ tau   dE_exact  dE_LM1a  dE_LM1u    abs.err LM1a  LM1u
+  180    0.0000   0.0000   0.0000     -8.9461  -2.2367
+  120    0.2527   0.2826   0.3312     -8.9163  -2.1583
+   90    0.3411   0.3803   0.4235     -8.9070  -2.1543
+    0    0.0013  -0.0026  -0.0456     -8.9500  -2.2835
+ LM-2 (bond-centred fragments, atom blocks, ADMM 4000 its) at fixed mu = exact mid-gap
+  tau=180 mu=-9.000 exact -238.9271  LM-2 -238.9668 (its 4000)  LM-1a -250.2594  LM-1u -241.2290
+  tau= 90 mu=-9.069 exact -237.0766  LM-2 -237.1150 (its 4000)  LM-1a -248.3127  LM-1u -239.4215
+  barrier(90-180): exact 1.8504  LM-2 1.8517  LM-1a 1.9467  LM-1u 1.8075

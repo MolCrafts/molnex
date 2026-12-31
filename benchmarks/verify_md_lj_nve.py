@@ -1,21 +1,32 @@
 """LJ-cluster NVE energy-conservation validation (spec md-component-engine ac-008).
 
 Drives a Lennard-Jones cluster (argon parameters, the LJ13 icosahedral minimum)
-under NVE (γ=0) with the compiled MD engine for a long trajectory, and checks the
+under NVE with the compiled MD engine for a long trajectory, and checks the
 total energy shows no systematic drift — the gold-standard integrator test.
 
-Units: (amu, Å, fs) with energy in amu·Å²/fs² (see molix.md.integrators). All
-pairs interact (no cutoff/neighbour list) so the PES is exact for any
-displacement. The single BAOAB step is ``torch.compile``d (LJ is analytic — no
-scatter, so the Inductor CPU backend works) and looped in Python; 5 ns is only
-feasible because the step is compiled.
+Units: (amu, Å, fs) with energy in amu·Å²/fs² (see molix.md.integrators). Every
+pair interacts — the cutoff is far larger than the cluster — so the PES is
+exact for any displacement the trajectory reaches. The hot path is the force
+field's analytic energy/force core, ``torch.compile``d through
+:meth:`molix.md.MD.set_compiler` (LJ is analytic — no scatter, so the Inductor
+CPU backend works); 5 ns is only feasible because that core is compiled.
 
 Run::
 
     PYTHONPATH=src:. python benchmarks/verify_md_lj_nve.py            # full 5 ns
     PYTHONPATH=src:. python benchmarks/verify_md_lj_nve.py --ps 100   # short smoke
 
-Pass when ``|slope·duration| / |E_tot(0)| < 1e-3`` with bounded RMS fluctuation.
+The conservation criterion itself is :class:`molix.md.EnergyDriftHook`'s, not
+this script's: the hook is mounted on the run and fed ``(t, E_tot)`` by the
+runner once per ``--sample-every`` steps, and publishes the fit as
+:attr:`~molix.md.EnergyDriftHook.result` at run end. ``_ThermoSeries`` beside it
+holds the PE / KE / frames the figure wants. Both are ordinary
+:class:`molix.md.MDHook` s: this script drives ``MD`` through its public
+setters only.
+
+Pass when ``rel_drift = |slope · duration_fs| / |e0| < 1e-3`` with bounded RMS
+fluctuation, where ``e0`` is the first *sampled* total energy and
+``duration_fs`` the sampled span.
 """
 
 from __future__ import annotations
@@ -24,10 +35,19 @@ import argparse
 import time
 from pathlib import Path
 
+import numpy as np
 import torch
+from molpy import Box, Frame
+from tensordict import TensorDict
 
-from molix.md import LangevinVerletIntegrator, LennardJonesForceField
-from molix.md.runner import KB_AMU_A_FS
+from molix.compile import Compiler
+from molix.data import TotalCharge
+from molix.data.collate import collate_molecules
+from molix.md import MD, EnergyDriftHook, MDHook, NeighborList, VelocityVerletIntegrator
+from molix.units import units
+from molpot.forcefield import ForceField
+
+_KB_MD = (1.0 * units.k_B).to("amu * angstrom ** 2 / femtosecond ** 2 / kelvin").magnitude
 
 # Persistent artifact dir (versioned with the repo for the paper).
 _OUT_DEFAULT = Path(__file__).resolve().parent / "results" / "md_lj_nve"
@@ -38,6 +58,14 @@ _SIGMA = 3.4
 _MASS = 39.95
 _DT = 5.0  # fs — ~1/350 of the LJ vibrational period; comfortably stable
 _DTYPE = torch.float64
+# The cluster is ~7.6 Å across, so a 30 Å cutoff keeps every pair in range and
+# admits no periodic image inside the 80 Å box. It is also the largest radius
+# the list will build at here: ``NeighborList`` refuses cutoff + skin beyond
+# half the minimum perpendicular width, because the kernel's sequential
+# minimum-image reduction would silently drop pairs — the 50 Å this script used
+# to ask for was such a refusal, and the run died at construction.
+_CUTOFF = 30.0
+_BOX = 80.0
 
 
 def _icosahedron13(r_min: float) -> torch.Tensor:
@@ -59,8 +87,92 @@ def _maxwell_velocities(n: int, kbt: float, seed: int) -> torch.Tensor:
     return vel
 
 
-def _total_energy(pe: torch.Tensor, vel: torch.Tensor) -> float:
-    return float(pe + 0.5 * _MASS * (vel * vel).sum())
+class _ThermoSeries(MDHook):
+    """The PE / KE / frame series the figure wants, beside the drift gate.
+
+    ``EnergyDriftHook`` owns ``(t, E_tot)`` and the pass/fail criterion; this
+    second, smaller observer holds what only the artifacts need. It drains at
+    ``on_run_start`` so a second run on the same object never fits one line
+    across two trajectories.
+    """
+
+    def __init__(self) -> None:
+        self.pe: list[float] = []
+        self.ke: list[float] = []
+        self.frames: list[torch.Tensor] = []
+
+    def on_run_start(self, runner) -> None:
+        self.pe.clear()
+        self.ke.clear()
+        self.frames.clear()
+
+    def on_step_end(self, runner, step, obs) -> None:
+        self.pe.append(float(obs.potential))
+        self.ke.append(float(obs.kinetic))
+        self.frames.append(obs.pos.detach().cpu().clone())
+
+
+def _cluster_frame(pos: torch.Tensor, vel: torch.Tensor) -> Frame:
+    """The argon cluster as one molpy ``Frame`` — this run's data at rest.
+
+    A ``Frame`` is the unit of data at rest in molnex and
+    :func:`~molix.data.collate.collate_molecules` is the only conversion to the
+    batch a model reads, so a benchmark that builds a system from scratch builds
+    the same object a dataset would rather than assembling batch tensors by
+    hand. One frame: the cluster is one periodic cell (**F20**), and that cell
+    is the frame's box.
+
+    ``mass`` rides as a per-atom column, the velocities as ``vx``/``vy``/``vz``
+    and the (zero) net charge as a ``meta`` scalar, so all of it is the frame's
+    own data.
+
+    Args:
+        pos: Positions ``(N, 3)`` in Å, already inside the box.
+        vel: Velocities ``(N, 3)`` in Å/fs.
+
+    Returns:
+        The frame.
+    """
+    xyz = pos.detach().cpu().double().numpy()
+    vxyz = vel.detach().cpu().double().numpy()
+    n = int(xyz.shape[0])
+    frame = Frame(meta={"total_charge": 0.0})
+    frame.box = Box(np.eye(3) * _BOX)
+    frame["atoms"] = {
+        # Argon: the species this benchmark's epsilon / sigma / mass are.
+        "number": np.full(n, 18, dtype=np.int64),
+        "x": np.ascontiguousarray(xyz[:, 0]),
+        "y": np.ascontiguousarray(xyz[:, 1]),
+        "z": np.ascontiguousarray(xyz[:, 2]),
+        "vx": np.ascontiguousarray(vxyz[:, 0]),
+        "vy": np.ascontiguousarray(vxyz[:, 1]),
+        "vz": np.ascontiguousarray(vxyz[:, 2]),
+    }
+    frame["atoms"]["mass"] = np.full(n, _MASS, dtype=np.float64)
+    return frame
+
+
+def _cluster_batch(pos: torch.Tensor, vel: torch.Tensor) -> TensorDict:
+    """The rollout's batch: :func:`_cluster_frame` through the real collate, at this run's dtype.
+
+    The lattice, the masses and the velocities are the frame's, and the
+    collate builds the batch at ``_DTYPE`` directly — a 5 ns energy-drift
+    gate is never given single precision's rounding of its own initial
+    geometry. ``graphs.cell`` comes out ``(B, 3, 3)`` under a sized
+    ``graphs``, the layout MD writes a cast / barostat-scaled lattice back
+    into.
+
+    Args:
+        pos: Positions ``(N, 3)`` in Å.
+        vel: Velocities ``(N, 3)`` in Å/fs.
+
+    Returns:
+        The batch ``MD.run`` integrates.
+    """
+    batch = collate_molecules([_cluster_frame(pos, vel)], dtype=_DTYPE)
+    # The frame declared its net charge; this only normalises the dtype.
+    TotalCharge().execute(batch)
+    return batch
 
 
 def main() -> int:
@@ -77,45 +189,57 @@ def main() -> int:
     args = ap.parse_args()
 
     n_steps = int(args.ps * 1000.0 / _DT)
-    kbt = KB_AMU_A_FS * args.t0
+    kbt = _KB_MD * args.t0
     pos = _icosahedron13(2.0 ** (1.0 / 6.0) * _SIGMA)
     vel = _maxwell_velocities(pos.shape[0], kbt, args.seed)
 
-    ff = LennardJonesForceField(epsilon=_EPS, sigma=_SIGMA).to(_DTYPE)
-    ig = LangevinVerletIntegrator(ff, dt=_DT, gamma=0.0, kbt=0.0, mass=_MASS, seed=args.seed)
-    step = ig.step if args.no_compile else torch.compile(ig.step, fullgraph=True)
-    noise = torch.zeros_like(vel)  # NVE: O step is the identity (γ=0)
-
-    state = ig.initial(pos, vel)
-    e0 = _total_energy(state.energy, state.vel)
-    ts: list[float] = []
-    es: list[float] = []
-    pes: list[float] = []
-    kes: list[float] = []
-    traj: list[torch.Tensor] = []
+    n = int(pos.shape[0])
+    ff = (
+        ForceField("lj13", units="metal")
+        .def_pairstyle("lj/cut", cutoff=_CUTOFF)
+        .with_params(
+            atoms={
+                "epsilon": torch.full((n,), 0.0103, dtype=_DTYPE),
+                "sigma": torch.full((n,), _SIGMA, dtype=_DTYPE),
+            }
+        )
+    )
+    cell = torch.eye(3, dtype=_DTYPE) * _BOX
+    pos = pos + 0.5 * _BOX
+    nl = NeighborList(cell=cell, cutoff=_CUTOFF, positions=pos, skin=1.0)
+    system = _cluster_batch(pos, vel)
+    hook = EnergyDriftHook()
+    thermo = _ThermoSeries()
+    md = (
+        MD(_DTYPE)
+        .set_forcefield(ff)
+        .set_neighbors(nl)
+        .set_integrator(VelocityVerletIntegrator(_DT))
+        .set_hooks([hook, thermo])
+    )
+    if not args.no_compile:
+        # The one compile seam of a run: the force field's classical
+        # energy/force core. Applied through the setter so it survives the
+        # potential rebuild every other setter performs.
+        md.set_compiler(Compiler())
     t_wall = time.perf_counter()
-    for i in range(n_steps):
-        state = step(state, noise)
-        if i % args.sample_every == 0:
-            ke = 0.5 * _MASS * float((state.vel * state.vel).sum())
-            ts.append(i * _DT / 1000.0)  # ps
-            pes.append(float(state.energy))
-            kes.append(ke)
-            es.append(float(state.energy) + ke)
-            traj.append(state.pos.detach().cpu().clone())
+    md.run(system, n_steps, chunk=args.sample_every)
     wall = time.perf_counter() - t_wall
+    pes, kes, traj = thermo.pe, thermo.ke, thermo.frames
 
-    t = torch.tensor(ts, dtype=_DTYPE)
-    e = torch.tensor(es, dtype=_DTYPE)
-    # Linear fit E(t) = a + b·t  → slope b
-    tc = t - t.mean()
-    slope = (tc * (e - e.mean())).sum() / (tc * tc).sum()
-    duration = n_steps * _DT / 1000.0  # ps
-    rel_drift = float(abs(slope * duration) / abs(e0))
-    rms_rel = float((e - e.mean()).pow(2).mean().sqrt() / abs(e0))
+    drift = hook.result
+    if drift is None:
+        raise SystemExit(
+            f"the run recorded {len(hook.totals)} energy sample(s): {n_steps} steps at "
+            f"--sample-every {args.sample_every} give fewer than the two the drift fit "
+            "needs. Lower --sample-every or raise --ps."
+        )
+    t = torch.tensor(hook.times_fs, dtype=_DTYPE) / 1000.0  # ps
+    e = torch.tensor(hook.totals, dtype=_DTYPE)
+    e0, rel_drift, rms_rel = drift.e0, drift.rel_drift, drift.rms_rel
     rate = n_steps / wall if wall > 0 else float("nan")
 
-    ns = duration / 1000
+    ns = drift.duration_fs / 1e6  # sampled window, ns
     print(f"LJ13 NVE: N={pos.shape[0]} dt={_DT} fs  steps={n_steps}  duration={ns:.3f} ns")
     print(f"  T0={args.t0} K  E_tot(0)={e0:.6e}  compiled={not args.no_compile}")
     print(f"  rel energy drift (|slope·dur|/|E0|) = {rel_drift:.3e}  (bound 1e-3)")
@@ -165,8 +289,7 @@ def _save_artifacts(out, t, e, pes, kes, traj, e0, rel_drift, rms_rel, ns, args)
     ax0.axhline(0.0, color="k", lw=0.5, ls=":")
     ax0.set_ylabel(r"$(E_{\rm tot}-E_0)/|E_0|$  [ppm]")
     ax0.set_title(
-        f"LJ$_{{13}}$ NVE, {ns:.1f} ns, dt={_DT:g} fs — "
-        f"drift {rel_drift:.1e}, RMS {rms_rel:.1e}"
+        f"LJ$_{{13}}$ NVE, {ns:.1f} ns, dt={_DT:g} fs — drift {rel_drift:.1e}, RMS {rms_rel:.1e}"
     )
     ax1.plot(t.numpy(), pe.numpy(), lw=0.7, color="C0", label="potential")
     ax1.plot(t.numpy(), ke.numpy(), lw=0.7, color="C1", label="kinetic")

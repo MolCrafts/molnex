@@ -3,16 +3,10 @@
 import pytest
 import torch
 import torch.nn as nn
+from tensordict import TensorDict
 
-from molix.core.hook import BaseHook
 from molix.core.state import TrainState
 from molix.core.trainer import Trainer
-
-
-def test_trainstate_counter_init():
-    """Verify steps_since_last_eval starts at 0."""
-    state = TrainState()
-    assert state.steps_since_last_eval == 0
 
 
 def test_trainstate_counter_increment():
@@ -44,28 +38,6 @@ def test_trainer_parameter_validation():
 
     with pytest.raises(ValueError, match="must be > 0"):
         _make_trainer(eval_every_n_steps=-5)
-
-
-def test_hook_on_eval_step_complete_exists():
-    """Verify on_eval_step_complete method exists on BaseHook."""
-    hook = BaseHook()
-    assert hasattr(hook, "on_eval_step_complete")
-    assert callable(getattr(hook, "on_eval_step_complete"))
-
-
-def test_hook_on_eval_step_complete_callable():
-    """Verify on_eval_step_complete can be overridden."""
-
-    class CustomHook(BaseHook):
-        def __init__(self):
-            self.called = False
-
-        def on_eval_step_complete(self, trainer, state):
-            self.called = True
-
-    hook = CustomHook()
-    hook.on_eval_step_complete(None, TrainState())
-    assert hook.called is True
 
 
 def test_trainer_eval_every_n_steps_disabled_by_default():
@@ -103,7 +75,15 @@ def _simple_loss(predictions, batch):
 
 
 def _make_batch():
-    return {"x": torch.randn(4, 10), "targets": {"y_energy": torch.randn(4, 1)}}
+    # A TensorDict, not a plain dict: the batch schema is a nested TensorDict and
+    # the Trainer moves batches with `TensorDict.to`.
+    return TensorDict(
+        {
+            "x": torch.randn(4, 10),
+            "targets": TensorDict({"y_energy": torch.randn(4, 1)}, batch_size=[4]),
+        },
+        batch_size=[4],
+    )
 
 
 class _MockDataModule:
@@ -319,8 +299,6 @@ def test_eval_starvation_no_warning_without_step_cadence(monkeypatch):
 
 def test_needs_device_move_false_when_already_on_device():
     """A batch whose leaves are all on the target device needs no move."""
-    from tensordict import TensorDict
-
     from molix.core.trainer import Trainer
 
     batch = TensorDict(
@@ -331,8 +309,6 @@ def test_needs_device_move_false_when_already_on_device():
 
 def test_needs_device_move_true_for_foreign_device():
     """A move is required when the target differs from the leaves' device."""
-    from tensordict import TensorDict
-
     from molix.core.trainer import Trainer
 
     batch = TensorDict(
@@ -348,3 +324,114 @@ def test_train_loop_runs_without_per_step_move_on_cpu():
     initial = [p.clone() for p in trainer.model.parameters()]
     trainer.train(dm, max_epochs=1)
     assert any(not torch.equal(i, c) for i, c in zip(initial, trainer.model.parameters()))
+
+
+def test_eval_phase_publishes_the_mean_over_val_batches():
+    """``eval/loss`` is the val-set mean, not the last batch's value.
+
+    Best-checkpoint selection and patience read it; publishing the last batch
+    made both decisions on one batch of nine.
+    """
+
+    class _Const(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.w = nn.Parameter(torch.zeros(()))
+
+        def forward(self, batch):
+            return batch["y"]
+
+    class _Val:
+        def val_dataloader(self):
+            for value in (1.0, 2.0, 9.0):
+                yield TensorDict({"y": torch.tensor([value])}, batch_size=[1])
+
+    trainer = Trainer(
+        model=_Const(),
+        loss_fn=lambda predictions, batch: predictions.sum(),
+        optimizer_factory=lambda p: torch.optim.SGD(p, lr=0.01),
+    )
+    trainer._run_eval_phase(_Val())
+    assert float(trainer.state["eval"]["loss"]) == pytest.approx(4.0)
+
+
+def test_eval_phase_averages_each_named_term_of_a_combined_objective():
+    """A ``WeightedLoss`` with named terms is published per term, val-set mean."""
+    from molix.core.losses import WeightedLoss
+    from molix.core.steps import DefaultEvalStep
+
+    class _Const(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.w = nn.Parameter(torch.zeros(()))
+
+        def forward(self, batch):
+            return batch["y"]
+
+    class _Val:
+        def val_dataloader(self):
+            for value in (1.0, 3.0):
+                yield TensorDict({"y": torch.tensor([value])}, batch_size=[1])
+
+    objective = WeightedLoss(
+        [(1.0, lambda p, b: p.sum()), (2.0, lambda p, b: p.sum() ** 2)], names=("lin", "sq")
+    )
+    trainer = Trainer(
+        model=_Const(),
+        loss_fn=None,
+        optimizer_factory=lambda p: torch.optim.SGD(p, lr=0.01),
+        eval_step=DefaultEvalStep(objective=objective),
+    )
+    trainer._run_eval_phase(_Val())
+    assert float(trainer.state["eval"]["loss_lin"]) == pytest.approx(2.0)
+    assert float(trainer.state["eval"]["loss_sq"]) == pytest.approx(5.0)
+    assert float(trainer.state["eval"]["loss"]) == pytest.approx((1 + 2 + 3 + 18) / 2)
+
+
+def test_eval_phase_releases_a_batch_before_running_the_next():
+    """The previous batch's outputs are dead when the next forward starts.
+
+    The step detaches what it returns, but the outputs are still a batch's
+    worth of predictions; held in the loop variable through the next forward
+    they were, with the graph then attached, double the eval peak (a large
+    tier that survived its smoke steps OOMed in its baseline eval).
+    """
+    import weakref
+
+    from molix.core.steps import DefaultEvalStep
+
+    class _Scaled(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.w = nn.Parameter(torch.ones(()))
+
+        def forward(self, batch):
+            return batch["y"] * self.w
+
+    class _Watching(DefaultEvalStep):
+        def __init__(self):
+            super().__init__(no_grad=False)
+            self.previous_loss = None
+            self.previous_alive_at_next_call: list[bool] = []
+
+        def on_eval_batch(self, trainer, state, batch):
+            if self.previous_loss is not None:
+                self.previous_alive_at_next_call.append(self.previous_loss() is not None)
+            outputs = super().on_eval_batch(trainer, state, batch)
+            self.previous_loss = weakref.ref(outputs["loss"])
+            return outputs
+
+    class _Val:
+        def val_dataloader(self):
+            for value in (1.0, 2.0, 3.0):
+                yield TensorDict({"y": torch.tensor([value])}, batch_size=[1])
+
+    step = _Watching()
+    trainer = Trainer(
+        model=_Scaled(),
+        loss_fn=lambda predictions, batch: predictions.sum(),
+        optimizer_factory=lambda p: torch.optim.SGD(p, lr=0.01),
+        eval_step=step,
+    )
+    trainer._run_eval_phase(_Val())
+    assert step.previous_alive_at_next_call == [False, False]

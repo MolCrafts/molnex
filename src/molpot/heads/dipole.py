@@ -11,13 +11,8 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-from molix import config
 from molix.F.scatter import scatter_sum
 from molpot.heads._common import graph_counts as _graph_counts
-
-
-def _scatter_sum(src: torch.Tensor, index: torch.Tensor, dim_size: int) -> torch.Tensor:
-    return scatter_sum(src, index, dim_size=dim_size)
 
 
 def _charge_neutralize(
@@ -27,12 +22,14 @@ def _charge_neutralize(
     *,
     total_charge: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    pre = _scatter_sum(charges, batch, num_graphs)
+    pre = scatter_sum(charges, batch, dim_size=num_graphs)
     if total_charge is None:
         total_charge = torch.zeros_like(pre)
-    correction = (pre - total_charge.view_as(pre)) / _graph_counts(batch, num_graphs)
+    correction = (pre - total_charge.view_as(pre)) / _graph_counts(
+        batch, num_graphs, dtype=charges.dtype
+    )
     charges = charges - correction[batch]
-    post = _scatter_sum(charges, batch, num_graphs)
+    post = scatter_sum(charges, batch, dim_size=num_graphs)
     return charges, pre, post
 
 
@@ -78,6 +75,7 @@ class DipoleHead(nn.Module):
         vector_dipole: bool = True,
         charge_neutrality: bool = True,
         regularization: bool = True,
+        dtype: torch.dtype,
     ) -> None:
         super().__init__()
         variant = variant.lower()
@@ -95,9 +93,9 @@ class DipoleHead(nn.Module):
 
         if self.uses_ac:
             self.charge_mlp = nn.Sequential(
-                nn.Linear(node_scalar_dim, hidden_dim),
+                nn.Linear(node_scalar_dim, hidden_dim, dtype=dtype),
                 nn.SiLU(),
-                nn.Linear(hidden_dim, 1),
+                nn.Linear(hidden_dim, 1, dtype=dtype),
             )
         if self.uses_ad or self.uses_os:
             if node_vector_dim is None:
@@ -106,21 +104,21 @@ class DipoleHead(nn.Module):
                 node_vector_dim,
                 1,
                 bias=False,
-                dtype=config.ftype,
+                dtype=dtype,
             )
         if self.uses_bc:
             if edge_scalar_dim is None or edge_vector_dim is None:
                 raise ValueError("edge_scalar_dim and edge_vector_dim required for BC variant.")
             self.bond_scalar_mlp = nn.Sequential(
-                nn.Linear(edge_scalar_dim, hidden_dim),
+                nn.Linear(edge_scalar_dim, hidden_dim, dtype=dtype),
                 nn.SiLU(),
-                nn.Linear(hidden_dim, 1),
+                nn.Linear(hidden_dim, 1, dtype=dtype),
             )
             self.bond_vector_mlp = nn.Linear(
                 edge_vector_dim,
                 1,
                 bias=False,
-                dtype=config.ftype,
+                dtype=dtype,
             )
 
     def forward(
@@ -133,8 +131,8 @@ class DipoleHead(nn.Module):
         node_vectors: torch.Tensor | None = None,
         edge_scalars: torch.Tensor | None = None,
         edge_vectors: torch.Tensor | None = None,
-        edge_index: torch.Tensor | None = None,
-        edge_diff: torch.Tensor | None = None,
+        pair_index: torch.Tensor | None = None,
+        pair_diff: torch.Tensor | None = None,
         oxidation: torch.Tensor | None = None,
         total_charge: torch.Tensor | None = None,
     ) -> dict[str, torch.Tensor]:
@@ -152,8 +150,8 @@ class DipoleHead(nn.Module):
             node_vectors: Per-atom vector features ``(N, 3)`` (atomic-dipole term).
             edge_scalars: Per-edge scalar features ``(E, F_e)`` (bond-charge term).
             edge_vectors: Per-edge vector features ``(E, 3)``.
-            edge_index: Source/target atom pairs ``(E, 2)`` (bond terms).
-            edge_diff: Edge displacement vectors ``(E, 3)`` (bond terms).
+            pair_index: Source/target atom pairs ``(E, 2)`` (bond terms).
+            pair_diff: Edge displacement vectors ``(E, 3)`` (bond terms).
             oxidation: Per-atom oxidation states ``(N,)`` (``ad_os`` term).
             total_charge: Optional per-graph net charge ``(num_graphs,)`` for
                 the charge-neutrality projection.
@@ -180,41 +178,41 @@ class DipoleHead(nn.Module):
                 out["charge_sum_pre_proj"] = pre
                 out["charge_sum_post_proj"] = post
             out["atomic_charges"] = charges
-            dipole = dipole + _scatter_sum(
+            dipole = dipole + scatter_sum(
                 charges.unsqueeze(-1) * pos,
                 atom_batch,
-                num_graphs,
+                dim_size=num_graphs,
             )
 
         if self.uses_os:
             assert oxidation is not None
             ox = oxidation.to(dtype=pos.dtype)
             out["oxidation_charges"] = ox
-            dipole = dipole + _scatter_sum(
+            dipole = dipole + scatter_sum(
                 ox.unsqueeze(-1) * pos,
                 atom_batch,
-                num_graphs,
+                dim_size=num_graphs,
             )
 
         if self.uses_ad or self.uses_os:
             assert node_vectors is not None
             atomic_dipoles = self.atomic_dipole_gate(node_vectors).squeeze(-1)
             out["atomic_dipoles"] = atomic_dipoles
-            dipole = dipole + _scatter_sum(atomic_dipoles, atom_batch, num_graphs)
+            dipole = dipole + scatter_sum(atomic_dipoles, atom_batch, dim_size=num_graphs)
 
         if self.uses_bc:
-            assert edge_scalars is not None and edge_index is not None
-            assert edge_diff is not None
-            edge_batch = atom_batch[edge_index[:, 0]]
+            assert edge_scalars is not None and pair_index is not None
+            assert pair_diff is not None
+            pair_batch = atom_batch[pair_index[:, 0]]
             bond_charge = self.bond_scalar_mlp(edge_scalars).squeeze(-1)
             if edge_vectors is not None:
                 bond_charge = bond_charge + self.bond_vector_mlp(
                     edge_vectors.square().sum(dim=1),
                 ).squeeze(-1)
             out["bond_charges"] = bond_charge
-            bond_dipoles = bond_charge.unsqueeze(-1) * edge_diff
+            bond_dipoles = bond_charge.unsqueeze(-1) * pair_diff
             out["bond_dipoles"] = bond_dipoles
-            dipole = dipole + _scatter_sum(bond_dipoles, edge_batch, num_graphs)
+            dipole = dipole + scatter_sum(bond_dipoles, pair_batch, dim_size=num_graphs)
             if self.regularization:
                 out["bond_charge_l2"] = bond_charge.square().mean()
 

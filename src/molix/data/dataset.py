@@ -1,100 +1,28 @@
-"""Dataset readers over :class:`~molix.data.cache.PackedCache` files.
+"""Index views over a dataset.
 
-Two concrete implementations, differing only in how the underlying
-``torch.save`` file is loaded:
-
-+------------------+---------+---------------------------------------------+
-| Class            | mmap?   | When to use                                 |
-+==================+=========+=============================================+
-| :class:`MmapDataset`     | yes     | Large caches (10k+ samples) or             |
-|                          |         | num_workers > 0 — tensor storages are      |
-|                          |         | mmap'd, OS page cache is shared across     |
-|                          |         | worker processes.                          |
-+------------------+---------+---------------------------------------------+
-| :class:`CachedDataset`   | no      | Small caches (<10k) or when the cache      |
-|                          |         | fits in RAM and you want to avoid the      |
-|                          |         | per-access mmap page-fault overhead.       |
-+------------------+---------+---------------------------------------------+
-
-:class:`SubsetDataset` wraps either with an index list for split views —
-produced by :meth:`BaseDataset.split` or built explicitly from pre-computed
-indices (as the workflow pattern recommends).
+:class:`BaseDataset` is the reader protocol (``__len__`` / ``__getitem__`` plus
+:meth:`~BaseDataset.split`); :class:`SubsetDataset` is an index view into any of
+them. The storage→model conversion itself lives with the format, in
+:class:`FrameDataset`, whose records hand the model
+its one structure — a ``TensorDict``.
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from functools import cached_property
-from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
+import numpy as np
 import torch
+from molpy import Frame
+from molpy.protocols import FrameLike, borrow_frame
 from torch.utils.data import Dataset
-
-from molix.data.cache import PackedCache
 
 __all__ = [
     "BaseDataset",
-    "CachedDataset",
-    "MmapDataset",
-    "PackedView",
     "SubsetDataset",
 ]
-
-
-@dataclass(frozen=True)
-class PackedView:
-    """Read-only handle onto a :class:`~molix.data.cache.PackedCache` payload.
-
-    Exposes exactly what the packed-aware collate fast path
-    (:func:`molix.data.collate.collate_packed`) needs — the packed payload
-    dict, its cumsum pointers / schema, and a local→packed index remap —
-    without callers reaching into a dataset's private ``_payload``. A
-    :class:`SubsetDataset`'s view carries an ``index_map`` so its local
-    indices resolve to packed (global) rows; a full dataset's view uses
-    identity mapping. Holds only a reference to the (possibly mmap'd)
-    payload — never a tensor copy.
-
-    Args:
-        payload: The packed-cache payload mapping (``atoms`` / ``edges`` /
-            ``graphs`` / ``scalars`` buckets, ``atom_ptr`` / ``edge_ptr``,
-            ``schema``, ``n_samples``).
-        index_map: Packed row index per local index, or ``None`` for the
-            identity mapping of a full dataset.
-    """
-
-    payload: Mapping[str, Any]
-    index_map: tuple[int, ...] | None = None
-
-    def map_indices(self, local_indices: Sequence[int]) -> list[int]:
-        """Resolve *local_indices* to packed (global) row indices.
-
-        Args:
-            local_indices: Indices in this view's local coordinate.
-
-        Returns:
-            The corresponding packed-cache row indices.
-        """
-        if self.index_map is None:
-            return [int(i) for i in local_indices]
-        return [self.index_map[i] for i in local_indices]
-
-    def remap(self, local_indices: Sequence[int]) -> "PackedView":
-        """Return a sub-view restricted/reordered to *local_indices*.
-
-        Composes index maps so nested subsets resolve straight to packed
-        rows in a single hop.
-
-        Args:
-            local_indices: Indices in this view's local coordinate.
-
-        Returns:
-            A new :class:`PackedView` over the same payload whose identity
-            is *local_indices* expressed as packed rows.
-        """
-        return PackedView(self.payload, tuple(self.map_indices(local_indices)))
 
 
 # ---------------------------------------------------------------------------
@@ -106,12 +34,101 @@ class BaseDataset(Dataset[Any], ABC):
     """Abstract base for molix datasets. Subclass this, not ``Dataset``, so
     :class:`~molix.data.DataModule` can consume any implementation."""
 
+    #: Tables this container can count **without materialising a sample**,
+    #: mapped to the attribute holding the per-row vector.
+    #:
+    #: A container that stores its own row lengths — a packed column, a count
+    #: sidecar — declares them here and is done: no method to write, no scan
+    #: to avoid. Empty (the default) means every table costs one
+    #: ``__getitem__`` per row, which on a four-million-row source is a
+    #: quarter of an hour.
+    #:
+    #: A table that must be *measured* rather than read (an ASE-style LMDB
+    #: has to decode a record to learn its length) does not belong here —
+    #: implement :meth:`count_rows` instead, where the measurement can be
+    #: cached.
+    counted_tables: ClassVar[Mapping[str, str]] = {}
+
+    def count_rows(self, table: str) -> torch.Tensor | np.ndarray:
+        """Measure the per-row lengths of *table*. Override when it is cheap.
+
+        The hook for containers that can do better than one ``__getitem__``
+        per row but cannot simply read an attribute — a source that must
+        decode to count, and wants to cache the result. Prefer
+        :attr:`counted_tables` when the vector is already held.
+
+        This is deliberately **a verb**. ``Block.n_rows`` is an attribute: the
+        length of one block, free. This is a request over a whole dataset
+        whose cost ranges from a column read to a fifteen-minute scan, and a
+        caller reading the two spellings side by side should not be able to
+        mistake one for the other.
+
+        Args:
+            table: Frame block name (``atoms``, ``bonds``, ``angles``, …).
+
+        Returns:
+            Per-index table lengths, ``(N,)``.
+
+        Raises:
+            NotImplementedError: This container has no cheaper route; the
+                caller should fall back to materialising each sample.
+        """
+        raise NotImplementedError
+
+    @staticmethod
+    def nrows_of(source: Any, table: str) -> torch.Tensor:
+        """Per-index length of *table* over *source*, ``(N,)`` ``torch.long``.
+
+        The one entry point every batch budget goes through, and the reason it
+        takes an arbitrary *source*: a ``DataModule`` is handed whatever
+        dataset the caller owns — MolHub's, a plain map-style object — so this
+        path cannot assume :class:`BaseDataset`.
+
+        Three routes, cheapest first:
+
+        1. :attr:`counted_tables` names an attribute already holding the
+           vector — a packed column, a sidecar. A read.
+        2. :meth:`count_rows` is implemented — the container measures, and may
+           cache what it measured.
+        3. Neither: every sample is materialised and its ``Block.n_rows`` read.
+           Correct, and the slowest thing in a data path.
+
+        Args:
+            source: Any indexable dataset.
+            table: Frame block name.
+
+        Returns:
+            Per-index table lengths (dimensionless).
+
+        Raises:
+            ValueError: *table* is ``pairs``, or another table this dataset
+                does not declare. The cutoff graph is a function of positions
+                and a radius, so it is built downstream by
+                :class:`~molix.neighbor.NeighborList`, never carried here.
+            TypeError: An index is not a :class:`~molpy.Frame` or a sequence
+                of frames.
+        """
+        declared = getattr(type(source), "counted_tables", None) or {}
+        if table in declared:
+            return torch.as_tensor(getattr(source, declared[table]), dtype=torch.long)
+        measure = getattr(source, "count_rows", None)
+        if callable(measure):
+            try:
+                return torch.as_tensor(measure(table), dtype=torch.long)
+            except NotImplementedError:
+                pass
+        return _counts(source, table)
+
     @abstractmethod
     def __len__(self) -> int: ...
 
     @abstractmethod
-    def __getitem__(self, idx: int) -> dict:  # type: ignore[override]
-        """Return the ``idx``-th sample as a flat ``dict`` (raw-sample shape)."""
+    def __getitem__(self, idx: int) -> Any:
+        """Return the ``idx``-th record.
+
+        Packed readers return a flat ``dict``. Frame readers return a
+        ``Sequence[Frame]``.
+        """
         ...
 
     def _compute_split_indices(
@@ -167,186 +184,6 @@ class BaseDataset(Dataset[Any], ABC):
 
 
 # ---------------------------------------------------------------------------
-# Cache-backed datasets
-# ---------------------------------------------------------------------------
-
-
-class _CacheBacked(BaseDataset):
-    """Shared implementation: load a cache file, expose samples + task_states.
-
-    The cache is in packed layout (see :func:`molix.data.cache._pack_samples`)
-    — a fixed number of big concat tensors plus cumsum pointers. ``__getitem__``
-    reconstructs a sample dict on the fly by slicing into those tensors, so the
-    per-item cost is O(n_keys) and uses views (no storage copy when ``mmap=True``).
-    """
-
-    def __init__(self, sink: str | Path | PackedCache, *, mmap: bool) -> None:
-        self._cache = sink if isinstance(sink, PackedCache) else PackedCache(sink)
-        payload = self._cache.load(mmap=mmap)
-        self._payload: dict[str, Any] = payload
-        self._n_samples: int = int(payload["n_samples"])
-        self._task_states: dict[str, Any] = payload.get("task_states", {}) or {}
-
-    def __len__(self) -> int:
-        return self._n_samples
-
-    def __getitem__(self, idx: int) -> dict:  # type: ignore[override]
-        return PackedCache.unpack_sample(self._payload, idx)
-
-    def packed_view(self) -> PackedView:
-        """Return a read-only :class:`PackedView` over this cache's payload.
-
-        Identity-mapped (local index == packed row). Consumed by
-        :func:`molix.data.collate.collate_packed` to build batches by
-        slicing the packed tensors directly.
-        """
-        return PackedView(self._payload)
-
-    @property
-    def sink(self) -> Path:
-        """Path to the cache file backing this dataset."""
-        return self._cache.sink
-
-    @property
-    def task_states(self) -> Mapping[str, Any]:
-        """Mapping ``{task_name: state_dict}`` restored from the cache."""
-        return self._task_states
-
-    def get_task_state(self, name: str) -> Any:
-        """Return the fitted state for ``name`` (raises :class:`KeyError`)."""
-        return self._task_states[name]
-
-    def stats(self) -> dict[str, Any]:
-        """Fitted :class:`DatasetTask` state keyed by task name.
-
-        Returns a shallow copy of ``{task_name: state_dict}`` for every
-        :class:`~molix.data.task.DatasetTask` in the pipeline that
-        produced this cache (e.g. ``AtomicDress``). The inner dict is the
-        task's own ``state_dict`` payload.
-
-        For dataset-wide connectivity statistics (``avg_num_neighbors``,
-        ``max_atoms``, ``max_edges``) use the dedicated properties on this
-        class — those are derived directly from the packed cache pointers
-        and don't need a dataset task to compute.
-
-        Also callable on :class:`SubsetDataset`: its ``__getattr__``
-        forwards unknown attributes to the wrapped dataset, so
-        ``subset.stats()`` returns the same mapping as the full dataset's.
-        """
-        return dict(self._task_states)
-
-    @cached_property
-    def avg_num_neighbors(self) -> float:
-        """Dataset-wide ⟨|N(i)|⟩ = total_edges / total_atoms.
-
-        Derived from packed cache pointers — no fit pass needed. With
-        ``NeighborList(symmetry=True)`` this equals the mean number of
-        neighbours per atom (Allegro/MACE normalisation constant).
-
-        Returns ``0.0`` if the cache has no edge or atom pointers.
-        """
-        atom_ptr = self._payload.get("atom_ptr")
-        edge_ptr = self._payload.get("edge_ptr")
-        if atom_ptr is None or edge_ptr is None:
-            return 0.0
-        total_atoms = int(atom_ptr[-1].item())
-        if total_atoms <= 0:
-            return 0.0
-        total_edges = int(edge_ptr[-1].item())
-        return total_edges / total_atoms
-
-    def _ptr_counts(self, ptr_key: str) -> torch.Tensor:
-        """Per-sample counts ``(n_samples,)`` from the ``ptr_key`` cumsum pointer."""
-        ptr = self._payload.get(ptr_key)
-        if ptr is None:
-            kind = "per-atom" if ptr_key == "atom_ptr" else "per-edge"
-            raise ValueError(
-                f"cache at {self.sink} has no '{ptr_key}' pointer — it was "
-                f"built without {kind} keys. Re-run the pipeline with a task "
-                f"that emits {kind} tensors (e.g. NeighborList for edges) to "
-                "make these counts available."
-            )
-        return (ptr[1:] - ptr[:-1]).long()
-
-    @cached_property
-    def atom_counts(self) -> torch.Tensor:
-        """Per-sample atom counts, shape ``(n_samples,)``, dtype ``long``.
-
-        Derived from the packed ``atom_ptr`` cumsum pointer
-        (``ptr[idx+1] - ptr[idx]``) in one vectorized pass — no sample is
-        unpacked. Used by
-        :class:`~molix.data.sampler.TokenBudgetBatchSampler` to enforce
-        per-batch atom budgets.
-
-        Raises:
-            ValueError: The cache was built without per-atom keys.
-        """
-        return self._ptr_counts("atom_ptr")
-
-    @cached_property
-    def edge_counts(self) -> torch.Tensor:
-        """Per-sample edge counts, shape ``(n_samples,)``, dtype ``long``.
-
-        Derived from the packed ``edge_ptr`` cumsum pointer
-        (``ptr[idx+1] - ptr[idx]``) in one vectorized pass — no sample is
-        unpacked.
-
-        Raises:
-            ValueError: The cache was built without per-edge keys.
-        """
-        return self._ptr_counts("edge_ptr")
-
-    @cached_property
-    def max_atoms(self) -> int:
-        """Largest single-sample atom count. ``0`` if no per-atom keys."""
-        atom_ptr = self._payload.get("atom_ptr")
-        if atom_ptr is None or atom_ptr.numel() < 2:
-            return 0
-        return int((atom_ptr[1:] - atom_ptr[:-1]).max().item())
-
-    @cached_property
-    def max_edges(self) -> int:
-        """Largest single-sample edge count. ``0`` if no per-edge keys."""
-        edge_ptr = self._payload.get("edge_ptr")
-        if edge_ptr is None or edge_ptr.numel() < 2:
-            return 0
-        return int((edge_ptr[1:] - edge_ptr[:-1]).max().item())
-
-
-class MmapDataset(_CacheBacked):
-    """Memory-mapped cache reader.
-
-    Tensor storages are mmap'd via ``torch.load(mmap=True)`` — page-in on
-    demand, shared OS page cache across DataLoader workers, no pickle of
-    tensor data after the initial load.
-
-    Args:
-        sink: Cache path, or an existing
-            :class:`~molix.data.cache.PackedCache`, normally produced by
-            :meth:`PipelineSpec.cache <molix.data.pipeline.PipelineSpec.cache>`.
-    """
-
-    def __init__(self, sink: str | Path | PackedCache) -> None:
-        super().__init__(sink, mmap=True)
-
-
-class CachedDataset(_CacheBacked):
-    """In-memory cache reader — full copy resident in RAM.
-
-    Fine for small datasets (≲10k samples). For larger ones, prefer
-    :class:`MmapDataset`.
-
-    Args:
-        sink: Cache path, or an existing
-            :class:`~molix.data.cache.PackedCache`, normally produced by
-            :meth:`PipelineSpec.cache <molix.data.pipeline.PipelineSpec.cache>`.
-    """
-
-    def __init__(self, sink: str | Path | PackedCache) -> None:
-        super().__init__(sink, mmap=False)
-
-
-# ---------------------------------------------------------------------------
 # SubsetDataset
 # ---------------------------------------------------------------------------
 
@@ -357,42 +194,56 @@ class SubsetDataset(BaseDataset):
     Produced by :meth:`BaseDataset.split` or constructed directly from
     pre-computed indices (the workflow-driven split-first pattern).
 
-    Connectivity statistics (``avg_num_neighbors``, ``max_atoms``,
-    ``max_edges``) are recomputed over ``self._indices`` — a train subset
-    reports train-only stats, not the full-dataset values. This is the
-    right semantics for Allegro/MACE normalisation, which must not peek at
-    val/test.
+    Every per-index reading — table lengths through :meth:`count_rows`, the
+    labels at :attr:`task_labels` / :attr:`group_ids` — is the wrapped
+    dataset's, gathered at this view's indices: a train view reports
+    train-only values, and each is ``len(self)`` long.
     """
 
     def __init__(self, dataset: BaseDataset, indices: list[int]) -> None:
         self._dataset = dataset
         self._indices = indices
 
-    def __getattr__(self, name: str) -> Any:
-        """Forward unknown public attributes to the wrapped dataset.
+    @property
+    def dataset(self) -> BaseDataset:
+        """The wrapped dataset this view indexes."""
+        return self._dataset
 
-        Lets subset views transparently expose dataset-declared attributes
-        (e.g. ``target_schema``) so :class:`~molix.data.DataModule`
-        auto-discovery works on splits. Private / dunder names raise
-        :class:`AttributeError` instead of forwarding — during unpickling
-        ``__setstate__`` has not populated ``__dict__`` yet, so reaching
-        for ``self._dataset`` would recurse.
+    @property
+    def indices(self) -> list[int]:
+        """Parent indices this view exposes, in view order."""
+        return self._indices
 
-        Args:
-            name: Attribute name being looked up.
+    @property
+    def task_labels(self) -> tuple[str, ...]:
+        """The wrapped dataset's per-index task labels, gathered at this view's indices.
 
-        Raises:
-            AttributeError: ``name`` is private/dunder, or absent on the
-                wrapped dataset.
+        The wrapped dataset is a labelled one — :class:`~molix.data.FrameDataset`
+        or :class:`~molix.data.DataMixture` — and the result is ``len(self)`` long.
         """
-        if name.startswith("_"):
-            raise AttributeError(name)
-        return getattr(self._dataset, name)
+        labels = self._dataset.task_labels
+        return tuple(labels[i] for i in self._indices)
+
+    @property
+    def group_ids(self) -> tuple[str, ...]:
+        """The wrapped dataset's per-index sampling groups, gathered at this view's indices."""
+        groups = self._dataset.group_ids
+        return tuple(groups[i] for i in self._indices)
+
+    def count_rows(self, table: str) -> torch.Tensor:
+        """The parent's lengths, gathered at this subset's indices.
+
+        Read through the parent rather than through ``self[i]`` so a parent that
+        answers from a count sidecar keeps doing so — a split must not turn an
+        O(1) metadata read into materialising every sample.
+        """
+        counts = BaseDataset.nrows_of(self.dataset, table)
+        return counts[torch.as_tensor(self._indices, dtype=torch.long)]
 
     def __len__(self) -> int:
         return len(self._indices)
 
-    def __getitem__(self, idx: int) -> dict:  # type: ignore[override]
+    def __getitem__(self, idx: int) -> dict:
         """Return the sample at the ``idx``-th index of this subset's view.
 
         Maps the local index through ``self._indices`` and defers to the
@@ -400,99 +251,46 @@ class SubsetDataset(BaseDataset):
         """
         return self._dataset[self._indices[idx]]
 
-    def packed_view(self) -> PackedView:
-        """Return a :class:`PackedView` remapped to this subset's indices.
 
-        Delegates to the wrapped dataset's view and composes the index
-        maps, so a (possibly nested) subset's local indices resolve to
-        packed rows in one hop.
+#: Valence tables name their per-unit count column after the singular family
+#: (``bonds`` -> ``bond_n``), which is how a count sidecar spells them.
+def _no_table(source: Any, table: str) -> ValueError:
+    """Refuse a fabricated table-length vector."""
+    if table == "pairs":
+        return ValueError(
+            f"{type(source).__name__} has no {table!r} table: the cutoff graph is a "
+            "function of positions and a radius, so it is built downstream by "
+            "NeighborList, never carried by a dataset. Budget batches on frame "
+            "table nrows instead."
+        )
+    return ValueError(
+        f"{type(source).__name__} has no {table!r} table: no Frame block of that name is declared."
+    )
 
-        Raises:
-            AttributeError: The wrapped dataset is not packed-cache-backed
-                (has no ``packed_view``); the caller treats this as
-                "no fast path" and falls back to per-sample collation.
-        """
-        return self._dataset.packed_view().remap(self._indices)
 
-    @cached_property
-    def avg_num_neighbors(self) -> float:
-        """Split-local ⟨|N(i)|⟩ = Σ_{i∈subset} n_edges_i / Σ_{i∈subset} n_atoms_i."""
-        payload = getattr(self._dataset, "_payload", None)
-        if payload is None:
-            return getattr(self._dataset, "avg_num_neighbors", 0.0)
-        atom_ptr = payload.get("atom_ptr")
-        edge_ptr = payload.get("edge_ptr")
-        if atom_ptr is None or edge_ptr is None:
-            return 0.0
-        idx = torch.as_tensor(self._indices, dtype=torch.long)
-        n_atoms = (atom_ptr[idx + 1] - atom_ptr[idx]).sum()
-        if int(n_atoms.item()) <= 0:
-            return 0.0
-        n_edges = (edge_ptr[idx + 1] - edge_ptr[idx]).sum()
-        return float(n_edges.item()) / float(n_atoms.item())
+def _record_nrows(sample: Any, table: str) -> int:
+    """``sample[table].n_rows`` of one Frame, or the sum over a sequence."""
+    if isinstance(sample, (Frame, FrameLike)):
+        frame = borrow_frame(sample)
+        try:
+            return int(frame[table].n_rows)
+        except KeyError as exc:
+            raise _no_table(sample, table) from exc
+    if isinstance(sample, (tuple, list)):
+        return sum(_record_nrows(item, table) for item in sample)
+    raise TypeError(
+        f"{type(sample).__name__} is not a Frame or a sequence of Frames; "
+        f"packing reads frame[{table!r}].n_rows"
+    )
 
-    @cached_property
-    def atom_counts(self) -> torch.Tensor:
-        """Per-sample atom counts over this subset's indices, ``(len(self),)``, dtype ``long``.
 
-        Gathers the wrapped dataset's :attr:`atom_counts` at this view's
-        packed indices — defined explicitly (not ``__getattr__``-forwarded)
-        so the values are remapped instead of silently returning the
-        full-dataset vector. Nested subsets compose naturally.
+def _counts(source: Any, table: str) -> torch.Tensor:
+    """Per-row lengths by materialising every sample — the fallback route.
 
-        Raises:
-            ValueError: The wrapped cache was built without per-atom keys
-                (propagated from the wrapped dataset's :attr:`atom_counts`).
-        """
-        idx = torch.as_tensor(self._indices, dtype=torch.long)
-        return self._dataset.atom_counts[idx]
-
-    @cached_property
-    def edge_counts(self) -> torch.Tensor:
-        """Per-sample edge counts over this subset's indices, ``(len(self),)``, dtype ``long``.
-
-        Gathers the wrapped dataset's :attr:`edge_counts` at this view's
-        packed indices; see :attr:`atom_counts` for why this is explicit.
-
-        Raises:
-            ValueError: The wrapped cache was built without per-edge keys
-                (propagated from the wrapped dataset's :attr:`edge_counts`).
-        """
-        idx = torch.as_tensor(self._indices, dtype=torch.long)
-        return self._dataset.edge_counts[idx]
-
-    @cached_property
-    def max_atoms(self) -> int:
-        """Largest single-sample atom count over this subset's indices.
-
-        Computed from the wrapped dataset's packed ``atom_ptr`` pointers
-        restricted to ``self._indices``. Falls back to the wrapped
-        dataset's ``max_atoms`` when no packed payload is reachable, and is
-        ``0`` when there are no per-atom keys or the subset is empty.
-        """
-        payload = getattr(self._dataset, "_payload", None)
-        if payload is None:
-            return getattr(self._dataset, "max_atoms", 0)
-        atom_ptr = payload.get("atom_ptr")
-        if atom_ptr is None or not self._indices:
-            return 0
-        idx = torch.as_tensor(self._indices, dtype=torch.long)
-        return int((atom_ptr[idx + 1] - atom_ptr[idx]).max().item())
-
-    @cached_property
-    def max_edges(self) -> int:
-        """Largest single-sample edge count over this subset's indices.
-
-        Computed from the wrapped dataset's packed ``edge_ptr`` pointers
-        restricted to ``self._indices``. Falls back to the wrapped
-        dataset's ``max_edges`` when no packed payload is reachable, and is
-        ``0`` when there are no per-edge keys or the subset is empty.
-        """
-        payload = getattr(self._dataset, "_payload", None)
-        if payload is None:
-            return getattr(self._dataset, "max_edges", 0)
-        edge_ptr = payload.get("edge_ptr")
-        if edge_ptr is None or not self._indices:
-            return 0
-        idx = torch.as_tensor(self._indices, dtype=torch.long)
-        return int((edge_ptr[idx + 1] - edge_ptr[idx]).max().item())
+    Reached only when a source declares no :attr:`BaseDataset.counted_tables`
+    entry and implements no :meth:`BaseDataset.count_rows`.
+    """
+    rows = torch.empty(len(source), dtype=torch.long)
+    for i in range(len(source)):
+        rows[i] = _record_nrows(source[i], table)
+    return rows

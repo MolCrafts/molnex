@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>经典力场参数优化器 · 工程验收</title>
+<style>
+:root{--paper:#f4f6f4;--ink:#132e36;--sub:#475e65;--muted:#586e72;--green:#006653;--mint:#e2f4ec;--warm:#a34519;--rule:#d8e3e0;--old:#90a8b3;--focus:#2076a5}
+*{box-sizing:border-box}
+body{background:var(--paper);margin:0;color:var(--ink);font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1136px;margin:0 auto;padding:0 28px}
+header{background:#102f39;color:white}
+header>div{padding-top:24px;padding-bottom:48px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;border-bottom:1px solid #ffffff33;padding-bottom:18px;font-size:13px;color:#deeeee}
+.brand{display:inline-flex;align-items:center;gap:10px;letter-spacing:.08em;font-weight:750}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.32;padding:25px 0 9px;font-weight:740;letter-spacing:.01em}
+header p{color:#d2e7e6;max-width:58em}
+h2{font-size:22px;line-height:1.5}
+h3{font-size:16px;line-height:1.6}
+a{color:var(--green);text-underline-offset:3px}
+section,.kpis{background:white;border:1px solid var(--rule);border-radius:14px;padding:26px;margin:18px 0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);margin-top:-24px;padding:20px 14px;box-shadow:0 6px 18px #102f3906}
+.kpis>div{border-left:1px solid var(--rule);padding:2px 19px}
+.kpis>div:first-child{border:0}
+.kpis strong{display:block;color:var(--green);font-size:31px;font-weight:710;line-height:1.4}
+.kpis small,.small{font-size:13px;color:var(--muted)}
+.barhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:var(--sub);padding:15px 0}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend span:before{content:"";display:inline-block;width:16px;height:8px;background:var(--old);border-radius:2px}
+.legend span+span:before{background:var(--green)}
+.buttons{padding:3px;display:flex;gap:2px;border-radius:9px;background:#f0f4f2}
+button{font:inherit;font-size:14px;cursor:pointer;border:0;background:transparent;color:var(--sub);padding:6px 13px;border-radius:7px}
+button[aria-pressed=true]{background:var(--green);color:white}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+p{color:var(--sub);margin-top:8px}
+.row{display:grid;grid-template-columns:185px minmax(50px,1fr) 95px 80px;gap:15px;align-items:center;padding:13px 0;border-top:1px solid #e5ecea}
+.row h3{font-size:15px}
+.pair{display:flex;flex-direction:column;gap:8px}
+.bar{height:11px;border-radius:2px;background:#eff3f4}
+.bar i{display:block;height:100%;border-radius:2px;background:var(--old)}
+.bar+.bar i{background:var(--green)}
+.right{text-align:right}
+.nums{font-size:13px;line-height:1.45;color:var(--sub)}
+.nums div+div,.gain{color:var(--green);font-weight:720}
+.gain{font-size:20px;white-space:nowrap}
+.note{border-radius:8px;border-left:3px solid var(--green);background:#edf7f3;padding:12px 15px;margin:14px 0 0;color:#214d45}
+.warn{color:var(--warm)}
+.note.warn{background:#fcf4ee;border-color:var(--warm)}
+.scroll{overflow:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-size:14px}
+td,th{padding:11px 12px;border-bottom:1px solid #e3ece8}
+th{font-weight:600;background:#f0f5f2;color:var(--sub)}
+td:first-child,th:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+details{border-top:1px solid var(--rule);padding:12px 0;margin-top:15px}
+details:last-child{padding-bottom:0}
+summary{cursor:pointer;font-weight:620;color:var(--green)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid section{margin:0;min-width:0}
+footer{margin:24px 0 40px;color:var(--sub);font-size:13px;overflow-wrap:anywhere}
+code{font-family:ui-monospace,monospace;font-size:.93em;overflow-wrap:anywhere}
+@media(max-width:860px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr;row-gap:17px}.kpis>div:nth-child(3){border:0}.row{grid-template-columns:165px 1fr 75px 65px;gap:8px}.gain{font-size:18px}}
+@media(max-width:620px){main,header>div{padding-left:14px;padding-right:14px}section{padding:16px}.kpis{padding:16px 6px}.kpis>div{padding:0 10px}.kpis strong{font-size:24px}.kpis small{font-size:12px}
+.head{gap:7px}h2{font-size:19px}.row{grid-template-columns:1fr 70px;gap:5px 12px}.row h3,.row .small{display:inline}.row .small{margin-left:8px}.row .gain{grid-column:2;grid-row:1}.nums{font-size:12px}
+button{padding:6px clamp(5px,2.2vw,10px);font-size:13px}.buttons{flex-wrap:wrap}table{font-size:13px}td,th{padding:10px 9px}.legend{padding:12px 0}}
+@media screen and (max-width:620px){
+.stack table,.stack tbody{display:block}
+.stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.stack tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#f5f8f6;border-radius:8px;padding:7px 10px;margin:7px 0;gap:4px 8px}
+.stack td{display:block;text-align:left;padding:1px 0;border:none;font-size:14px}
+.stack td:first-child{grid-column:1/-1;font-weight:650;border-bottom:1px solid var(--rule);padding-bottom:4px}
+.stack td:not(:first-child)::before{display:block;content:attr(data-label);font-size:12px;color:var(--muted)}
+.stack td:last-child:nth-child(even){grid-column:1/-1}
+#pairs td:first-child,#reuse td:first-child,#memory td:first-child{white-space:normal}
+#pairs td,#pairs th,#memory td,#memory th,#reuse td,#reuse th{padding:7px 4px;font-size:12px;white-space:normal}
+}
+@media print{body{background:#fff}section,.kpis,.row{break-inside:avoid}header,button[aria-pressed=true],.bar i{print-color-adjust:exact}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div>
+<div class="head">
+<span class="brand"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 30 30" fill="none" stroke="#89e3c4" stroke-width="2.25"><path d="M6 8l11 6-9 9m9-9 7-9m-7 9 7 10"/><g fill="#89e3c4"><circle cx="6" cy="8" r="3"/><circle cx="8" cy="23" r="3"/><circle cx="24" cy="5" r="3"/><circle cx="24" cy="24" r="3"/><circle cx="17" cy="14" r="4"/></g></svg>MolNex &nbsp;/&nbsp; General FF</span>
+<span>工程验收 · 2026-12-18 · CPU 单线程</span></div>
+<h1>经典力场参数优化器</h1>
+<p>比较离线建表、校准、训练和引擎复算。工程版沿用研究版的参数，速度提升不代表预测误差降低。默认选第 140 轮，扭转扫描可选第 144 轮。</p>
+</div></header>
+<main>
+<noscript><section>请启用 JavaScript 查看内嵌结果，或阅读同目录的 README.md。</section></noscript>
+<div id="summary" class="kpis"></div>
+<section aria-labelledby="buildtitle">
+<div class="barhead">
+<h2 id="buildtitle">生成经典势参数表</h2>
+<div class="buttons" id="modes" role="group" aria-label="工程版运行方式">
+<button type="button" data-mode="new_session" aria-pressed="true">新会话</button>
+<button type="button" data-mode="warm" aria-pressed="false">复用权重</button>
+<button type="button" data-mode="warm_batched" aria-pressed="false">复用并批量计算</button>
+</div>
+</div>
+<p id="modeinfo"></p>
+<div class="legend"><span>研究版</span><span>工程版</span>各行以研究版用时为基准。数字为中位数，单位为毫秒，越小越快。</div>
+<div id="bars" aria-live="polite"></div>
+<p class="note" id="readout"></p>
+<details><summary>查看每组用时的四分位区间</summary><div id="ranges" class="scroll"></div>
+<p class="small">同一进程预热 2 轮后，轮换顺序测量 11 轮。区间为第 25 至 75 百分位。建表计时包含 SMILES 解析，不含保存文件或启动解释器。</p></details>
+</section>
+<div class="grid">
+<section><h2>共享计算的收益</h2><div class="scroll" id="reuse"></div>
+<p class="small">静电使用三种模板。其余两项使用 64 个实例、608 个原子，每次都校验坐标。表中列出毫秒。</p></section>
+<section><h2>训练和校准的内存开销</h2><div class="scroll" id="memory"></div>
+<p class="small">首行为 64 个 SPICE 分子的批张量，后两行为校准六种组合中的最大追踪分配。单位为十进制 MB，未测进程总内存。</p>
+<p id="blocktime" class="small warn"></p></section>
+</div>
+<section>
+<h2>与研究版解析实现的数值差异</h2>
+<p>经典势用标准 LAMMPS 复算。能量取总能和六个分项中最大的绝对差，力取所有原子各分量中的最大绝对差。</p>
+<div class="scroll" id="native"></div>
+<p class="small">能量用 kcal/mol，力用 kcal/(mol·Å)。各调度另外运行 20 个独立静电单点。每条 NVE 轨迹为 512 步，步长 0.1 fs。测试覆盖真空小分子和短时积分。</p>
+<p class="note">需要复现实验表时请使用默认调度。显式批量调度改变了 FP32 矩阵乘法的形状和浮点运算顺序。生成参数后，每个模拟步的网络调用次数为零。</p>
+</section>
+<section aria-labelledby="accuracy">
+<div class="barhead">
+<h2 id="accuracy">实际分子的预测误差</h2>
+<div class="buttons" id="quality-modes" role="group" aria-label="按分子汇总误差">
+<button type="button" data-stat="mean" aria-pressed="true">均值</button>
+<button type="button" data-stat="median" aria-pressed="false">中位数</button>
+<button type="button" data-stat="p95" aria-pressed="false">P95</button>
+<button type="button" data-stat="worst" aria-pressed="false">最大值</button>
+</div></div>
+<p id="q-sample"></p>
+<div class="scroll" id="internal-errors" aria-live="polite"></div>
+<p class="small">先对每个分子移除一个能量常数，再算相对能量 RMSE 和笛卡尔力分量 RMSE。能量用 kcal/mol，力用 kcal/(mol·Å)。数值越小越好。</p>
+<p class="note" id="comparison"></p>
+<details><summary>查看另外两种函数形式和逐分子变化</summary>
+<div class="scroll" id="projected-errors"></div><p class="small" id="q-difference"></p>
+<p class="small">两种投影都未使用校准构象。GAFF2 和 OPLS-AA 仅指函数形式。此对照使用历史面板，其中部分 SPICE 分子曾用于静电研究。</p></details>
+</section>
+<section>
+<h2>键合读出的训练开销</h2>
+<p>同一批 64 个分子、2,479 个原子、3,200 帧。网络使用 FP32。新接口默认使用 FP64 标签统计，减小预测残差很小时的舍入误差。</p>
+<div class="scroll" id="training"></div>
+<p class="small" id="fitnote"></p>
+<details><summary>查看 NumPy 大页设置下的打包时间（毫秒）</summary><div id="pages" class="scroll"></div>
+<p class="small">打包从内存记录开始。前向与反向传播从已打包的张量开始，未计 AdamW 更新。两条 FP32 对照和公开接口分轮配对测试。</p></details>
+</section>
+<section>
+<h2>近距检查与特殊输入</h2>
+<p>同一份 MolPy 原生库，比较兼容算法和新增的 <code>Box.has_close_pair</code>。这里只计近距检查。</p>
+<div class="scroll" id="pairs"></div>
+<p class="note warn">密集平面上恰好在距离阈值命中的例子，旧方法在靠前的分区即命中。新方法需要先构建空间索引，耗时更长。</p>
+</section>
+<footer>
+<p><a href="README.md">使用边界与复现命令</a> · <a href="results/benchmark.json">原始计时</a> · <a href="results/native.json">引擎回归</a> · <a href="results/quality.json">分子误差</a> · <a href="results/training.json">训练对照</a> · <a href="results/projection.json">投影</a> · <a href="results/long-series.json">分块校准</a> · <a href="results/standalone.json">独立验收</a></p>
+<p id="env"></p>
+</footer>
+</main>
+<script type="application/json" id="evidence">__METRICS__</script>
+<script>
+"use strict";
+const R = JSON.parse(document.getElementById("evidence").textContent);
+const M = R.measurements, T = R.training, N = R.native;
+const byId = id => document.getElementById(id);
+const fixed = (n,p=2) => n.toLocaleString("en-US",{minimumFractionDigits:p,maximumFractionDigits:p});
+const sci = n => n === 0 ? "0" : n.toExponential(2).replace(/e([+-]?\d+)$/,(_,e)=>" × 10<sup>"+String(Number(e)).replace("-","−")+"</sup>");
+const gain = v => fixed(v)+"×";
+const time = v => fixed(v.median_ms);
+function table(id, titles, body) {
+  byId(id).classList.toggle("stack",titles.length>4 || id==="pages" || id==="ranges");
+  byId(id).innerHTML = "<table><thead><tr>"+titles.map(k=>'<th scope="col">'+k+'</th>').join("")+
+    "</tr></thead><tbody>"+body.map(row=>"<tr>"+row.map((k,i)=>'<td data-label="'+titles[i]+'">'+k+'</td>').join("")+"</tr>").join("")+"</tbody></table>";
+}
+const counts = Object.values(N);
+byId("summary").innerHTML = [
+  [gain(M.build.six_targets.timings.new_session.speedup),"新会话 · 96 个输入生成六表"],
+  [gain(M.electrostatics.all_modes.timings.new_session.speedup),"新会话 · 12 种静电配置"],
+  [fixed(counts.reduce((n,s)=>n+s.singles+s.compact_singles,0),0),"LAMMPS 单点"],
+  [counts.reduce((n,s)=>n+s.trajectories,0),"512 步短轨迹"]
+].map(([v,desc])=>"<div><strong>"+v+"</strong><small>"+desc+"</small></div>").join("");
+const labels = [
+  ["one","乙醇","单个输入"],
+  ["sixteen","16 个输入","16 张图"],
+  ["panel","96 个输入","95 张图"],
+  ["repeats","96 个名称","8 张图"],
+  ["six_targets","96 个输入","六套参数"]
+];
+const help = {
+  new_session:"每次新建参数化会话，含读取所需权重。前四组使用 joint 内部势，最后一组同时生成两种读出与三种函数形式的所有组合。",
+  warm:"同一进程复用已加载的权重。每次仍重新解析分子图并构造独立的输出表。研究版按原有接口运行。",
+  warm_batched:"复用已加载的权重，并显式启用分子批量计算。此调度允许末位数值变化。研究版按原有接口运行。"
+};
+function draw(key) {
+  byId("modeinfo").textContent=help[key];
+  document.querySelectorAll("#modes button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===key)));
+  const intervals=[];
+  byId("bars").innerHTML=labels.map(([k,title,note])=>{
+    const stats=M.build[k].timings, a=stats.research, b=stats[key];
+    const quartile = v=>fixed(v.p25_ms)+" – "+fixed(v.p75_ms);
+    intervals.push([title+" · "+note,quartile(a),quartile(b),gain(b.paired_speedup)]);
+    return '<div class="row"><div><h3>'+title+'</h3><span class="small">'+note+'</span></div>'+
+      '<div class="pair" aria-hidden="true"><div class="bar"><i></i></div><div class="bar"><i style="width:'+
+      (100*b.median_ms/a.median_ms)+'%"></i></div></div><div class="right nums"><div>'+time(a)+'</div><div>'+
+      time(b)+'</div></div><div class="right gain">'+gain(b.speedup)+'</div></div>';
+  }).join("");
+  table("ranges",["样本","研究版 ms","工程版 ms","逐轮倍数中位数"],intervals);
+  const six=M.build.six_targets.timings, cold=M.process.timings;
+  byId("readout").textContent="同一工程会话中，六套参数分开生成需 "+time(six.warm_separate)+" ms，合并生成需 "+time(six.warm)+
+     " ms。单独启动 Python 生成乙醇默认表并写盘，研究版 "+fixed(cold.research.median_ms/1000)+" 秒，工程版 "+fixed(cold.engineering.median_ms/1000)+" 秒。";
+}
+document.querySelectorAll("#modes button").forEach(b=>b.addEventListener("click",()=>draw(b.dataset.mode)));
+draw("new_session");
+table("reuse",["任务","研究版","工程版","加速比"],[
+  ["12 种静电配置",M.electrostatics.all_modes.timings,"new_session"],
+  ["渲染原生输入",M.reuse.render_64.timings,"engineering"],
+  ["LJ 与静电能及力",M.reuse.lj_forces_64.timings,"engineering"]
+].map(([title,v,key])=>[title,time(v.research),time(v[key]),gain(v[key].speedup)]));
+const peak=(series,key)=>Math.max(...series.rows.map(r=>r.peak_traced_bytes[key]));
+const mem=T.sample.tensor_bytes;
+const penalty=R.series.high_symmetry.rows.map(r=>1/r.speedup);
+byId("blocktime").textContent="立方烷使用 4 MiB 工作区预算，分成 "+R.series.high_symmetry.plan.blocks+
+  " 块后，用时增至原来的 "+fixed(Math.min(...penalty))+"–"+fixed(Math.max(...penalty))+" 倍。";
+table("memory",["场景","基线","工程版","降幅"],[
+  ["训练批张量",mem.before,T.public.tensor_bytes],
+  ...[["long_series","193 帧、47 原子"],["high_symmetry","128 帧立方烷"]].map(
+    ([k,name])=>[name,peak(R.series[k],"dense"),peak(R.series[k],"blocked")])
+].map(([name,x,y])=>[name,fixed(x/1e6,1),fixed(y/1e6,1),fixed((1-y/x)*100,1)+"%"]));
+table("native",["调度","经典势单点","能量最大差","力最大差","静电能量最大差","静电力最大差"],
+   [["默认",N.default],["显式批量",N.batched]].map(([name,item])=>[name,item.singles,
+   ...[item.energy_max,item.force_max,item.compact_energy_max,item.compact_force_max].map(sci)]));
+table("training",["路径","批张量 MB","打包 ms","前后向 ms","力 MSE 最大偏差"],[
+  ["研究版 FP32",mem.before,T.timing,"before","fp32"],
+  ["工程版 FP32 对照",mem.after,T.timing,"after","fp32"],
+  ["工程版默认 FP64 统计",T.public.tensor_bytes,T.public.timing,"after","fp64"]
+].map(([n,b,t,k,p])=>[n,fixed(b/1e6,1),time(t.pack[k]),time(t.forward_backward[k]),
+                      sci(T.public.direct_max_abs[p].force_mse)]));
+const panels=R.quality.datasets, datasets=Object.values(panels);
+const total=k=>fixed(datasets.reduce((n,s)=>n+s[k],0),0);
+byId("q-sample").textContent="工程版默认调度复算 "+total("graphs")+" 个分子、"+total("frames")+
+  " 帧。SPICE 热构象和扭转扫描各 2,048 个分子，每个分子等权。保留全部 "+total("flagged_frames")+" 个标记帧。";
+function showStat(stat) {
+  document.querySelectorAll("#quality-modes button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.stat===stat)));
+  const columns=["读出与函数形式","热构象能量","热构象力","扫描能量","扫描力"];
+  const row=([tag,label])=>[label,...[panels.spice,panels.scan].flatMap(d=>
+    d.default.metrics[tag][stat].slice(0,2).map(x=>fixed(x,4)))];
+  table("internal-errors",columns,[["140","140 · 默认内部势"],["144","144 · 联合内部势"]].map(row));
+  table("projected-errors",columns,["140","144"].flatMap(t=>[["-gaff2","GAFF2"],["-opls-aa","OPLS-AA"]].map(
+    ([k,s])=>row([t+k,t+" · "+s]))));
+}
+document.querySelectorAll("#quality-modes button").forEach(b=>b.addEventListener("click",()=>showStat(b.dataset.stat)));
+showStat("mean");
+const largest=(mode,k)=>Math.max(...datasets.map(d=>d[mode][k]));
+const perGraph=k=>sci(Math.max(...datasets.map(d=>d.batched.max_abs_graph_error_change[k])));
+byId("comparison").innerHTML="默认调度复现第 157 轮的历史统计，六套参数的统计量最大绝对差为 "+
+  sci(largest("default","max_abs"))+"，极值分子均一致。按均值选用时，第 140 轮在热构象上误差较小，第 144 轮在扭转扫描上误差较小。";
+byId("q-difference").innerHTML="显式批量相对默认调度，逐分子能量 RMSE 最大变化 "+perGraph(0)+
+  " kcal/mol，力 RMSE 最大变化 "+perGraph(1)+" kcal/(mol·Å)。";
+const traces=T.public.training_only;
+byId("fitnote").textContent="力 MSE 与逐帧直接残差比较，单位为 (kcal/(mol·Å))²。两条 FP32 路径在该批次的损失与 "+
+  fixed(T.numerical.gradient_size,0)+" 个梯度逐项一致。固定同一训练批次，从损失 "+fixed(traces.default.loss[0],4)+
+  " 出发，默认学习率首步升至 "+fixed(traces.default.loss[1],4)+"。学习率 0.0018 和 0.0001 各更新 5 次后分别为 "+fixed(traces.default.loss[5],4)+" 和 "+
+  fixed(traces.small_step.loss[5],4)+"。这些训练值不用于判断泛化能力。";
+table("pages",["设置","研究版 FP32","工程版 FP32","默认 FP64 统计"],
+  [["NumPy 默认",T],["不请求大页",R.pages_off]].map(([n,t])=>[n,time(t.timing.pack.before),
+    time(t.timing.pack.after),time(t.public.timing.pack.after)]));
+const tests={mixture_38:"38 原子混合物",mixture_608:"608 原子混合物",mixture_1216:"1,216 原子混合物",
+  line:"131,072 点有序长链",permuted_line:"同一长链随机打乱",coincident_first_two:"长链首两点重合",
+  plane_outlier:"密集平面加远离群点",plane_boundary:"密集平面边界命中"};
+table("pairs",["样本","兼容算法 μs","原生算法 μs","加速比"],Object.entries(tests).map(([key,name])=>{
+  const {native,compatibility}=M.proximity[key].timings;
+  const cls=native.speedup<1?"warn":"";
+  return [name,fixed(1000*compatibility.median_ms),fixed(1000*native.median_ms),'<span class="'+cls+'">'+gain(native.speedup)+'</span>'];
+}));
+const E=R.environment;
+byId("env").textContent=E.cpu+" · Python "+E.python+" · PyTorch "+E.torch+" · MolPy "+E.molpy+
+  " · "+R.release.files+" 个交付文件 · 清单 SHA-256 "+R.release.sha256;
+</script>
+</body>
+</html>

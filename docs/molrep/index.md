@@ -1,7 +1,7 @@
 # MolRep
 
 MolRep is the representation learning package in MolNex. Use it for molecular
-embeddings, radial and angular bases, equivariant interaction blocks, pooling,
+embeddings, radial and angular bases, equivariant interaction blocks,
 and readout primitives.
 
 ## Tutorials
@@ -15,6 +15,9 @@ and readout primitives.
   and readouts.
 - [Embeddings](user-guide/embeddings.md): turn atomic numbers and scalar inputs
   into learned features.
+- [Equivariant operators](user-guide/equivariance.md): the channelwise
+  product, symmetric contraction, spherical harmonics, Allegro contractions
+  and linear map on molnex's own kernels, with the CPU reference.
 
 ## Explanation
 

@@ -14,13 +14,28 @@ from molpot.potentials.elec.potentials import Potential
 class PMECalculator(Calculator):
     """Particle-Mesh Ewald (PME) calculator with FFT-based k-space evaluation.
 
-    Scaling: :math:`\\mathcal{O}(N \\log N)` with particle count.
+    Particle-Mesh Ewald spreads the atomic charges onto a regular grid, does the
+    reciprocal-space part of the Ewald sum as one fast Fourier transform (FFT)
+    on that grid, and interpolates the result back to the atoms. Scaling:
+    :math:`\\mathcal{O}(N \\log N)` with particle count :math:`N`, against the
+    :math:`\\mathcal{O}(N^2)` of summing every k-vector explicitly.
 
     Args:
-        potential: :class:`Potential` with smearing set.
-        mesh_spacing: Target real-space mesh spacing (determines FFT grid size).
-        interpolation_nodes: Number of interpolation nodes per axis (3-7).
-        full_neighbor_list: If True, full neighbor list expected.
+        potential: :class:`Potential` with ``smearing`` set — the Gaussian width
+            (Å) of the real/reciprocal split, which this calculator evaluates the
+            reciprocal half of.
+        mesh_spacing: Target real-space mesh spacing in Å; the FFT grid size is
+            derived from it by
+            :func:`~molpot.potentials.elec.lib.kvectors.get_ns_mesh`. Ignored
+            once :meth:`bind` freezes a shape.
+        interpolation_nodes: Number of mesh points per axis each charge is spread
+            over (3-7).
+        full_neighbor_list: ``True`` when the neighbour list handed to
+            :meth:`Calculator.forward` holds both ``(i, j)`` and ``(j, i)``.
+
+    Raises:
+        ValueError: ``potential.smearing`` is unset or not positive — without a
+            split width there is no reciprocal part to evaluate.
 
     Reference:
         Darden, T. et al. J. Chem. Phys. 98, 10089–10092 (1993)
@@ -64,16 +79,37 @@ class PMECalculator(Calculator):
             method="Lagrange",
         )
         self.interpolation_nodes: int = interpolation_nodes
-        # Cache last (cell, ns) so fixed-cell MD does not rebuild k-filter every step.
-        self._cached_cell: Optional[torch.Tensor] = None
-        self._cached_ns: Optional[torch.Tensor] = None
+        # Frozen mesh shape, set by :meth:`bind`; ``None`` means unbound. Three
+        # Python ints, never a tensor: the mesh libraries size their grids off
+        # these, and an int read off a device tensor is the host sync that
+        # breaks the compiled graph.
+        self._bound_ns_mesh: tuple[int, int, int] | None = None
 
-    def _mesh_cache_valid(self, cell: torch.Tensor, ns: torch.Tensor) -> bool:
-        if self._cached_cell is None or self._cached_ns is None:
-            return False
-        if self._cached_cell.device != cell.device or self._cached_ns.device != ns.device:
-            return False
-        return bool(torch.equal(self._cached_ns, ns) and torch.allclose(self._cached_cell, cell))
+    def bind(self, ns_mesh: tuple[int, int, int]) -> None:
+        """Freeze the FFT mesh shape, so later calls size nothing off the cell.
+
+        A bound calculator sizes nothing off the cell: the interpolator and
+        the k-space filter keep this shape, and build their stencil and k-grid
+        from the **live** cell on every :meth:`_compute_kspace` call — which is
+        what a barostat needs, where the filter has to follow the lattice for
+        the strain derivative to exist.
+
+        Idempotent: binding the same shape twice replaces one constant with an
+        equal one. The owner that sized the shape is responsible for refusing
+        cells the mesh cannot resolve — see
+        :meth:`molpot.forcefield.pair_terms.CoulombPeriodicPotential.bind_cell`.
+
+        The shape travels on as three Python ints — the interpolator and the
+        k-space filter take their grid counts from them directly, so nothing
+        on the bound path reads a mesh dimension back off the device (see
+        :class:`~molpot.potentials.elec.lib.mesh_interpolator.MeshInterpolator`
+        for the two modes).
+
+        Args:
+            ns_mesh: Mesh points per axis, three Python ints (powers of two for
+                a fast FFT).
+        """
+        self._bound_ns_mesh = (int(ns_mesh[0]), int(ns_mesh[1]), int(ns_mesh[2]))
 
     def _compute_kspace(
         self,
@@ -86,34 +122,60 @@ class PMECalculator(Calculator):
     ) -> torch.Tensor:
         """Compute the PME k-space contribution via FFT.
 
+        Bound (:meth:`bind`) the mesh keeps the frozen shape; unbound it is
+        sized off the cell, a host read for eager callers only. Either way the
+        stencil and the k-space filter are built from the live cell and
+        positions on every call and passed along, never stored: the
+        interpolator and the filter hold metadata only, because a leaf-derived
+        tensor kept on a module is a leaked graph output to dynamo.
+
         Args:
-            charges: Atomic charges ``(n_atoms, n_channels)``.
-            cell: Unit cell matrix ``(3, 3)``.
-            positions: Cartesian coordinates ``(n_atoms, 3)``.
-            periodic: Boolean mask ``(3,)`` for periodic directions (unused).
-            node_mask: Optional boolean mask ``(n_atoms,)`` (unused).
-            kvectors: Optional precomputed k-vectors (unused).
+            charges: Atomic charges ``(n_atoms, n_channels)`` in ``e``.
+            cell: Unit cell matrix ``(3, 3)`` in Å, rows being the lattice
+                vectors. Read live: the stencil and the k-space filter are
+                built from it on every call.
+            positions: Cartesian coordinates ``(n_atoms, 3)`` in Å.
+            periodic: Boolean mask ``(3,)`` of which lattice directions are
+                periodic. It selects the slab correction the potential adds
+                (:meth:`~molpot.potentials.elec.potentials.Potential.pbc_correction`):
+                a mask with exactly two ``True`` entries is the 2D-periodic
+                case, and ``None`` means all three directions are periodic.
+            node_mask: Must be ``None``. A per-atom mask belongs to the batched
+                path, which the mesh calculators do not have.
+            kvectors: Must be ``None``. The mesh path builds its own k-vector
+                grid from ``cell`` at the current mesh shape; precomputed
+                vectors are the explicit-Ewald route's argument.
 
         Returns:
-            K-space potential ``(n_atoms, n_channels)``.
+            K-space potential per atom ``(n_atoms, n_channels)``, in the
+            potential's own unit per unit charge (kcal mol⁻¹ e⁻¹ with the
+            ``real`` prefactor). Multiplying by the charges and summing gives
+            the reciprocal-space energy.
+
+        Raises:
+            NotImplementedError: ``node_mask`` or ``kvectors`` is not ``None``.
         """
         if node_mask is not None or kvectors is not None:
             raise NotImplementedError("Batching not implemented for mesh-based calculators")
-        ns = get_ns_mesh(cell, self.mesh_spacing)
+        bound_ns: Optional[tuple[int, int, int]] = self._bound_ns_mesh
+        ns = get_ns_mesh(cell, self.mesh_spacing) if bound_ns is None else bound_ns
+        # Metadata only — dtype, device, mesh shape. The cell and positions go
+        # to each call below as arguments; the stencil and the filter they
+        # yield are values that live inside this one call, never state on the
+        # interpolator or the filter (a leaf-derived tensor parked on a module
+        # is a leaked graph output to dynamo).
+        self.mesh_interpolator.update(cell, ns)
+        self.kspace_filter.update(ns)
 
-        if not self._mesh_cache_valid(cell, ns):
-            self.mesh_interpolator.update(cell, ns)
-            self.kspace_filter.update(cell, ns)
-            self._cached_cell = cell.detach().clone()
-            self._cached_ns = ns.detach().clone()
+        stencil = self.mesh_interpolator.compute_weights(positions, cell)
+        rho_mesh = self.mesh_interpolator.points_to_mesh(charges, stencil)
 
-        self.mesh_interpolator.compute_weights(positions)
-        rho_mesh = self.mesh_interpolator.points_to_mesh(particle_weights=charges)
-
-        potential_mesh = self.kspace_filter.forward(rho_mesh)
+        potential_mesh = self.kspace_filter.forward(rho_mesh, cell)
 
         ivolume = torch.abs(cell.det()).pow(-1)
-        interpolated_potential = self.mesh_interpolator.mesh_to_points(potential_mesh) * ivolume
+        interpolated_potential = (
+            self.mesh_interpolator.mesh_to_points(potential_mesh, stencil) * ivolume
+        )
 
         interpolated_potential -= charges * self.potential.self_contribution()
 

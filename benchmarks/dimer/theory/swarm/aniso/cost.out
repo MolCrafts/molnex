@@ -1,0 +1,6 @@
+isotropic s-s:             100.6 ns/pair   1.00
+s+p (ladder to f2):      estimated between the two
+s+p+d (traceless Q):       447.6 ns/pair   4.45
+off-centre, 2 clouds/atom:   402.2 ns/pair   4.00   (4 s-s evaluations)
+off-centre, 3 clouds/atom:   905.0 ns/pair   9.00   (9 s-s evaluations)
+exponentials per atom pair: iso 2, s+p+d 2, off-centre 2 m^2; square roots: 1, 1, m^2

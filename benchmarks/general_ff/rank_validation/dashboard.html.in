@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>静电与短程表 · 独立验证 59</title>
+<style>
+:root{--ink:#172c33;--slate:#516469;--rule:#cfdbd7;--base:#f3f6f4;--paper:#fff;--jade:#07705f;--teal:#047561;--water:#e3f2ec;--clay:#a04328;--sand:#f8eee6;--blue:#275674}
+*{box-sizing:border-box} body{background:var(--base);color:var(--ink);margin:0;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums} main,header{width:min(1120px,94%);margin:auto}
+header{padding:36px 0 18px}h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3.25vw,42px);font-weight:700;letter-spacing:-.03em}h2{font-size:19px}small,.hint,footer{font-size:13px;color:var(--slate)}.tag{color:var(--teal);font:600 12px ui-monospace,monospace;letter-spacing:.11em;margin-bottom:9px}.intro{color:var(--slate);margin-top:5px}.line{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}.scope{background:var(--ink);color:white;padding:18px 22px;border-radius:14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:19px}.scope label{display:grid;gap:5px;font-size:13px;color:#d5e4e3;min-width:0}select{appearance:auto;max-width:100%;font:inherit;font-size:15px;padding:8px;border-radius:7px;border:1px solid #bbccc7;color:var(--ink);background:#fff;width:100%}button,select{cursor:pointer}button{color:var(--ink);font:inherit;border:none;border-radius:6px;background:transparent;padding:5px 14px}button[aria-pressed=true]{color:#fff;background:var(--jade)}button:focus-visible,select:focus-visible{outline:3px solid #d28129;outline-offset:2px}.switch{background:#eef3f1;border-radius:9px;padding:3px;display:flex}.obs{display:grid;grid-template-columns: 1fr 1fr;gap:14px;margin:16px 0}.card,.section{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:20px;min-width:0}.section{margin-bottom:16px}.delta{font-size:34px;font-weight:650;line-height:1.3;margin:8px 0}.minus{color:var(--teal)}.plus{color:var(--clay)}.pair{font-weight:550}.interval{font:14px/1.65 ui-monospace,monospace;margin-top:6px;letter-spacing:-.025em}.subtle{font-size:13px;color:var(--slate);margin-top:6px}.chip{color:var(--jade);background:var(--water);border-radius:5px;font-size:12px;padding:3px 8px}.section .hint{margin:4px 0 10px}.row{display:grid;grid-template-columns:minmax(118px,140px) 1fr 88px;gap:14px;align-items:center;padding:7px 0}.track{background:#edf2f0;border-radius:4px;height:14px}.bar{height:100%;border-radius:4px;background:#79959a}.new .bar{background:var(--jade)}.old .bar{background:#b5633e}.name,.num{font-size:14px}.new{color:var(--jade);font-weight:650}.old{color:#924426;font-weight:600}.num{text-align:right}.foot{border-top:1px solid var(--rule);margin-top:12px;padding-top:14px}
+.wrap{max-width:100%;overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}th,td{padding:9px 13px;text-align:right;border-bottom:1px solid #e2eae7}th{font-weight:520;font-size:12px;color:var(--slate)}td:first-child,th:first-child{text-align:left;padding-left:1px}td:last-child,th:last-child{padding-right:3px}tbody tr:last-child td{border-bottom:none}.twocol{display:grid;grid-template-columns: 1.1fr 1fr;gap:18px}#note{margin:12px 0 0;padding:14px 18px;border-left:4px solid var(--jade);font-size:14px;background:var(--water);border-radius:6px}#note.neutral{background:#e6edef;border-color:var(--blue)}#total{font-size:13px;color:var(--slate);margin-top:9px}
+.mol{white-space:normal;overflow-wrap:anywhere;background:#f1f5f3;font:13px ui-monospace,monospace;padding:4px 7px;border-radius:5px}.small{font-size:13px}.small th,.small td{padding:8px}.small th:first-child,.small td:first-child{padding-left:0}.bold{font-weight:600}summary{cursor:pointer;font-weight:650}details p,footer p{margin:9px 0}footer{padding:0 2px 32px} .wrap:focus-visible{outline:2px solid var(--teal)}
+@media(max-width:870px){.twocol{display:block}.twocol .section{width:100%}.scope{gap:9px;padding:16px}.card{padding:15px}.delta{font-size:29px}}
+@media(max-width:640px){.scope{grid-template-columns:1fr 1fr;padding:13px}.scope label:nth-child(3){grid-column:1/-1}.obs{display:block}.card{margin-bottom:10px}.row{grid-template-columns:110px 1fr 66px;gap:7px}.name,.num{font-size:13px}.interval{font-size:13px}header{padding-top:20px}h2{font-size:17px}body{font-size:14px}.delta{font-size:27px}.section{padding:14px}.intro{font-size:13px}.switch button{font-size:13px;padding:5px 10px}.tag{letter-spacing:.04em}.scope select{font-size:14px}th,td{padding:8px}.small{font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+<div class="line"><div class="tag">MOLNEX　/　GENERAL FF　·　59</div><span class="chip" id="badge">512 对 · 1,536 帧</span></div>
+<h1>二阶多极配套短程表的独立验证</h1>
+<p class="intro">同一组分子和取向，六种原生 LAMMPS 配置与两套官方 ByteFF 势。误差越小越好。</p>
+</header>
+<main>
+<div class="scope">
+<label>分子对分组<select id="group"></select></label><label>距离范围<select id="layer"></select></label><label>60A P2 的对照表<select id="base"></select></label>
+</div>
+<div class="line"><p id="total" aria-live="polite"></p><button id="reset" type="button">恢复主比较</button></div>
+<div class="obs" id="cards"></div>
+<div class="twocol">
+<section class="section">
+<div class="line"><h2>八套势的平均误差</h2><div class="switch"><button id="energy" aria-pressed="false">能量</button><button id="force" aria-pressed="true">合力</button></div></div>
+<p class="hint" id="units"></p>
+<div id="chart" role="list"></div>
+<div class="line foot"><div class="switch"><button id="lin" aria-pressed="true">线性</button><button id="log" aria-pressed="false">对数</button></div><small id="scale"></small></div>
+</section>
+<section class="section"><h2 id="layersTitle">各距离层</h2>
+<p class="hint">固定分子分组，单列三层的平均误差与配对差。差值为新表减去对照。</p>
+<div class="wrap" tabindex="0"><table id="distance"></table></div>
+<p id="note"></p>
+</section>
+</div>
+<section class="section"><h2>逐对核查</h2>
+<p class="hint" id="inspect"></p>
+<div class="wrap" tabindex="0"><table class="small" id="pairs"></table></div></section>
+<details class="section"><summary>统计口径、覆盖与应用边界</summary>
+<p>左、右两片段取总力之差的一半。能量用绝对误差，片段合力用三维误差向量的模。每个分子对内的构型等权，分子对之间等权。误差差为 60A P2 减所选对照。95% 区间按分子对配对重采样 4,096 次，随机种子 137。</p>
+<p>全组另按单体身份重采样，给每对乘以两端抽中次数之积。只有 60A P2 对 30A P0 在全组两项误差的两种区间上界都小于零，才建议优先验证该分支。分层和其他比较为诊断，未校正多重性。</p>
+<p>近、中、远三档以最小跨分子原子距离相对范德华半径和的比值为准，依次为 [0.59, 0.74)、[0.80, 0.96)、[1.00, 1.24)。近层有强压缩，整体平均误差可能由此主导。类别按含 P、其余含 S、其余含 F 或 Cl、其余轻元素的顺序互斥划分。</p>
+<p>已见指 25 与 27 短程参数拟合时的单体身份。所有 512 个骨架组合均为新配对。未见端与短程拟合及开发隔离，单体可能已用于静电预训练。R1 主干冻结，60A 重拟合二阶永久多极配置下的短程表。S 关闭诱导偶极，P 打开互极化。0 仅保留单极，2 同时保留永久偶极和四极。六套表都启用电荷穿透。</p>
+<p>参考采用 ωB97M-V/def2-TZVPD 气相相互作用能与解析刚体梯度。LAMMPS 对离线参数作静态重放，ByteFF-26 与 ByteFF-Pol-25 由原版内核计算。这里不检验柔性分子内势、液相性质或长时动力学。</p>
+</details>
+<footer><p>报告可离线使用。配套压缩包包含逐帧读数、分组指标、差异区间与校验摘要。</p></footer>
+</main>
+<script type="application/json" id="dataset">__DATA__</script>
+<script>__SCRIPT__</script>
+</body></html>

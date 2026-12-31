@@ -51,34 +51,10 @@ References:
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Callable
 
 import torch
 import torch.nn as nn
-
-# Module-level marker set to ``True`` by
-# :class:`molpot.composition.Sonata`'s ``forward`` (and any future
-# LES-style electrostatics composer) after it has evaluated the
-# σ-screened multipole-Coulomb / Ewald energy on a batch. A subsequent
-# call to :meth:`Polarization.forward` reads this flag and emits a
-# ``UserWarning`` mentioning ``double-count`` so a user who hand-builds
-# a parallel ``Sonata + Polarization`` graph does not silently
-# double-count induction (Polarization's CG Thole solve is
-# self-consistent; Sonata's LES α-mode is non-self-consistent linear
-# response — composing both is physically wrong).
-_LES_ELECTROSTATICS_PRECOMPUTED = False
-
-
-def _set_les_electrostatics_precomputed(value: bool = True) -> None:
-    """Mark whether LES-style electrostatics has been evaluated this session.
-
-    Sonata's forward calls this with ``value=True`` at the end of its
-    Ewald evaluation. Tests that need to restore the default can call
-    with ``value=False``.
-    """
-    global _LES_ELECTROSTATICS_PRECOMPUTED
-    _LES_ELECTROSTATICS_PRECOMPUTED = bool(value)
 
 
 class Polarization(nn.Module):
@@ -88,7 +64,7 @@ class Polarization(nn.Module):
       1. Computing the permanent electric field from partial charges:
          ``E_perm,i = k_e · Σⱼ qⱼ · r̂ᵢⱼ / rᵢⱼ²``  (Coulomb's law).
       2. Building a sparse dipole-dipole interaction tensor T from
-         edge_index, with Thole damping and the same Coulomb prefactor:
+         pair_index, with Thole damping and the same Coulomb prefactor:
          ``Tᵢⱼ = k_e · λ(uᵢⱼ) · (3 r̂r̂ − I) / rᵢⱼ³``.
       3. Solving ``(α⁻¹ − T) · μ = E_perm`` per molecule via CG.
       4. ``U_pol = -½ Σᵢ μᵢ · E_perm,i`` per molecule.
@@ -103,10 +79,19 @@ class Polarization(nn.Module):
         :class:`EwaldMultipoleEnergy`. Pick exactly one model line:
         this :class:`Polarization` (classical-polarizable AMOEBA-style)
         OR the LES α-mode (ML interatomic potential). Composing both
-        on the same atoms double-counts induction; calling
-        :meth:`Polarization.forward` after a :class:`Sonata` forward in
-        the same Python process emits a ``UserWarning`` matching
-        ``double-count`` so the hazard surfaces at runtime.
+        on the same atoms double-counts induction. Only one composition
+        is guarded today: :class:`molpot.composition.Sonata` refuses a
+        :class:`Polarization` passed as its ``short_range_head``. This
+        class is **not** a registered style, so
+        :meth:`molpot.forcefield.PotentialMeta.check_composition` never
+        sees it and a hand-built *parallel* graph (Sonata's α-mode and
+        this module summed side by side) is unguarded until
+        ``composable-a1-03`` replaces this class with the registered
+        ``pair:induced/thole`` style (planned, ``VariationalInducedDipole``
+        — not in tree yet), at which point
+        ``check_composition``'s "at most one polarization style" rule
+        takes over. An energy evaluation reads no ambient module state
+        and never warns.
 
     Args:
         damping_factor: Thole-style damping factor for the dipole-dipole
@@ -134,8 +119,8 @@ class Polarization(nn.Module):
         charge: torch.Tensor,
         alpha: torch.Tensor,
         batch: torch.Tensor,
-        edge_index: torch.Tensor,
-        num_graphs: int | None = None,
+        pair_index: torch.Tensor,
+        num_graphs: int,
     ) -> torch.Tensor:
         """Compute induced-dipole polarization energy.
 
@@ -144,39 +129,16 @@ class Polarization(nn.Module):
             charge: Partial charges ``(N,)``.
             alpha: Isotropic polarizabilities ``(N,)``.
             batch: Graph index per atom ``(N,)``.
-            edge_index: Neighbor pairs ``(E, 2)``.
-            num_graphs: Number of graphs.
+            pair_index: Neighbor pairs ``(E, 2)``.
+            num_graphs: Number of graphs ``B`` — ``graphs.batch_size[0]`` of
+                the batch.
 
         Returns:
-            Per-graph polarization energy ``(B,)`` or scalar.
+            Per-graph polarization energy ``(B,)``.
         """
-        if _LES_ELECTROSTATICS_PRECOMPUTED:
-            warnings.warn(
-                "Polarization.forward called after an LES-style "
-                "electrostatics composer (e.g. molpot.composition.Sonata) "
-                "has already evaluated electrostatics in this session. "
-                "Combining this self-consistent CG Thole induced-dipole "
-                "solve with the LES α-mode (non-self-consistent linear "
-                "response) double-counts induction. Pick exactly one "
-                "model line: Polarization (classical-polarizable "
-                "AMOEBA-style) or Sonata's future LesPolarizable line "
-                "(ML interatomic potential).",
-                UserWarning,
-                stacklevel=2,
-            )
-            # One-shot consumption: reset the flag so subsequent
-            # ``Polarization.forward`` calls in unrelated test
-            # contexts (or downstream pipelines that no longer
-            # interleave Sonata) do not re-warn. A subsequent
-            # ``Sonata.forward`` will set the flag again.
-            _set_les_electrostatics_precomputed(False)
-
         N = pos.shape[0]
         device = pos.device
         dtype = pos.dtype
-
-        if num_graphs is None:
-            num_graphs = int(batch.max().item()) + 1
 
         # 1. Permanent electric field at each atom from charges (Coulomb's law).
         # E(r_src) = k_e · Σⱼ qⱼ · (r_src − r_j) / |r_src − r_j|³
@@ -185,8 +147,8 @@ class Polarization(nn.Module):
         # what we want is r_vec / r_norm³ = r̂ / r². Sign of r̂_{src→dst} vs
         # r̂_{dst→src} is irrelevant for the energy (μ flips with E so U_pol
         # = −½ μ·E_perm is sign-invariant); the chosen convention here
-        # matches the edge_index direction.
-        src, dst = edge_index[:, 0], edge_index[:, 1]
+        # matches the pair_index direction.
+        src, dst = pair_index[:, 0], pair_index[:, 1]
         r_vec = pos[dst] - pos[src]  # (E, 3)
         r_norm = r_vec.norm(dim=-1, keepdim=True).clamp(min=1e-8)  # (E, 1)
         r_hat = r_vec / r_norm  # (E, 3) unit

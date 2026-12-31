@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'">
+<title>MolNex · Medium 静电参数化验证</title>
+<style>
+:root{--ink:#102d3a;--mut:#526774;--dim:#697e86;--paper:#f4f7f7;--line:#d6e0e1;--tint:#e4f4ef;--teal:#006f64;--ochre:#994514;--ochrelight:#fff1e4;--blue:#3059a2;--radius:17px;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.72 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,select{font:inherit;font-weight:550;color:inherit;border:1px solid var(--line);border-radius:9px;background:white;padding:8px 13px;cursor:pointer;max-width:100%;line-height:1.45;transition:background .12s,color .12s}
+button:hover,select:hover,a:hover{color:var(--teal);border-color:var(--teal)}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #f4b550;outline-offset:3px}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+a{text-decoration:none;color:var(--mut)}strong{font-weight:700}h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:680;letter-spacing:-.023em;line-height:1.35}h1{font-size:clamp(29px,3.15vw,45px)}h2{font-size:24px}h3{font-size:19px}
+.mono,code{font-family:var(--mono)}.wrap{max-width:1192px;margin:auto;padding-inline:32px}header{background:white;border-bottom:1px solid var(--line)}header .wrap,.brand,nav,.actions,.heading,.row,.legend,.names{display:flex;align-items:center}header .wrap,.heading,.row,.names{justify-content:space-between;gap:15px}header .wrap{min-height:70px}.brand{gap:10px;white-space:nowrap}.brand b{font-size:22px;letter-spacing:-.8px}.brand small{border-left:1px solid var(--line);padding-left:13px;font-size:13px;color:var(--mut)}nav{gap:26px}nav a{font-size:14px}#download{font-size:13px;font-weight:600;color:var(--teal)}.preview{display:none;text-align:center;color:#92420c;background:var(--ochrelight);padding:5px}
+.intro{margin-block:38px 32px;display:grid;grid-template-columns:1.37fr 1fr;align-items:center;gap:36px}
+.eyebrow,.no{font:600 12px/1.5 var(--mono);letter-spacing:.08em;color:var(--teal)}
+.eyebrow{display:flex;align-items:center;gap:8px;margin-bottom:9px}.eyebrow:before{content:"";width:22px;height:3px;background:var(--teal)}
+.intro p{font-size:16px;max-width:660px;margin-top:12px;color:var(--mut)}.overview{background:var(--ink);color:white;border-radius:var(--radius);padding:21px 25px 19px}
+.overview .tag{display:flex;gap:12px;justify-content:space-between;font-size:13px;color:#b9d4dc}.tag b{color:#82e2c5;font-size:12px;letter-spacing:.04em}.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:12px;margin-top:15px}.flow b{display:block;font-size:33px;font-weight:600;line-height:1.2;letter-spacing:-.04em}.flow small{color:#cae0e4;font-size:13px}.flow i{font:normal 21px var(--mono);color:#84b3be}.flow div:last-child b{color:#87ebcd}.flow div:last-child{text-align:right}.flow div:nth-child(3){text-align:center}
+section{scroll-margin-top:20px;margin-bottom:35px}.heading{margin:0 1px 14px}.heading h2{display:flex;align-items:center;gap:14px}.no{font-size:14px}.heading p,.muted,.meta{color:var(--mut);font-size:13px}.box{background:white;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}.pad{padding:24px 27px}
+#cases{display:flex;flex-wrap:wrap;gap:8px;padding:17px 24px;border-bottom:1px solid var(--line);background:#fcfdfd}#cases button{font-size:14px;padding:8px 14px}.row{flex-wrap:wrap}.rTitle{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.verdict{font-size:13px;color:var(--teal);background:var(--tint);border-radius:7px;font-weight:650;padding:4px 9px}.verdict.partial{color:var(--ochre);background:var(--ochrelight)}.actions{gap:12px;flex-wrap:wrap}.actions select{font-size:14px;min-width:120px}#summary{color:var(--mut);max-width:920px;margin-block:7px 18px;font-size:14px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}.metric{border:1px solid var(--line);border-radius:14px;padding:17px 20px 16px;min-width:0}.metric .row b{font-size:16px}.unit{font-size:13px;color:var(--mut);font-weight:400}.metric .change{font:600 16px var(--mono)}.trend{color:var(--teal)}.bad{color:var(--ochre)}.neutral{color:var(--mut)}
+.rates{display:grid;grid-template-columns:auto minmax(30px,1fr) auto;align-items:center;gap:8px 15px;margin-block:14px 17px;font-size:14px;font-weight:600}.rates .value{font:600 19px var(--mono)}.series{height:12px;border-radius:3px;background:#eff3f3;overflow:hidden}.series i{display:block;height:100%;background:#8ea2ad;border-radius:3px}.series i.now{background:var(--teal)}.series i.now.bad{background:#bc672f}.series i.now.neutral{background:var(--blue)}
+.diff{border-top:1px solid #dee6e8;padding-top:12px}.diff .row{font-size:13px;color:var(--mut);gap:3px 12px}.diff .mono{font-size:13px;letter-spacing:-.04em}.axis{height:38px;position:relative;margin-top:3px;border-bottom:1px solid #d6e0e1}.axis:before{position:absolute;content:"";top:5px;bottom:0;left:50%;border-left:1px dashed #687f84}.axis:after{content:"";height:1px;background:#d7e0e1;position:absolute;width:100%;top:21px;z-index:0}.ci{position:absolute;height:4px;top:19px;z-index:1;border-radius:2px;background:currentColor}.ci:before,.ci:after{content:"";width:2px;height:12px;background:currentColor;position:absolute;left:0;bottom:-4px}.ci:after{left:auto;right:0}.pin{position:absolute;width:13px;height:13px;top:14.5px;margin-left:-6px;border:2px solid white;border-radius:50%;background:currentColor;box-shadow:0 0 0 1px currentColor;z-index:2}
+.axisnote{display:flex;justify-content:space-between;margin-top:4px;color:var(--dim);font-size:12px}.axisnote span:nth-child(2){position:absolute;left:50%;transform:translateX(-50%)}.axisnote{position:relative}
+.resultline{display:flex;align-items:center;gap:24px;justify-content:space-between;margin-top:16px;font-size:13px;color:var(--mut)}#both{white-space:nowrap}.resultline b{font-size:18px;color:var(--ink)}.band{background:#e9f2f1;color:#225147;display:flex;align-items:flex-start;gap:12px;padding:15px 25px;font-size:14px}.band b{white-space:nowrap}
+.split{display:grid;grid-template-columns:1fr 1fr}.inputs{border-right:1px solid var(--line)}.tags{display:grid;gap:7px;grid-template-columns:repeat(6,1fr);margin-block:14px 18px}.tags button{font-family:var(--mono);font-weight:650;font-size:17px;padding:9px}.tags button[aria-pressed=true]{background:var(--tint);color:var(--teal);border:1px solid #70b7a8}.tags button small{font:400 10px/1 var(--mono);opacity:.9;display:block;letter-spacing:.04em;padding-bottom:4px}.small{font-size:13px}.subtle{background:none;border:0;font-size:13px;color:var(--teal);padding:3px}
+label{font-weight:650}#profile{width:100%;margin:9px 0 11px}.sliceresult{background:#fafcfc;display:flex;flex-direction:column;justify-content:center}.number{font-size:clamp(28px,3vw,41px);line-height:1.5;font-weight:660;letter-spacing:-.04em}.mini{font-size:14px;font-weight:500;letter-spacing:0}.composition{display:flex;gap:2px;height:17px;border-radius:5px;overflow:hidden;margin-block:13px}.composition i{display:block;background:#33516b}.composition i:nth-child(2){background:#21887b}.composition i:nth-child(3){background:#c3853a}.composition i:nth-child(4){background:#e2eaea}.swatches{display:flex;align-items:center;flex-wrap:wrap;gap:6px 15px;font-size:12px;color:var(--mut)}
+.swatches i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:baseline}.note{font-size:14px;color:var(--mut);margin-top:12px}#files{word-break:break-word;overflow-wrap:anywhere;color:var(--mut);font-size:12px;margin-top:8px;line-height:1.7}.numberline{display:flex;gap:10px;justify-content:space-between;align-items:baseline;flex-wrap:wrap}#nfiles{font-size:14px;color:var(--teal);font-weight:650}.footnote{padding:0 27px 24px;font-size:13px;color:var(--mut)}
+.tbl{width:100%;border-collapse:collapse;line-height:1.55;text-align:right;font-size:15px}.tbl th,.tbl td{padding:13px 18px;border-top:1px solid #e3ebeb;vertical-align:middle}.tbl th{color:var(--mut);background:#f8fafa;font-weight:500;border-top:0;font-size:13px}.tbl td:first-child,.tbl th:first-child{text-align:left}.tbl td:first-child{font-weight:630}.tbl td:not(:first-child){font-family:var(--mono)}.notes{display:grid;gap:16px;grid-template-columns:1fr 1fr;margin-top:15px}.notes p,.whiteNote{padding:17px 21px;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--mut);font-size:14px}.notes strong,.whiteNote strong{color:var(--ink)}.whiteNote{border:none;border-top:1px solid var(--line);border-radius:0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.grid3 .pad{padding:20px 22px}.grid3 p{color:var(--mut);font-size:14px;margin-top:8px}.headline{font-size:26px;font-weight:670;margin-block:6px 4px;line-height:1.35}.headline small{font-weight:500;font-size:15px}.grid3 .eyebrow{letter-spacing:.025em;margin-bottom:14px;font-size:13px}.compareNote{margin-top:15px}.footer{border-top:1px solid var(--line);font-size:13px;color:var(--mut);padding:20px 0 32px}.footer .mono{font-size:12px;letter-spacing:.03em}.footer p{margin-bottom:8px}.nowrap{white-space:nowrap}
+@media(max-width:940px){nav{gap:13px}.brand small{display:none}.wrap{padding-inline:22px}.intro{gap:20px}.flow{gap:7px}.flow b{font-size:28px}.overview{padding:19px}.tbl td,.tbl th{padding:12px 10px}.grid3 .pad{padding:16px}.headline{font-size:23px}.metric{padding:14px}.pad{padding:21px}.tags{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:770px){.intro,.split,.charts,.notes,.grid3{grid-template-columns:1fr}.intro{gap:17px;margin:26px 0}.heading{align-items:flex-start;flex-wrap:wrap;gap:5px}.heading h2{font-size:22px}nav a{display:none}.inputs{border-right:0;border-bottom:1px solid var(--line)}.tags{grid-template-columns:repeat(6,1fr)}.resultline{flex-wrap:wrap;gap:6px}.overview{padding:16px 22px}.flow{margin-top:10px}.notes,.grid3{gap:10px}.row{gap:8px}.intro p{font-size:15px}.tbl thead{display:none}.tbl tbody,.tbl tr{display:block}.tbl tr{padding:12px 19px}.tbl tr+tr{border-top:1px solid var(--line)}.tbl td{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:4px 0;border:none}.tbl td:before{content:attr(data-label);font:13px/1.6 sans-serif;color:var(--mut)}.tbl td:first-child{font-size:16px}.tbl td:first-child:before{display:none}.legend{display:block}.rTitle h3{font-size:18px}.heading p{padding-left:0}.band{padding:14px 19px}.charts{gap:12px}.intro .eyebrow{font-size:11px}.grid3 .pad{padding:17px 20px}}
+@media(max-width:500px){.wrap{padding-inline:14px}header .wrap{min-height:59px}.brand b{font-size:19px}.brand svg{width:29px}.heading h2{font-size:21px}h1{font-size:27px}.brand{gap:6px}.intro p{font-size:14px}.pad{padding:16px}.tags{gap:6px}.tags button{padding:8px 3px;font-size:16px}#cases{gap:6px;padding:12px 14px;display:grid;grid-template-columns:repeat(3,1fr)}#cases button{font-size:13px;padding:7px 1px}.flow small{font-size:12px}.metric .row b{font-size:15px}.unit{display:block;font-size:12px}.flow b{font-size:25px}.flow i{font-size:16px}.flow{gap:6px}.metric{padding:12px}.rates{gap:6px 8px;font-size:13px}.rates .value{font-size:17px}.band{display:block;padding:15px}.band b{display:block;margin-bottom:4px}.meta{font-size:12px}.overview{padding:14px 16px}.diff .row,.diff .mono{font-size:12px}.footnote{padding:0 16px 17px}.intro{margin-top:22px}.rTitle{gap:7px}.heading p{font-size:12px}section{margin-bottom:26px}#download{padding:7px 10px}.notes p{padding:14px 18px}.headline{font-size:24px}}
+@media(max-width:350px){.tags,#cases{grid-template-columns:repeat(3,1fr)}h1{font-size:24px}.flow i{display:none}.flow{grid-template-columns:repeat(3,1fr)}.flow small{font-size:11px}.tag{font-size:12px}.actions{gap:5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{body{background:white}.wrap{max-width:none;padding:0}button,#cases,nav{display:none!important}.tags button[aria-pressed=true]{display:block!important}.overview,.metric,.box,.grid3{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div id="preview" class="preview">预览 · 补充构象仍在核验</div>
+<header><div class="wrap"><div class="brand">
+<svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#113444"/><path d="M8 22 16 10 28 15 22 26 8 22Z" stroke="#83dfc4" stroke-width="1.8" fill="none"/><g fill="#fff"><circle cx="8" cy="22" r="3"/><circle cx="16" cy="10" r="3"/><circle cx="28" cy="15" r="3"/><circle cx="22" cy="26" r="3"/></g></svg>
+<b>MolNex</b><small>静电力场 · 第一阶段</small></div>
+<nav aria-label="页面导航"><a href="#accuracy">精度</a><a href="#cut">子网</a><a href="#train">单卡训练</a><a href="#native">原生验证</a><button id="download">下载数据 ↓</button></nav></div></header>
+<main class="wrap">
+<div class="intro">
+<div><div class="eyebrow">MEDIUM &nbsp;/&nbsp; A100 &nbsp;·&nbsp; 18 — 21</div><h1>一次导表，原生运行 MD</h1><p>按体系保留所需元素与相互作用。每种分子拓扑只推理一次。可信参考几何能提高同构象精度，跨构象使用时仍需单独验证。</p></div>
+<div class="overview"><div class="tag"><span>7,800 原子混合盒</span><b>离线 → 原生</b></div>
+<div class="flow"><div><b>4</b><small>分子模板</small></div><i>→</i><div><b>1</b><small>推理批次</small></div><i>→</i><div><b>0</b><small>每步网络调用</small></div></div></div>
+</div>
+<section id="accuracy">
+<div class="heading"><h2><span class="no">01</span>不同使用场景的精度</h2><p>独立 PBE0 参考 · 按骨架配对 · 越低越好</p></div>
+<div class="box">
+<div id="cases" role="group" aria-label="选择精度对照场景"></div>
+<div class="pad"><div class="row"><div class="rTitle"><h3 id="question"></h3><span id="status" class="verdict"></span></div><div class="actions"><span id="count" class="meta"></span><select aria-label="选择样本范围" id="subgroup"></select></div></div>
+<p id="summary"></p><div class="charts" id="plots" aria-live="polite"></div>
+<div class="resultline"><span>横线显示误差均值差的 95% 区间，圆点为均值差。两项的区间都在零线左侧才通过。</span><span id="both"></span></div></div>
+<div class="band"><b>如何使用</b><span>只有拓扑时优先用纯图路径。参考构象校正只在离线阶段启用，不能根据轨迹逐帧重算电荷。</span></div>
+</div></section>
+<section id="cut">
+<div class="heading"><h2><span class="no">02</span>估算体系所需的子网</h2><p>按真实权重清单计算 · 双精度</p></div>
+<div class="box split">
+<div class="pad inputs"><div class="row"><label>选择元素</label><div><button class="subtle" id="hcno">H / C / N / O</button><button class="subtle" id="all">全选</button></div></div>
+<div class="tags" role="group" aria-label="体系元素" id="elements"></div>
+<label for="profile">静电模式</label><select id="profile">
+<option value="reference">参考构象 · 有效点电荷</option>
+<option value="effective">纯图 · 有效点电荷</option>
+<option value="point">纯图 · 物理单极</option>
+<option value="cloud">物理单极 + 球形穿透</option>
+<option value="dipole">永久多极 · 到偶极</option>
+<option value="quadrupole">永久多极 · 到四极</option>
+<option value="response">单极 + 诱导响应</option>
+</select><div id="limitation" class="muted"></div></div>
+<div class="pad sliceresult" aria-live="polite"><span class="muted">需加载的参数量</span><div class="numberline"><b class="number" id="total"></b><span id="nfiles"></span></div>
+<div class="composition" id="compose"></div><div class="swatches" id="swatches"></div>
+<p class="note" id="note"></p><div class="mono" id="files"></div>
+</div>
+</div></section>
+<section id="train">
+<div class="heading"><h2><span class="no">03</span>单张 A100 上的训练</h2><p>PCIe 80 GB · 每轮 2,438,720 个分子</p></div>
+<div class="box"><table class="tbl" id="table"></table>
+<p class="whiteNote">B8-M 主模型训练 8 轮。B8-M-G 冻结图模型，只训练新增校正参数，吞吐量对应不同工作量。显存为 PyTorch 峰值分配。低显存路径在 80 GB 卡上做了限额测试，仍需实际 40 GB 卡验证。</p></div>
+</section>
+<section id="native">
+<div class="heading"><h2><span class="no">04</span>交给原生引擎之后</h2><p>LAMMPS · 22 Jul 2025 Update 4 · CPU</p></div>
+<div id="md" class="grid3"></div>
+<div class="notes"><p><strong>原生接口已核对。</strong> 复制同一盒子至 6.24 万及 97.5 万原子时，仍使用 4 份模板参数。两种导入方式在放大后核对单点能量、力和电荷。</p>
+<p><strong>应用边界。</strong> 7,800 原子的短轨迹核对使用固定电荷，原有的键合项、LJ 及排除规则保持不变。尚不能凭这些结果推断长期稳定性、液体物性或完整力场精度。</p></div>
+</section>
+<footer class="footer"><p id="foot"></p><span class="mono">MolNex &nbsp;/&nbsp; Medium &nbsp;·&nbsp; 离线实验记录</span></footer></main>
+<script id="data" type="application/json">__STUDY__</script>
+<script>
+"use strict";
+const study=JSON.parse(document.getElementById("data").textContent);
+const $=id=>document.getElementById(id);
+const fmt=x=>x.toLocaleString("en-US");
+const signed=(x,n=4)=>(x>0?"+":x<0?"−":"")+Math.abs(x).toFixed(n);
+const percent=x=>(x*100).toFixed(1)+"%";
+function sci(x){
+ if(x===0)return "0";
+ const [n,p]=x.toExponential(2).split("e");
+ return n+" × 10<sup>"+p.replace("-","−").replace("+","")+"</sup>";
+}
+if(study.preview)$("preview").style.display="block";
+let active=0;
+function figure(item,row,i){
+ const name=["静电势 RMSE","偶极向量误差"][i],unit=["kcal/(mol·e)","D"][i];
+ const a=row.baseline[i],b=row.candidate[i],d=row.change[i],lo=row.lo[i],hi=row.hi[i];
+ const extent=Math.max(Math.abs(hi),Math.abs(lo),Math.abs(d),1e-8)*1.16;
+ const pos=x=>50+50*x/extent, pct=signed(100*(b/a-1),2)+"%";
+ const color=hi<0?"trend":lo>0?"bad":"neutral";
+ const bars=[a,b].map((v,j)=>'<span>'+(j?item.candidate:item.parent)+'</span>'+
+   '<div class="series" aria-hidden="true"><i class="'+(j?'now '+color:'')+'" style="width:'+100*v/Math.max(a,b)+'%"></i></div><b class="value">'+v.toFixed(4)+'</b>').join("");
+ return '<article class="metric"><div class="row"><b>'+name+' <small class="unit">'+unit+'</small></b><b class="change '+color+'">'+pct+'</b></div><div class="rates">'+bars+
+ '</div><div class="diff"><div class="row"><span>差值与 95% 区间</span><span class="mono">'+signed(d)+' ['+signed(lo)+', '+signed(hi)+']</span></div>'+
+ '<div aria-hidden="true" class="axis '+color+'"><i class="ci" style="left:'+pos(lo)+'%;width:'+(pos(hi)-pos(lo))+'%"></i><i class="pin" style="left:'+pos(d)+'%"></i></div>'+
+ '<div class="axisnote"><span>改善</span><span>0</span><span>退步</span></div></div></article>';
+}
+function results(){
+ const item=study.cases[active],row=item.variants[$("subgroup").value];
+ $("count").textContent=fmt(row.count)+" 个骨架";
+ $("status").textContent=row.passed?"两项均改善":"未通过双指标";
+ $("status").className="verdict"+(row.passed?"":" partial");
+ $("summary").textContent=item.note;
+ $("plots").innerHTML=[0,1].map(i=>figure(item,row,i)).join("");
+ $("both").innerHTML="两项同时降低的分子占 <b>"+percent(row.fraction)+"</b>";
+}
+function switchCase(k){
+ active=k;
+ const record=study.cases[k];
+ Array.from($("cases").children).forEach((b,i)=>b.setAttribute("aria-pressed",String(i===k)));
+ $("question").textContent=record.label;
+ const options=Object.keys(record.variants);
+ $("subgroup").replaceChildren(...options.map(label=>new Option(label,label)));
+ $("subgroup").hidden=options.length===1;
+ results();
+}
+study.cases.forEach((r,k)=>{
+ const b=document.createElement("button"); b.textContent=r.name;
+ b.addEventListener("click",()=>switchCase(k));$("cases").append(b);
+});
+$("subgroup").onchange=results;
+switchCase(0);
+
+const symbols=["H","B","C","N","O","F","Si","P","S","Cl","Br","I"];
+const partitions=study.partition;
+const buttons=partitions.elements.map((z,j)=>{
+ const b=document.createElement("button");b.innerHTML="<small>"+z+"</small>"+symbols[j];b.setAttribute("aria-label",symbols[j]);
+ b.onclick=()=>{b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")==="true"?"false":"true");refresh();};
+ $("elements").append(b);return b;
+});
+const heads={
+ effective:["effective"],reference:["effective","reference"],point:["charge"],
+ cloud:["charge","local","cloud"],dipole:["charge","local","dipole"],
+ quadrupole:["charge","local","dipole","quadrupole"],response:["charge","response"]
+};
+const limits={
+ reference:"每个分子需一套可信的展开坐标，最多 70 个原子。只启用有效电荷。",
+ effective:"分子图和原子 ID 即可。关闭永久多极、穿透和极化。",
+ point:"物理单极与有效电荷二选一。需要时可单独开启球形穿透。",
+ cloud:"周期示例只支持永久秩 0。短程修正保留相同的物理单极与 LJ。",
+ dipole:"非周期弯曲小分子示例中验证了水和硫化氢的局部轴。其余元素组合只估算文件大小。",
+ quadrupole:"非周期水和硫化氢示例。高阶读出需提供可定义的局部轴，任意体系尚未验证。",
+ response:"仅验证小型中性分子响应分项，显式氢、图直径至多 3 条键，元素限 H/C/N/O/S/Cl。诱导由引擎求解。"
+};
+function refresh(){
+ const mode=$("profile").value;
+ const use=partitions.elements.filter((z,i)=>buttons[i].getAttribute("aria-pressed")==="true");
+ const head=heads[mode],files=["shared",...use.map(z=>"z"+z),...head].map(s=>s+".pt");
+ $("limitation").textContent=limits[mode];
+ if(!use.length){
+   $("total").textContent="请选择元素";$("nfiles").textContent="";
+   ["compose","swatches","note","files"].forEach(k=>$(k).replaceChildren());return;
+ }
+ const get=name=>name==="reference.pt"?partitions.reference:name==="response.pt"?partitions.extra:partitions.files[name];
+ const sum=(arr,field)=>arr.reduce((total,name)=>total+get(name)[field],0);
+ const count=sum(files,"parameters"),mb=sum(files,"bytes")/2**20;
+ const base=partitions.parameters+(mode==="reference"?partitions.reference.parameters:mode==="response"?partitions.extra.parameters:0);
+ const n0=get("shared.pt").parameters,n1=sum(files.slice(1,1+use.length),"parameters"),n2=count-n0-n1;
+ $("total").textContent=fmt(count);
+ $("nfiles").textContent=files.length+" 个文件 · "+mb.toFixed(2)+" MiB";
+ const legend=["共享层","元素层","读出及校正","未加载"];
+ $("compose").innerHTML=[n0,n1,n2,base-count].map(n=>'<i style="flex:'+n+' 1 0%"></i>').join("");
+ $("swatches").innerHTML=legend.map((v,j)=>'<span><i style="background:'+["#33516b","#21887b","#c3853a","#e2eaea"][j]+'"></i>'+v+'</span>').join("");
+ const allowed=mode!=="response"||use.every(z=>[1,6,7,8,16,17].includes(z));
+ $("note").textContent=(allowed?"":"超出响应验证的元素范围。")+"与完整 Medium "+(mode==="reference"?"加校正头":mode==="response"?"加响应头":"主模型")+"相比少加载 "+percent(1-count/base)+" 的参数。这里只估算离线权重，不能据此推算 MD 加速比。";
+ $("files").textContent=files.join("  ·  ");
+}
+function selectElements(numbers){
+ buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(numbers.includes(partitions.elements[i]))));refresh();
+}
+$("all").onclick=()=>selectElements(partitions.elements);$("hcno").onclick=()=>selectElements([1,6,7,8]);$("profile").onchange=refresh;
+$("hcno").click();
+
+const cols=["训练对象","本阶段参数","优化步数","训练时间","分子 / 秒","GPU 利用率","显存峰值"];
+$("table").innerHTML="<thead><tr>"+cols.map(v=>'<th scope="col">'+v+"</th>").join("")+"</tr></thead><tbody>"+study.training.map(v=>{
+ const fields=[v.name,fmt(v.count),fmt(v.steps),(v.seconds/60).toFixed(2)+" 分钟",fmt(Math.round(v.rate)),v.util.toFixed(2)+"%",v.gib.toFixed(2)+" GiB"];
+ return "<tr>"+fields.map((u,i)=>'<td data-label="'+cols[i]+'">'+u+'</td>').join("")+"</tr>";
+}).join("")+"</tbody>";
+const m=study.measurement,before=m.binding.before,stream=m.binding.streaming;
+const cards=[
+ ["离线写入 · 97.5 万原子",before.seconds.toFixed(2)+" → "+stream.seconds.toFixed(2)+" <small>秒</small>","4 轮交替测量的中位数。峰值内存中位数从 "+fmt(Math.round(before.rss_mib))+" 降至 "+fmt(Math.round(stream.rss_mib))+" MiB，输出逐字节一致。"],
+ ["原生单点 · "+fmt(m.scale[1].atoms)+" 原子",sci(m.scale[1].errors.force),"两种路径最大力差，单位 kcal/(mol·Å)。所有 ID、坐标和类型一致，最大电荷差为 "+sci(m.scale[1].errors.charge)+" e。"],
+ ["短轨迹 · 7,800 原子",sci(m.nve),"NVE 最大能量漂移，单位 kcal/(mol·原子)。先后运行 4,000 步 NVT 和 4,000 步 NVE，电荷保持固定。"]
+];
+$("md").innerHTML=cards.map(r=>'<div class="box pad"><div class="eyebrow">'+r[0]+'</div><div class="headline">'+r[1]+'</div><p>'+r[2]+'</p></div>').join("");
+$("foot").textContent=(study.preview?"预览中。":"两阶段共 "+study.resource_hours.toFixed(3)+" GPU·小时，已核对本次作业释放。")+"各场景均以固定电荷计算，同一分子按独立骨架配对重采样 4,096 次。不同场景各自判定。";
+$("download").onclick=()=>{
+ const blob=new Blob([JSON.stringify(study,null,2)+"\n"],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="general-ff-19.json";document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),7000);
+};
+</script></body></html>

@@ -1,0 +1,47 @@
+
+== benzene  RHF/sto-3g  Loewdin basis, 36 orbitals, 42 e;  2*sum(eps_occ), dE in eV rel. to first geometry  (21s) ==
+  method                                 K.04   puck.15   | abs err(first) eV   max|err dE|
+  exact                               -0.4233   18.9548   |    +0.0000     0.0000
+  quad check                          -0.4233   18.9548   |    +0.0000     0.0000
+  (a) diag bonded-only                -0.4757   19.2973   |    -0.5693     0.3425
+  (a) diag bonded+1-3                 -0.5176   19.6664   |    +1.0079     0.7116
+  (a) BZ bonded graph fp              -0.4757   19.2979   |    -0.5693     0.3431
+  (a) BZ bonded T=0                   -0.5318   19.5536   |    -0.7811     0.5988
+  (a) BZ bonded T=1                   -0.6530   19.3451   |    -0.5571     0.3903
+  (a) BZ bonded T=2                   -0.7086   19.5184   |    -0.5718     0.5636
+  (b) loopy all T=0                   -0.5724   17.9506   |    +1.4955     1.0042
+  (b) loopy all+tri T=0               -0.8302   20.6752   |    +9.1034     1.7204
+  (b) loopy all T=1                   -0.7628   18.7703   |    -0.5130     0.3395
+  (b) loopy all+tri T=1               -0.7737   19.5192   |    +2.8754     0.5644
+  (b) loopy all T=2                   -0.8555   18.8675   |    -0.5999     0.4322
+  (b) loopy all+tri T=2               -0.8895   19.0930   |    +3.0715     0.4662
+  (b) loopy all T=3                   -0.9074   18.8764   |    -0.6040     0.4841
+  (b) loopy all+tri T=3               -0.9476   18.9976   |    +2.9448     0.5244
+  (b) loopy all fp                    -0.9837   18.8751   |    -0.6042     0.5604
+  resid loopy                        6.27e-13  9.76e-13  9.93e-13
+  (b) loopy all+tri fp                -1.0498   18.9800   |    +2.9468     0.6265
+  (b) loopy all+zeta fp               -0.4233   18.9548   |    +0.0000     0.0000
+  (b) loopy 1-3 fp                    -0.9985   18.9226   |    -0.3952     0.5752
+  (b) loopy 1-3+tri fp                -1.0679   19.0464   |    +3.1164     0.6446
+  (c) bonded + PT1                    -0.4105   18.7568   |    +1.9801     0.1980
+  (c) bonded + PT2                    -0.4239   18.9704   |    +0.0014     0.0156
+  (c) bonded + PT2pair                -0.4155   19.0350   |    -0.5034     0.0802
+  (c) bonded + pairdet                -0.4155   19.0361   |    -0.5068     0.0813
+  (c) bonded + PT2, 1-3 only          -0.5176   19.6668   |    +1.0332     0.7120
+  (c) bonded + pairdet, 1-3 only      -0.5170   19.7581   |    +0.6143     0.8033
+  (d) united: diag bonded-only        -0.5032   19.4344   |    +0.9392     0.4796
+  (d) united: BZ bonded fp            -0.5032   19.4356   |    +0.9392     0.4808
+  (d) united: BZ bonded T=0           -0.5517   20.7199   |    -0.1012     1.7651
+  (d) united: BZ bonded T=1           -0.6760   19.3095   |    +0.9661     0.3547
+  (d) united: BZ bonded T=2           -0.7363   19.8218   |    +0.9380     0.8670
+  (d) united: loopy all fp            -1.0002   18.9453   |    +2.3105     0.5770
+  resid united                       8.51e-13  9.76e-13  9.36e-13
+  (d) united: loopy all+tri fp        -1.0518   18.8308   |    +3.2596     0.6286
+  (d) united: bonded + PT1            -0.4211   18.7931   |    +0.9382     0.1617
+  (d) united: bonded + PT2            -0.4236   18.9530   |    +0.0030     0.0018
+  (d) united: bonded + PT2pair        -0.4148   18.9893   |    -0.1404     0.0345
+  (d) united: bonded + pairdet        -0.4148   18.9911   |    -0.1413     0.0363
+  |F| bonded                         4.08e+00  4.09e+00  3.94e+00
+  |F| 1-3                            5.09e-01  5.11e-01  4.63e-01
+  |F| beyond                         1.28e-01  1.28e-01  1.12e-01
+  gap                                5.45e-01  5.52e-01  4.34e-01

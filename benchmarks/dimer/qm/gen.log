@@ -1,0 +1,509 @@
+dev-1-02.npz: 256/256 labelled
+dev-5-02.npz: 256/256 labelled
+dev-1-03.npz: 256/256 labelled
+dev-5-03.npz: 256/256 labelled
+retry new-1 537 newton 2 6.366462912410498e-12 9.593308902822173e-08
+retry new-1 539 newton-atom 2 2.2737367544323206e-12 8.875297421440109e-07
+dev-1-04.npz: 256/256 labelled
+dev-5-04.npz: 256/256 labelled
+retry new-1 705 newton-atom 2 1.8189894035458565e-12 3.1681688934526164e-06
+dev-1-05.npz: 256/256 labelled
+dev-5-05.npz: 256/256 labelled
+dev-1-06.npz: 256/256 labelled
+dev-5-06.npz: 256/256 labelled
+dev-1-07.npz: 256/256 labelled
+retry new-5 455 shift 4 6.821210263296962e-12 8.717161099447424e-05
+dev-5-07.npz: 256/256 labelled
+dev-1-08.npz: 256/256 labelled
+dev-5-08.npz: 256/256 labelled
+dev-1-09.npz: 256/256 labelled
+dev-5-09.npz: 256/256 labelled
+dev-1-10.npz: 256/256 labelled
+dev-5-10.npz: 256/256 labelled
+dev-1-11.npz: 256/256 labelled
+dev-5-11.npz: 256/256 labelled
+dev-1-12.npz: 256/256 labelled
+dev-5-12.npz: 256/256 labelled
+retry new-1 537 newton-atom 2 1.000444171950221e-11 6.443265352373828e-07
+dev-1-13.npz: 256/256 labelled
+dev-5-13.npz: 256/256 labelled
+dev-1-14.npz: 256/256 labelled
+dev-5-14.npz: 256/256 labelled
+dev-1-15.npz: 256/256 labelled
+dev-5-15.npz: 256/256 labelled
+retry new-1 657 newton-atom 2 2.4556356947869062e-11 3.416804590372635e-07
+retry new-1 659 newton 2 9.094947017729282e-13 2.5271271653082295e-07
+dev-1-16.npz: 256/256 labelled
+dev-5-16.npz: 256/256 labelled
+dev-1-17.npz: 256/256 labelled
+dev-5-17.npz: 256/256 labelled
+dev-1-18.npz: 256/256 labelled
+dev-5-18.npz: 256/256 labelled
+dev-1-19.npz: 256/256 labelled
+dev-5-19.npz: 256/256 labelled
+dev-1-20.npz: 256/256 labelled
+dev-5-20.npz: 256/256 labelled
+dev-1-21.npz: 256/256 labelled
+dev-5-21.npz: 256/256 labelled
+dev-1-22.npz: 256/256 labelled
+dev-5-22.npz: 256/256 labelled
+dev-1-23.npz: 256/256 labelled
+dev-5-23.npz: 256/256 labelled
+dev-1-24.npz: 256/256 labelled
+dev-5-24.npz: 256/256 labelled
+dev-1-25.npz: 256/256 labelled
+dev-5-25.npz: 256/256 labelled
+dev-1-26.npz: 256/256 labelled
+dev-5-26.npz: 256/256 labelled
+dev-1-27.npz: 256/256 labelled
+dev-5-27.npz: 256/256 labelled
+dev-1-28.npz: 256/256 labelled
+dev-5-28.npz: 256/256 labelled
+dev-1-29.npz: 256/256 labelled
+dev-5-29.npz: 256/256 labelled
+dev-1-30.npz: 256/256 labelled
+dev-5-30.npz: 256/256 labelled
+dev-1-31.npz: 256/256 labelled
+retry new-5 693 newton 4 0.16870601493519644 12.095571917676692
+dev-5-31.npz: 256/256 labelled
+dev-1-32.npz: 256/256 labelled
+dev-5-32.npz: 256/256 labelled
+dev-1-33.npz: 256/256 labelled
+dev-5-33.npz: 256/256 labelled
+dev-1-34.npz: 256/256 labelled
+dev-5-34.npz: 256/256 labelled
+dev-1-35.npz: 256/256 labelled
+retry new-5 501 newton 2 1.8189894035458565e-11 7.32768626540703e-08
+retry new-5 503 newton 2 4.547473508864641e-12 1.5043893686339516e-07
+dev-5-35.npz: 256/256 labelled
+dev-1-36.npz: 256/256 labelled
+dev-5-36.npz: 256/256 labelled
+retry new-1 417 newton-atom 2 1.2732925824820995e-11 1.3106320828626394e-07
+retry new-1 419 newton-atom 2 4.547473508864641e-12 3.2424662022023654e-07
+dev-1-37.npz: 256/256 labelled
+dev-5-37.npz: 256/256 labelled
+dev-1-38.npz: 256/256 labelled
+retry new-5 537 newton 2 2.1827872842550278e-11 6.506989961574394e-07
+retry new-5 539 newton-atom 2 7.73070496506989e-12 3.3276220728906125e-07
+dev-5-38.npz: 256/256 labelled
+dev-1-39.npz: 256/256 labelled
+dev-5-39.npz: 256/256 labelled
+dev-1-40.npz: 256/256 labelled
+dev-5-40.npz: 256/256 labelled
+dev-1-41.npz: 256/256 labelled
+retry new-5 489 newton 2 1.2732925824820995e-11 2.233921794214666e-07
+retry new-5 491 newton 2 7.73070496506989e-12 5.005857801609892e-07
+dev-5-41.npz: 256/256 labelled
+dev-1-42.npz: 256/256 labelled
+dev-5-42.npz: 256/256 labelled
+dev-1-43.npz: 256/256 labelled
+dev-5-43.npz: 256/256 labelled
+dev-1-44.npz: 256/256 labelled
+dev-5-44.npz: 256/256 labelled
+dev-1-45.npz: 256/256 labelled
+dev-5-45.npz: 256/256 labelled
+dev-1-46.npz: 256/256 labelled
+dev-5-46.npz: 256/256 labelled
+dev-1-47.npz: 256/256 labelled
+dev-5-47.npz: 256/256 labelled
+dev-1-48.npz: 256/256 labelled
+retry new-5 657 newton-atom 2 2.000888343900442e-11 3.035980675747396e-07
+retry new-5 659 newton 2 1.8189894035458565e-12 8.175391146281186e-07
+dev-5-48.npz: 256/256 labelled
+dev-1-49.npz: 256/256 labelled
+dev-5-49.npz: 256/256 labelled
+dev-1-50.npz: 256/256 labelled
+dev-5-50.npz: 256/256 labelled
+dev-1-51.npz: 256/256 labelled
+dev-5-51.npz: 256/256 labelled
+dev-1-52.npz: 256/256 labelled
+dev-5-52.npz: 256/256 labelled
+dev-1-53.npz: 256/256 labelled
+dev-5-53.npz: 256/256 labelled
+retry new-1 441 newton 2 1.6370904631912708e-11 3.2869151023184884e-07
+retry new-1 443 newton 2 1.000444171950221e-11 1.0582605867170969e-06
+dev-1-54.npz: 256/256 labelled
+dev-5-54.npz: 256/256 labelled
+dev-1-55.npz: 256/256 labelled
+dev-5-55.npz: 256/256 labelled
+dev-1-56.npz: 256/256 labelled
+dev-5-56.npz: 256/256 labelled
+dev-1-57.npz: 256/256 labelled
+dev-5-57.npz: 256/256 labelled
+dev-1-58.npz: 256/256 labelled
+retry new-5 765 newton 2 2.1827872842550278e-11 2.3218666422852863e-07
+dev-5-58.npz: 256/256 labelled
+dev-1-59.npz: 256/256 labelled
+dev-5-59.npz: 256/256 labelled
+retry new-1 537 newton-atom 2 1.546140993013978e-11 8.310723789151098e-07
+retry new-1 539 newton 2 3.637978807091713e-12 8.56581685582114e-08
+dev-1-60.npz: 256/256 labelled
+dev-5-60.npz: 256/256 labelled
+dev-1-61.npz: 256/256 labelled
+dev-5-61.npz: 256/256 labelled
+dev-1-62.npz: 256/256 labelled
+dev-5-62.npz: 256/256 labelled
+dev-1-63.npz: 256/256 labelled
+dev-5-63.npz: 256/256 labelled
+dev-1-64.npz: 256/256 labelled
+dev-5-64.npz: 256/256 labelled
+dev-1-65.npz: 256/256 labelled
+dev-5-65.npz: 256/256 labelled
+dev-1-66.npz: 256/256 labelled
+dev-5-66.npz: 256/256 labelled
+dev-1-67.npz: 256/256 labelled
+dev-5-67.npz: 256/256 labelled
+dev-1-68.npz: 256/256 labelled
+dev-5-68.npz: 256/256 labelled
+retry new-1 417 newton-atom 2 4.274625098332763e-11 1.146802466323038e-07
+retry new-1 419 newton-atom 2 6.821210263296962e-12 9.072531392817496e-08
+dev-1-69.npz: 256/256 labelled
+dev-5-69.npz: 256/256 labelled
+dev-1-70.npz: 256/256 labelled
+dev-5-70.npz: 256/256 labelled
+retry new-1 600 newton 2 7.275957614183426e-12 2.1352550705344697e-07
+retry new-1 602 newton-atom 2 9.094947017729282e-12 1.5437673983598188e-07
+dev-1-71.npz: 256/256 labelled
+dev-5-71.npz: 256/256 labelled
+retry new-1 611 newton-atom 3 1.2732925824820995e-11 3.6796135272076924e-06
+dev-1-72.npz: 256/256 labelled
+dev-5-72.npz: 256/256 labelled
+dev-1-73.npz: 256/256 labelled
+retry new-5 515 newton 2 9.094947017729282e-13 1.7455705492164242e-07
+dev-5-73.npz: 256/256 labelled
+dev-1-74.npz: 256/256 labelled
+dev-5-74.npz: 256/256 labelled
+dev-1-75.npz: 256/256 labelled
+dev-5-75.npz: 256/256 labelled
+dev-1-76.npz: 256/256 labelled
+dev-5-76.npz: 256/256 labelled
+dev-1-77.npz: 256/256 labelled
+dev-5-77.npz: 256/256 labelled
+dev-1-78.npz: 256/256 labelled
+dev-5-78.npz: 256/256 labelled
+dev-1-79.npz: 256/256 labelled
+dev-5-79.npz: 256/256 labelled
+dev-1-80.npz: 256/256 labelled
+dev-5-80.npz: 256/256 labelled
+dev-1-81.npz: 256/256 labelled
+dev-5-81.npz: 256/256 labelled
+dev-1-82.npz: 256/256 labelled
+dev-5-82.npz: 256/256 labelled
+dev-1-83.npz: 256/256 labelled
+dev-5-83.npz: 256/256 labelled
+dev-1-84.npz: 256/256 labelled
+retry new-5 575 newton 2 4.092726157978177e-12 3.360589425627225e-06
+dev-5-84.npz: 256/256 labelled
+retry new-1 462 newton 2 3.728928277269006e-11 2.0086989227507956e-07
+retry new-1 464 newton-atom 2 8.185452315956354e-12 6.601602651201688e-07
+dev-1-85.npz: 256/256 labelled
+dev-5-85.npz: 256/256 labelled
+retry new-1 573 newton-atom 2 3.3651303965598345e-11 1.108007912975495e-06
+retry new-1 575 newton 2 0.0 1.3158871059459898e-07
+dev-1-86.npz: 256/256 labelled
+dev-5-86.npz: 256/256 labelled
+dev-1-87.npz: 256/256 labelled
+dev-5-87.npz: 256/256 labelled
+dev-1-88.npz: 256/256 labelled
+dev-5-88.npz: 256/256 labelled
+retry new-1 729 newton-atom 2 1.546140993013978e-11 1.2787551084691984e-07
+retry new-1 731 newton 2 3.637978807091713e-12 3.1049038518027317e-07
+dev-1-89.npz: 256/256 labelled
+retry new-5 681 newton-atom 2 2.091837814077735e-11 1.246454178094325e-06
+retry new-5 683 newton 2 9.094947017729282e-13 8.877000756690734e-07
+dev-5-89.npz: 256/256 labelled
+dev-1-90.npz: 256/256 labelled
+dev-5-90.npz: 256/256 labelled
+dev-1-91.npz: 256/256 labelled
+dev-5-91.npz: 256/256 labelled
+dev-1-92.npz: 256/256 labelled
+dev-5-92.npz: 256/256 labelled
+dev-1-93.npz: 256/256 labelled
+dev-5-93.npz: 256/256 labelled
+dev-1-94.npz: 256/256 labelled
+dev-5-94.npz: 256/256 labelled
+retry new-1 558 newton 2 1.9099388737231493e-11 2.6635000162367195e-07
+dev-1-95.npz: 256/256 labelled
+dev-5-95.npz: 256/256 labelled
+dev-1-96.npz: 256/256 labelled
+dev-5-96.npz: 256/256 labelled
+dev-1-97.npz: 256/256 labelled
+dev-5-97.npz: 256/256 labelled
+dev-1-98.npz: 256/256 labelled
+retry new-5 591 newton-atom 4 3.54702933691442e-11 3.526560440114679e-06
+dev-5-98.npz: 256/256 labelled
+dev-1-99.npz: 256/256 labelled
+dev-5-99.npz: 256/256 labelled
+train-1-16.npz: 256/256 labelled
+train-5-16.npz: 256/256 labelled
+retry new-1 333 newton-atom 2 6.366462912410498e-12 2.954590545556357e-07
+retry new-1 335 newton-atom 2 2.7284841053187847e-12 2.0478243306643051e-07
+train-1-17.npz: 256/256 labelled
+retry new-5 767 newton-atom 2 1.318767317570746e-11 1.1213401229781539e-06
+train-5-17.npz: 256/256 labelled
+train-1-18.npz: 256/256 labelled
+train-5-18.npz: 256/256 labelled
+retry new-1 741 newton-atom 2 3.637978807091713e-12 5.929879574040342e-07
+retry new-1 743 newton 2 1.6825651982799172e-11 3.041153435745514e-07
+train-1-19.npz: 256/256 labelled
+retry new-5 153 newton-atom 2 7.275957614183426e-12 3.7527174479023984e-07
+retry new-5 155 newton 2 0.0 9.601651642654474e-07
+train-5-19.npz: 256/256 labelled
+train-1-20.npz: 256/256 labelled
+train-5-20.npz: 256/256 labelled
+retry new-1 455 newton-atom 2 1.8189894035458565e-12 5.158677813810186e-07
+train-1-21.npz: 256/256 labelled
+train-5-21.npz: 256/256 labelled
+train-1-22.npz: 256/256 labelled
+retry new-5 669 newton 2 2.8194335754960775e-11 7.389272862479146e-07
+retry new-5 671 newton 2 9.094947017729282e-13 1.5265719044421644e-07
+train-5-22.npz: 256/256 labelled
+retry new-1 323 newton-atom 2 5.4569682106375694e-12 5.212159579492948e-07
+retry new-1 755 newton-atom 2 4.092726157978177e-12 6.881934457858563e-07
+train-1-23.npz: 256/256 labelled
+train-5-23.npz: 256/256 labelled
+train-1-24.npz: 256/256 labelled
+retry new-5 131 newton 2 1.0913936421275139e-11 7.636142207445573e-08
+train-5-24.npz: 256/256 labelled
+retry new-1 299 newton 4 1.4097167877480388e-11 7.813530252143153e-06
+train-1-25.npz: 256/256 labelled
+train-5-25.npz: 256/256 labelled
+retry new-1 657 newton-atom 2 2.7284841053187847e-12 2.889455009702502e-07
+retry new-1 659 newton-atom 2 2.7284841053187847e-12 3.5288027173674408e-06
+train-1-26.npz: 256/256 labelled
+train-5-26.npz: 256/256 labelled
+retry new-1 191 newton 2 1.0459189070388675e-11 1.2198155905362995e-06
+train-1-27.npz: 256/256 labelled
+retry new-5 767 newton 2 1.2732925824820995e-11 2.1368346025951723e-07
+train-5-27.npz: 256/256 labelled
+retry new-1 83 newton-atom 2 2.091837814077735e-11 1.6646641931572503e-07
+retry new-1 155 newton 2 4.092726157978177e-12 1.1035243208112888e-07
+train-1-28.npz: 256/256 labelled
+train-5-28.npz: 256/256 labelled
+train-1-29.npz: 256/256 labelled
+train-5-29.npz: 256/256 labelled
+train-1-30.npz: 256/256 labelled
+train-5-30.npz: 256/256 labelled
+retry new-1 153 newton-atom 2 4.547473508864641e-12 1.6434150076349852e-06
+train-1-31.npz: 256/256 labelled
+train-5-31.npz: 256/256 labelled
+retry new-1 164 newton 2 3.637978807091713e-12 3.3781477171146435e-06
+train-1-32.npz: 256/256 labelled
+train-5-32.npz: 256/256 labelled
+train-1-33.npz: 256/256 labelled
+train-5-33.npz: 256/256 labelled
+train-1-34.npz: 256/256 labelled
+retry new-5 618 newton-atom 2 2.9103830456733704e-11 1.9800488280097284e-06
+train-5-34.npz: 256/256 labelled
+train-1-35.npz: 256/256 labelled
+retry new-5 9 newton 2 3.728928277269006e-11 2.21719404081e-06
+retry new-5 11 newton-atom 2 1.2732925824820995e-11 2.514716264112593e-07
+train-5-35.npz: 256/256 labelled
+train-1-36.npz: 256/256 labelled
+retry new-5 309 newton-atom 2 1.2732925824820995e-11 3.2071232070052247e-07
+retry new-5 311 newton-atom 2 8.640199666842818e-12 5.945926249140143e-07
+train-5-36.npz: 256/256 labelled
+train-1-37.npz: 256/256 labelled
+retry new-5 599 newton-atom 2 3.183231456205249e-12 8.238229147750076e-07
+retry new-5 561 newton 2 1.2732925824820995e-11 4.7031492356186533e-07
+retry new-5 563 newton 2 7.73070496506989e-12 2.790851740819278e-07
+train-5-37.npz: 256/256 labelled
+train-1-38.npz: 256/256 labelled
+retry new-5 387 newton-atom 2 6.912159733474255e-11 1.1869087757077068e-07
+train-5-38.npz: 256/256 labelled
+retry new-1 765 newton-atom 2 1.2732925824820995e-11 2.8216109004830514e-07
+train-1-39.npz: 256/256 labelled
+retry new-5 599 newton 2 0.0 1.2784228448081691e-07
+train-5-39.npz: 256/256 labelled
+train-1-40.npz: 256/256 labelled
+train-5-40.npz: 256/256 labelled
+train-1-41.npz: 256/256 labelled
+retry new-5 207 newton-atom 2 7.09405867382884e-11 1.8639018684041275e-07
+retry new-5 201 newton 2 2.2737367544323206e-11 2.5797334579635844e-07
+train-5-41.npz: 256/256 labelled
+train-1-42.npz: 256/256 labelled
+retry new-5 453 extend 3 2.4556356947869062e-11 1.360775404371517e-06
+train-5-42.npz: 256/256 labelled
+retry new-1 671 newton-atom 2 9.094947017729282e-12 1.3133964413825083e-06
+train-1-43.npz: 256/256 labelled
+train-5-43.npz: 256/256 labelled
+train-1-44.npz: 256/256 labelled
+train-5-44.npz: 256/256 labelled
+train-1-45.npz: 256/256 labelled
+retry new-5 203 newton-atom 2 1.0913936421275139e-11 1.3172226336344295e-06
+train-5-45.npz: 256/256 labelled
+train-1-46.npz: 256/256 labelled
+train-5-46.npz: 256/256 labelled
+train-1-47.npz: 256/256 labelled
+retry new-5 393 newton-atom 2 8.185452315956354e-12 4.4597390980172236e-07
+retry new-5 395 newton 2 0.0 2.2838839619510054e-07
+train-5-47.npz: 256/256 labelled
+retry new-1 549 newton-atom 2 3.3651303965598345e-11 8.926702586009583e-07
+retry new-1 551 newton-atom 2 6.821210263296962e-12 3.2343402706774826e-07
+train-1-48.npz: 256/256 labelled
+retry new-5 87 newton-atom 2 1.546140993013978e-11 2.330700152874954e-06
+train-5-48.npz: 256/256 labelled
+retry new-1 81 newton 2 0.0 1.2061298670928977e-07
+train-1-49.npz: 256/256 labelled
+train-5-49.npz: 256/256 labelled
+train-1-50.npz: 256/256 labelled
+train-5-50.npz: 256/256 labelled
+train-1-51.npz: 256/256 labelled
+train-5-51.npz: 256/256 labelled
+train-1-52.npz: 256/256 labelled
+train-5-52.npz: 256/256 labelled
+train-1-53.npz: 256/256 labelled
+train-5-53.npz: 256/256 labelled
+train-1-54.npz: 256/256 labelled
+train-5-54.npz: 256/256 labelled
+retry new-1 198 newton-atom 2 3.092281986027956e-11 1.051694851206264e-07
+retry new-1 200 newton-atom 3 2.2737367544323206e-12 1.8317629246755729e-06
+train-1-55.npz: 256/256 labelled
+train-5-55.npz: 256/256 labelled
+retry new-1 669 newton-atom 2 6.366462912410498e-12 3.027552892831409e-07
+train-1-56.npz: 256/256 labelled
+train-5-56.npz: 256/256 labelled
+train-1-57.npz: 256/256 labelled
+retry new-5 299 newton-atom 2 1.3642420526593924e-12 1.656929864424228e-07
+train-5-57.npz: 256/256 labelled
+train-1-58.npz: 256/256 labelled
+train-5-58.npz: 256/256 labelled
+train-1-59.npz: 256/256 labelled
+retry new-5 225 newton 2 3.2741809263825417e-11 4.521551715264138e-07
+retry new-5 227 newton 2 7.73070496506989e-12 8.106927493756189e-07
+train-5-59.npz: 256/256 labelled
+train-1-60.npz: 256/256 labelled
+train-5-60.npz: 256/256 labelled
+train-1-61.npz: 256/256 labelled
+retry new-5 249 newton 2 6.366462912410498e-12 1.4627105002773533e-06
+train-5-61.npz: 256/256 labelled
+retry new-1 395 newton 2 1.8189894035458565e-12 1.6805641989137143e-07
+retry new-1 561 newton 2 3.092281986027956e-11 2.5975173789660744e-07
+train-1-62.npz: 256/256 labelled
+train-5-62.npz: 256/256 labelled
+train-1-63.npz: 256/256 labelled
+train-5-63.npz: 256/256 labelled
+retry new-1 237 newton 2 3.456079866737127e-11 4.119090140086712e-07
+retry new-1 239 newton 2 1.8189894035458565e-12 5.421638307190335e-07
+train-1-64.npz: 256/256 labelled
+train-5-64.npz: 256/256 labelled
+retry new-1 224 newton-atom 2 9.094947017729282e-13 1.412095111952283e-07
+retry new-1 321 newton-atom 2 2.637534635141492e-11 2.437346576789068e-07
+train-1-65.npz: 256/256 labelled
+retry new-5 731 newton 2 5.002220859751105e-12 1.6216290332771166e-07
+train-5-65.npz: 256/256 labelled
+train-1-66.npz: 256/256 labelled
+retry new-5 657 newton 4 5.3660187404602766e-11 9.815893966091949e-06
+train-5-66.npz: 256/256 labelled
+retry new-1 753 newton 2 1.3642420526593924e-11 2.335948181553249e-07
+train-1-67.npz: 256/256 labelled
+train-5-67.npz: 256/256 labelled
+train-1-68.npz: 256/256 labelled
+train-5-68.npz: 256/256 labelled
+train-1-69.npz: 256/256 labelled
+train-5-69.npz: 256/256 labelled
+train-1-70.npz: 256/256 labelled
+train-5-70.npz: 256/256 labelled
+train-1-71.npz: 256/256 labelled
+train-5-71.npz: 256/256 labelled
+train-1-72.npz: 256/256 labelled
+retry new-5 729 newton-atom 2 1.7280399333685637e-11 3.3048726361672998e-06
+retry new-5 731 newton 2 0.0 2.902751262134906e-07
+train-5-72.npz: 256/256 labelled
+train-1-73.npz: 256/256 labelled
+retry new-5 383 newton-atom 2 6.366462912410498e-12 6.81136481439637e-07
+train-5-73.npz: 256/256 labelled
+train-1-74.npz: 256/256 labelled
+retry new-5 165 newton 2 3.092281986027956e-11 7.77606083968152e-08
+retry new-5 167 extend 3 6.821210263296962e-12 1.8948671552942997e-06
+retry new-5 705 newton 2 1.6370904631912708e-11 1.4062934229897017e-06
+train-5-74.npz: 256/256 labelled
+retry new-1 21 newton-atom 2 1.8189894035458565e-11 2.5495166372513367e-07
+retry new-1 57 newton 2 2.7284841053187847e-12 1.2533121673818926e-07
+train-1-75.npz: 256/256 labelled
+train-5-75.npz: 256/256 labelled
+train-1-76.npz: 256/256 labelled
+train-5-76.npz: 256/256 labelled
+retry new-1 465 newton 2 3.637978807091713e-11 6.652400834639138e-07
+retry new-1 467 newton-atom 2 2.7284841053187847e-12 4.4855254976994274e-07
+train-1-77.npz: 256/256 labelled
+retry new-5 21 newton-atom 2 1.7280399333685637e-11 4.2577516179420627e-07
+train-5-77.npz: 256/256 labelled
+retry new-1 563 newton 4 2.637534635141492e-11 0.00019099154042434563
+retry new-1 213 newton-atom 2 1.9099388737231493e-11 7.916437124722009e-07
+retry new-1 215 newton 2 1.8189894035458565e-12 3.1813242529210584e-07
+train-1-78.npz: 256/256 labelled
+retry new-5 23 newton 2 4.547473508864641e-12 3.4925963077192534e-07
+train-5-78.npz: 256/256 labelled
+train-1-79.npz: 256/256 labelled
+train-5-79.npz: 256/256 labelled
+train-1-80.npz: 256/256 labelled
+retry new-5 239 newton 2 1.2278178473934531e-11 1.2081531162166925e-06
+train-5-80.npz: 256/256 labelled
+train-1-81.npz: 256/256 labelled
+retry new-5 479 newton-atom 2 1.318767317570746e-11 1.2436653307190682e-07
+train-5-81.npz: 256/256 labelled
+train-1-82.npz: 256/256 labelled
+train-5-82.npz: 256/256 labelled
+train-1-83.npz: 256/256 labelled
+train-5-83.npz: 256/256 labelled
+retry new-1 645 newton-atom 2 2.8194335754960775e-11 2.612999239204328e-07
+retry new-1 647 newton 2 9.094947017729282e-13 2.412783507432792e-07
+train-1-84.npz: 256/256 labelled
+train-5-84.npz: 256/256 labelled
+retry new-1 126 newton-atom 3 1.8043118865170982 11.638848218277293
+retry new-1 153 newton 2 1.2732925824820995e-11 3.075924244200223e-07
+retry new-1 155 newton 2 1.2278178473934531e-11 9.64194573960242e-07
+train-1-85.npz: 256/256 labelled
+retry new-5 587 newton-atom 2 4.547473508864641e-13 4.114060516702267e-07
+retry new-5 741 newton 2 9.094947017729282e-12 1.7262422202790617e-07
+retry new-5 743 newton-atom 2 3.183231456205249e-12 8.902886885486794e-07
+train-5-85.npz: 256/256 labelled
+retry new-1 306 shift 3 1.8189894035458565e-11 3.868191636335894e-06
+train-1-86.npz: 256/256 labelled
+train-5-86.npz: 256/256 labelled
+train-1-87.npz: 256/256 labelled
+train-5-87.npz: 256/256 labelled
+train-1-88.npz: 256/256 labelled
+train-5-88.npz: 256/256 labelled
+retry new-1 765 newton-atom 2 4.001776687800884e-11 1.1746416044289276e-06
+retry new-1 767 newton 2 7.73070496506989e-12 1.9055659095101873e-07
+train-1-89.npz: 256/256 labelled
+retry new-5 57 newton-atom 2 2.091837814077735e-11 8.428967399609633e-07
+retry new-5 45 newton 2 6.366462912410498e-12 2.677582882082419e-07
+retry new-5 59 newton-atom 2 3.183231456205249e-12 7.65719128104081e-08
+train-5-89.npz: 256/256 labelled
+retry new-1 162 newton-atom 2 2.7284841053187847e-12 1.0859011948527453e-06
+retry new-1 164 newton-atom 2 3.183231456205249e-12 3.5239893936278577e-07
+train-1-90.npz: 256/256 labelled
+train-5-90.npz: 256/256 labelled
+retry new-1 225 newton 2 3.54702933691442e-11 1.9841589349312017e-07
+train-1-91.npz: 256/256 labelled
+retry new-5 275 newton-atom 2 1.4551915228366852e-11 8.690104014164035e-08
+train-5-91.npz: 256/256 labelled
+retry new-1 369 newton 2 7.275957614183426e-12 4.528081951060692e-07
+train-1-92.npz: 256/256 labelled
+train-5-92.npz: 256/256 labelled
+retry new-1 35 newton-atom 2 4.547473508864641e-12 3.5413132282169357e-07
+retry new-1 273 newton 2 2.7284841053187847e-11 3.756096493501282e-06
+retry new-1 275 newton 2 2.2737367544323206e-12 9.660963318225413e-08
+train-1-93.npz: 256/256 labelled
+retry new-5 741 newton 2 3.637978807091713e-12 1.888883076617276e-07
+retry new-5 743 newton-atom 2 8.640199666842818e-12 3.7804975683286557e-07
+train-5-93.npz: 256/256 labelled
+retry new-1 323 newton-atom 3 1.884937009440364 22.24896295542164
+retry new-1 81 newton 2 0.0 4.3965288654135293e-07
+train-1-94.npz: 256/256 labelled
+train-5-94.npz: 256/256 labelled
+train-1-95.npz: 256/256 labelled
+train-5-95.npz: 256/256 labelled
+train-1-96.npz: 256/256 labelled
+train-5-96.npz: 256/256 labelled
+retry new-1 119 newton-atom 2 1.000444171950221e-11 2.6140438347255213e-07
+train-1-97.npz: 256/256 labelled
+train-5-97.npz: 256/256 labelled
+train-1-98.npz: 256/256 labelled
+train-5-98.npz: 256/256 labelled
+retry new-1 107 newton-atom 2 2.2737367544323206e-12 2.564794552295524e-07
+train-1-99.npz: 256/256 labelled
+train-5-99.npz: 256/256 labelled

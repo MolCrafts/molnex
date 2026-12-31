@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>非键力场对照 · B8-M 与 ByteFF</title>
+<style>@@style@@</style>
+</head>
+<body>
+<header>
+<div class="wrap top"><span><svg viewBox="0 0 36 26" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="2" d="M5 6 18 20 31 6"/><g fill="currentColor"><circle cx="5" cy="6" r="4"/><circle cx="18" cy="20" r="4"/><circle cx="31" cy="6" r="4"/></g></svg>MolNex<span class="quiet"> / B8-M</span></span><span class="stamp">非键力场 · 2026.12.14</span></div>
+</header>
+<main class="wrap">
+<h1>与 ByteFF 的差距在哪里？</h1>
+<p class="intro">30A 改善了小分子的近程合力。公开验证组上，27A P 的总能误差仍高于 ByteFF-Pol-25。切换样本和指标，查看差距是否稳定。</p>
+<nav id="tab" aria-label="评估目标"></nav>
+<section id="panel" aria-label="比较范围">
+<div class="selectors">
+<label>测试面板<select id="bench"></select></label>
+<label>样本范围<select id="scope"></select></label>
+<fieldset><legend>误差指标</legend><div class="btns"><button data-m="0" aria-pressed="true">MAE</button><button data-m="1" aria-pressed="false">RMSE</button></div></fieldset>
+<button class="csv" id="save">↓ 当前表格</button>
+</div>
+<div class="meta"><b id="tag"></b><span id="count"></span><span id="metric"></span></div>
+<div class="compare">
+<article id="plot">
+<div class="key"><h2 id="yname">平均误差</h2><label class="tick"><input id="log" type="checkbox">对数刻度</label></div>
+<div id="bars"></div><div id="axis"></div>
+<p class="note" id="interpret"></p>
+</article>
+<aside>
+<h2>选择两个模型</h2>
+<label><span class="swatch a">A</span><select id="a" aria-label="模型 A"></select></label>
+<label><span class="swatch b">B</span><select id="b" aria-label="模型 B"></select></label>
+<div aria-live="polite">
+<div class="nums"><strong id="diff"></strong><span id="unit"></span></div>
+<p id="summary"></p>
+<div id="ci"></div>
+</div>
+</aside>
+</div>
+</section>
+<section class="context">
+<div><span class="kicker">公开验证组 · 二体总能</span>
+<h2>压缩构型贡献了多少差距？</h2>
+<p>27A P 和 ByteFF-Pol-25 在 3,771 对、75,512 个构型上的 MAE 相差 <strong id="total"></strong> kcal/mol。保留每个构型在原分子对中的权重，分成四段后相加就能还原总差值。</p>
+<p>10 到 100 kcal/mol 这一段贡献了最大的正差。极高能段抵消了其中一部分。</p>
+<button id="jump">查看这 4,569 个构型 →</button>
+</div>
+<div class="attribution">
+<div class="cap"><span>参考能量</span><span>构型数</span><span>对差值的贡献</span></div>
+<div id="parts"></div>
+<p>左侧为 27A P 误差较小，右侧为 ByteFF-Pol-25 误差较小。单位为 kcal/mol。</p>
+</div>
+</section>
+<details><summary>如何读图与复核数据</summary>
+<p>除三体外，先算每一无序分子对所有构型的 MAE 或 RMSE，再对分子对等权。片段合力用三维误差向量的模。3B-69 按三聚体等权，在全部三聚体上计算 MAE 或 RMSE。误差越小越好。灰色模型可用下拉框加入对照。各面板参考方法、几何和测试用途不同，请勿合并排名。</p>
+<p>区间为 4,096 次配对重采样的双侧 95% 百分位区间。单体和两端片段为相关性敏感性分析。跨过零表示无法确定方向。分层和补充对比没有多重性校正。仅显示已计算的区间，缺失不作零处理。</p>
+<p>S 为拟合静态短程项的分支，P 为带互诱导及配套短程项的分支。未注明阶数的 S、P 使用单极与穿透。30A 从 27A 继续训练，同时保留了等预算的仅能量对照。31B 只比较独立静电项。永久静电对照取 ByteFF-26 的电荷项和 ByteFF-Pol-25 的 ELEC。</p>
+<p>本页为项目复算。外部资料包括 <a href="https://github.com/ByteDance-Seed/byteff2/tree/663451d65c72d6c1d556494ab8c0897bbdc0383a">ByteFF</a>、<a href="https://www.nature.com/articles/s41467-026-73566-3">ByteFF-Pol</a>、<a href="https://zenodo.org/records/22196992">SPLINTER</a>、<a href="https://github.com/Honza-R/NCIAtlas">NCIAtlas</a>、<a href="https://arxiv.org/abs/2601.03774">MolLR25</a> 和 <a href="https://doi.org/10.1021/acs.jctc.5b00281">3B-69</a>。SHEF1552 根据 Nash、Brammer 与 Hill 的<a href="https://doi.org/10.1039/D6CP04299F">能量表</a>（CC BY 3.0）和<a href="https://doi.org/10.15131/shef.data.33269589.v1">几何</a>（CC BY 4.0）节选复算。</p>
+<button id="download">下载全部汇总数据与来源摘要</button>
+</details>
+</main>
+<footer class="wrap">B8-M · 导出一次静态参数表，MD 采用原生势函数。此处只评估指定非键项。</footer>
+<script type="application/json" id="data">@@data@@</script>
+<script>@@script@@</script>
+</body>
+</html>

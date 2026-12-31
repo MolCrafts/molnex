@@ -1,0 +1,18 @@
+==== H2O
+6-31g*             nao=  18 E=-76.007277 |F_an|max=0.0369  HF-err per atom (norm, Ha/bohr): [1.02754 0.05781 0.05989]  sum F_HF: [0.      0.00078 0.96648]
+unc-6-31g*         nao=  35 E=-76.012515 |F_an|max=0.0400  HF-err per atom (norm, Ha/bohr): [0.47535 0.05091 0.05068]  sum F_HF: [-0.       0.00566  0.42259]
+cc-pvtz            nao=  58 E=-76.054829 |F_an|max=0.0424  HF-err per atom (norm, Ha/bohr): [0.38622 0.00662 0.00824]  sum F_HF: [-0.      -0.00443  0.37941]
+unc-cc-pvqz        nao= 132 E=-76.062498 |F_an|max=0.0429  HF-err per atom (norm, Ha/bohr): [0.05839 0.00311 0.00357]  sum F_HF: [ 0.      -0.00118  0.05482]
+unc-cc-pcvqz       nao= 161 E=-76.063090 |F_an|max=0.0429  HF-err per atom (norm, Ha/bohr): [0.0154  0.00313 0.00363]  sum F_HF: [ 0.      -0.00074  0.01179]
+==== NH3
+6-31g*             nao=  20 E=-56.182483 |F_an|max=0.0254  HF-err per atom (norm, Ha/bohr): [0.64201 0.05093 0.05074 0.05074]  sum F_HF: [-0.      -0.0206   0.60048]
+unc-6-31g*         nao=  39 E=-56.186055 |F_an|max=0.0252  HF-err per atom (norm, Ha/bohr): [0.25199 0.0433  0.04388 0.04388]  sum F_HF: [-0.      -0.00982  0.21618]
+cc-pvtz            nao=  72 E=-56.216749 |F_an|max=0.0244  HF-err per atom (norm, Ha/bohr): [0.2619  0.00754 0.00657 0.00657]  sum F_HF: [ 0.      -0.00571  0.25642]
+unc-cc-pvqz        nao= 164 E=-56.221988 |F_an|max=0.0247  HF-err per atom (norm, Ha/bohr): [0.03379 0.00338 0.00309 0.00309]  sum F_HF: [-0.      -0.0004   0.03044]
+unc-cc-pcvqz       nao= 193 E=-56.222185 |F_an|max=0.0247  HF-err per atom (norm, Ha/bohr): [0.01339 0.0034  0.00312 0.00312]  sum F_HF: [0.      0.00009 0.01   ]
+==== CH4
+6-31g*             nao=  22 E=-40.192039 |F_an|max=0.0571  HF-err per atom (norm, Ha/bohr): [0.02628 0.0429  0.0429  0.04321 0.04321]  sum F_HF: [ 0.      -0.       0.01765]
+unc-6-31g*         nao=  43 E=-40.193632 |F_an|max=0.0567  HF-err per atom (norm, Ha/bohr): [0.01146 0.03823 0.03823 0.03839 0.03839]  sum F_HF: [0.      0.      0.00345]
+cc-pvtz            nao=  86 E=-40.210732 |F_an|max=0.0546  HF-err per atom (norm, Ha/bohr): [0.01243 0.00549 0.00549 0.00457 0.00457]  sum F_HF: [-0.       0.       0.01266]
+unc-cc-pvqz        nao= 196 E=-40.213609 |F_an|max=0.0545  HF-err per atom (norm, Ha/bohr): [0.00173 0.003   0.003   0.00264 0.00264]  sum F_HF: [ 0.      -0.       0.00168]
+unc-cc-pcvqz       nao= 225 E=-40.213803 |F_an|max=0.0545  HF-err per atom (norm, Ha/bohr): [0.00053 0.00307 0.00307 0.00266 0.00266]  sum F_HF: [-0.       0.       0.00053]

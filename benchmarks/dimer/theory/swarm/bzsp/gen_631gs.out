@@ -1,0 +1,54 @@
+h2o 6-31g* 104.5 E=-76.009009 conv True nao 18
+h2o 6-31g* 90 E=-76.001786 conv True nao 18
+h2o 6-31g* 120 E=-76.003183 conv True nao 18
+h2o 6-31g* 150 E=-75.969242 conv True nao 18
+h2o 6-31g* 180 E=-75.946999 conv True nao 18
+nh3 6-31g* 68.2 E=-56.183484 conv True nao 20
+nh3 6-31g* 75 E=-56.180362 conv True nao 20
+nh3 6-31g* 82 E=-56.174836 conv True nao 20
+nh3 6-31g* 90 E=-56.171743 conv True nao 20
+ch4 6-31g* 109.47 E=-40.194732 conv True nao 22
+ch4 6-31g* 95 E=-40.179598 conv True nao 22
+ch4 6-31g* 125 E=-40.178189 conv True nao 22
+c2h4 6-31g* 0 E=-78.030109 conv True nao 36
+c2h4 6-31g* 30 E=-78.009848 conv True nao 36
+c2h4 6-31g* 60 E=-77.949878 conv True nao 36
+c2h4 6-31g* 90 E=-77.819810 conv True nao 36
+c2h6 6-31g* 60 E=-79.228174 conv True nao 40
+c2h6 6-31g* 30 E=-79.225691 conv True nao 40
+c2h6 6-31g* 0 E=-79.223185 conv True nao 40
+ch3oh 6-31g* 60 E=-115.032776 conv True nao 36
+ch3oh 6-31g* 30 E=-115.031942 conv True nao 36
+ch3oh 6-31g* 0 E=-115.031095 conv True nao 36
+h2co 6-31g* 0 E=-113.863916 conv True nao 32
+h2co 6-31g* 20 E=-113.857162 conv True nao 32
+h2co 6-31g* 40 E=-113.836958 conv True nao 32
+c4h6 6-31g* 180 E=-154.914846 conv True nao 68
+c4h6 6-31g* 120 E=-154.905903 conv True nao 68
+c4h6 6-31g* 90 E=-154.904966 conv True nao 68
+benzene 6-31g* D6h E=-230.701249 conv True nao 96
+benzene 6-31g* K.04 E=-230.697526 conv True nao 96
+benzene 6-31g* puck.15 E=-230.535623 conv True nao 96
+he2 6-31g* 8.0 E=-5.710321 conv True nao 4
+he2 6-31g* 3.0 E=-5.710319 conv True nao 4
+he2 6-31g* 2.5 E=-5.710164 conv True nao 4
+he2 6-31g* 2.0 E=-5.708248 conv True nao 4
+he2 6-31g* 1.5 E=-5.690772 conv True nao 4
+he3 6-31g* 8.0 E=-8.565481 conv True nao 6
+he3 6-31g* 3.0 E=-8.565476 conv True nao 6
+he3 6-31g* 2.5 E=-8.565013 conv True nao 6
+he3 6-31g* 2.0 E=-8.559559 conv True nao 6
+he3 6-31g* 1.5 E=-8.513433 conv True nao 6
+he3lin 6-31g* 8.0 E=-8.565481 conv True nao 6
+he3lin 6-31g* 3.0 E=-8.565478 conv True nao 6
+he3lin 6-31g* 2.5 E=-8.565168 conv True nao 6
+he3lin 6-31g* 2.0 E=-8.561329 conv True nao 6
+he3lin 6-31g* 1.5 E=-8.525862 conv True nao 6
+ne2 6-31g* 8.0 E=-256.947754 conv True nao 28
+ne2 6-31g* 3.0 E=-256.947823 conv True nao 28
+ne2 6-31g* 2.5 E=-256.947708 conv True nao 28
+ne2 6-31g* 2.0 E=-256.936086 conv True nao 28
+
+real	0m5.685s
+user	0m30.776s
+sys	0m0.754s

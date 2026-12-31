@@ -2,8 +2,11 @@
 
 from typing import Any
 
+import torch
 import torch.nn as nn
 from pydantic import BaseModel, Field
+
+from molix.nn.activation import activation_from_name
 
 Key = str | tuple[str, ...]
 
@@ -38,6 +41,7 @@ class KeyedMLP(nn.Module):
         out_dim: int,
         activation: str = "silu",
         use_bias: bool = True,
+        dtype: torch.dtype = torch.float32,
     ):
         super().__init__()
 
@@ -54,17 +58,21 @@ class KeyedMLP(nn.Module):
         self.input_key = self.config.input_key
         self.output_key = self.config.output_key
 
-        activation_map = {
-            "silu": nn.SiLU(),
-            "relu": nn.ReLU(),
-            "gelu": nn.GELU(),
-            "tanh": nn.Tanh(),
-        }
-        act_fn = activation_map[self.config.activation.lower()]
+        act_cls = activation_from_name(self.config.activation)
+        if act_cls is None:
+            raise ValueError("KeyedMLP needs an activation")
+        act_fn = act_cls()
+
+        ftype = dtype
 
         layers: list[nn.Module] = []
         layers.append(
-            nn.Linear(self.config.in_dim, self.config.hidden_dims[0], bias=self.config.use_bias)
+            nn.Linear(
+                self.config.in_dim,
+                self.config.hidden_dims[0],
+                bias=self.config.use_bias,
+                dtype=ftype,
+            )
         )
         layers.append(act_fn)
 
@@ -74,12 +82,18 @@ class KeyedMLP(nn.Module):
                     self.config.hidden_dims[idx],
                     self.config.hidden_dims[idx + 1],
                     bias=self.config.use_bias,
+                    dtype=ftype,
                 )
             )
             layers.append(act_fn)
 
         layers.append(
-            nn.Linear(self.config.hidden_dims[-1], self.config.out_dim, bias=self.config.use_bias)
+            nn.Linear(
+                self.config.hidden_dims[-1],
+                self.config.out_dim,
+                bias=self.config.use_bias,
+                dtype=ftype,
+            )
         )
 
         self.mlp = nn.Sequential(*layers)

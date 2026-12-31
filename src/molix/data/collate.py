@@ -1,46 +1,55 @@
 """Graph-aware collation producing nested TensorDict batches.
 
-Collates a list of single-molecule sample dicts into a nested
-``TensorDict`` with per-level batch sizes: atoms (N), edges (E), graphs (B).
+Collates a list of molpy ``Frame`` objects into a nested ``TensorDict`` with
+per-level batch sizes: atoms (N), edges (E), graphs (B). A frame's ``box``
+becomes ``graphs.cell``, compute float columns keep their precision unless a
+``dtype`` is asked for, and its ``x``/``y``/``z``, ``fx``/``fy``/``fz`` and
+``vx``/``vy``/``vz`` triples stack into ``atoms.pos`` / ``forces`` / ``vel``.
+Protected graph totals at :data:`~molix.schema.FLOAT64_LABEL_KEYS` stay
+IEEE-754 binary64; units are the Frame's.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
 
+import numpy as np
 import torch
-from tensordict import TensorDict
+from molpy import Frame
+from molpy.protocols import FrameLike, borrow_frame
+from tensordict import TensorDict, TensorDictBase
 
-if TYPE_CHECKING:
-    from molix.data.dataset import PackedView
+from molix.frame import TensorFrame, as_tensor_frame
+from molix.schema import FLOAT64_LABEL_KEYS
 
 # ---------------------------------------------------------------------------
-# Target schema
+# Collator
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
-class TargetSchema:
-    """Declares how targets are collated.
+class MoleculeCollator:
+    """Picklable callable that packs heterogeneous molecules into one batch.
 
-    ``graph_level`` targets (e.g. energy) are per-molecule scalars → ``(B,)``.
-    ``atom_level`` targets (e.g. forces) are per-atom tensors → ``(N_total, ...)``.
+    The emitted :class:`TensorDict` has globally rebased connectivity,
+    ``atoms.batch`` graph membership, a ``graphs`` namespace, and packed
+    bond/angle/proper/improper namespaces. Where a column sits in the frame
+    decides where it lands; the one thing to configure is the floating dtype
+    compute leaves are built in. Graph totals at
+    :data:`~molix.schema.FLOAT64_LABEL_KEYS` stay IEEE-754 binary64.
 
-    Generic defaults are intentionally minimal: data-source classes that
-    ship with molix expose schemas as class attributes
-    (e.g. :attr:`molix.datasets.QM9Source.TARGET_SCHEMA`) that workflows
-    pass explicitly to :class:`DataModule`. :class:`DataModule` also
-    checks ``getattr(dataset, "target_schema", ...)`` as a fallback for
-    any subclass that declares its own.
+    Args:
+        dtype: Floating dtype compute float leaves are built in, or ``None``
+            to keep each frame column's own precision (see
+            :func:`collate_molecules`).
     """
 
-    graph_level: frozenset[str] = field(default_factory=lambda: frozenset({"energy"}))
-    atom_level: frozenset[str] = field(default_factory=lambda: frozenset({"forces"}))
+    dtype: torch.dtype | None = None
 
-
-DEFAULT_TARGET_SCHEMA = TargetSchema()
+    def __call__(self, samples: Sequence[Any]) -> TensorDict:
+        return collate_molecules(samples, dtype=self.dtype)
 
 
 # ---------------------------------------------------------------------------
@@ -54,15 +63,87 @@ DEFAULT_TARGET_SCHEMA = TargetSchema()
 # per-molecule tensors concatenate (the "count" axis), and ``index_axis`` is
 # the axis carrying atom indices, over which the running ``atom_offset``
 # broadcasts when rebasing local indices into global ones on multi-molecule
-# batching. Only ``edge_index`` is produced by a task today; the others are
+# batching. Only ``pair_index`` is produced by a task today; the others are
 # declared-but-unproduced, reserved for sub-spec 03 / future bonded terms so
 # the differing-axis path is exercised before a real producer exists.
 INDEX_KEYS: dict[str, tuple[int, int]] = {
-    "edge_index": (0, 1),  # [E, 2] — count axis 0, both columns are atom indices
+    "pair_index": (0, 1),  # [E, 2] — count axis 0, both columns are atom indices
     "bond_index": (1, 0),  # [2, N] COO — count axis 1, both rows are atom indices
-    "angle_index": (1, 0),  # [3, N]
-    "dihedral_index": (1, 0),  # [4, N]
+    "angle_index": (1, 0),  # [3, N]  (kernel-local COO only; not collate schema)
+    "dihedral_index": (1, 0),  # [4, N] (kernel-local COO only; not collate schema)
 }
+
+# Valence connectivity lives as 1-D atom-index columns under nested namespaces
+# (molpy/molrs Frame style). Required columns per family; optional ``type``.
+# Impropers: atomi is the **center** (molrs center-first).
+_VALENCE_REQUIRED: dict[str, tuple[str, ...]] = {
+    "angles": ("atomi", "atomj", "atomk"),
+    "propers": ("atomi", "atomj", "atomk", "atoml"),
+    "impropers": ("atomi", "atomj", "atomk", "atoml"),
+}
+_VALENCE_OPTIONAL: tuple[str, ...] = ("type",)
+#: Per-atom *vector* leaves and the three frame columns each is stacked from.
+#: ``pos`` is required; the others are carried when every frame has all three
+#: components. A per-atom vector has no other spelling in a frame, so a new one
+#: is a new row here and nothing else.
+_VECTORS: dict[str, tuple[str, str, str]] = {
+    "pos": ("x", "y", "z"),
+    "forces": ("fx", "fy", "fz"),
+    "vel": ("vx", "vy", "vz"),
+}
+#: Frame columns that hold atomic numbers. molrs 0.15 writes ``number``;
+#: older frames still say ``atomic_number``. Either becomes ``atoms.Z``, and
+#: neither is also copied through as a scalar leaf.
+ATOMIC_NUMBER_COLUMNS = ("number", "atomic_number")
+#: Frame ``atoms`` columns that become structure, not a per-atom scalar leaf.
+_ATOM_STRUCTURAL = frozenset(
+    {*ATOMIC_NUMBER_COLUMNS, *(c for cols in _VECTORS.values() for c in cols)}
+)
+#: Frame meta keys (molrec conventions) whose ``graphs`` leaf has a molnex name.
+#: ``pe`` is the state's potential energy; molnex's batch calls it ``energy``.
+#: Every other numeric meta key becomes ``graphs.<key>`` unchanged.
+GRAPH_LEAF = {"pe": "energy"}
+
+_ATOM_INDEX_COLS: frozenset[str] = frozenset({"atomi", "atomj", "atomk", "atoml"})
+#: ``atoms`` columns whose entries are atom indices of the same molecule:
+#: ``equi_index`` names the representative of the atom's topological
+#: equivalence class (spec ``rondo-enc-01-graph-encoder`` §4), so concatenating
+#: molecules shifts it by the atom offset like any other atom index.
+_ATOM_SELF_INDEX: frozenset[str] = frozenset({"equi_index"})
+
+#: Valence columns that index **another namespace's rows**, by prefix.
+#:
+#: ``bonds.hpair_0_1`` says which ``hessian_pairs`` row that bond's ``(0, 1)``
+#: block accumulates into (stage 1's partial-Hessian target). Its entries are
+#: row indices of ``hessian_pairs``, so concatenating two molecules has to shift
+#: them by the running ``hessian_pairs`` length — rebasing them by the atom
+#: offset instead would point every term at the wrong molecule's blocks.
+_NAMESPACE_INDEX_PREFIX: dict[str, str] = {"hpair_": "hessian_pairs"}
+#: The namespaces a prefixed column addresses, in first-seen order.
+OFFSET_TARGETS: tuple[str, ...] = tuple(dict.fromkeys(_NAMESPACE_INDEX_PREFIX.values()))
+
+
+def rebase_kind(ns: str, name: str) -> tuple[str, int]:
+    """How column *name* of namespace *ns* moves into a batch, and its concat axis.
+
+    ``atom`` / ``graph`` / ``off:<namespace>`` add the running offset of that
+    axis; ``row`` is rewritten to the row's place in the batch; ``none`` is
+    concatenated as values. One rule for the collate and for a stored row.
+    """
+    if ns == "atoms" and name == "batch":
+        return "graph", 0
+    if ns == "atoms" and name in _ATOM_SELF_INDEX:
+        return "atom", 0
+    if ns == "graphs" and name == "row":
+        return "row", 0
+    if name in INDEX_KEYS:
+        return "atom", INDEX_KEYS[name][0]
+    for prefix, target in _NAMESPACE_INDEX_PREFIX.items():
+        if name.startswith(prefix):
+            return f"off:{target}", 0
+    if name in _ATOM_INDEX_COLS:
+        return "atom", 0
+    return "none", 0
 
 
 def rebase(tensor: torch.Tensor, offset: int | torch.Tensor, key: str) -> torch.Tensor:
@@ -70,11 +151,12 @@ def rebase(tensor: torch.Tensor, offset: int | torch.Tensor, key: str) -> torch.
 
     Args:
         tensor: A connectivity tensor whose entries are *local* atom indices
-            (e.g. ``edge_index`` ``(E, 2)`` or ``bond_index`` ``(2, N)``).
+            (e.g. ``pair_index`` ``(E, 2)`` or ``bond_index`` ``(2, N)``).
         offset: Either a scalar (the running ``atom_offset`` int in
             :func:`collate_molecules`), broadcast over the whole tensor, or a
             per-count-element ``(count,)`` tensor (the gathered segment offsets
-            in :func:`collate_packed`), broadcast over ``key``'s ``index_axis``.
+            in the collate payload), broadcast over
+            ``key``'s ``index_axis``.
         key: A key in :data:`INDEX_KEYS` selecting the ``index_axis``.
 
     Returns:
@@ -86,329 +168,401 @@ def rebase(tensor: torch.Tensor, offset: int | torch.Tensor, key: str) -> torch.
     return tensor + offset
 
 
-def _normalize_edge_index(edge_index: torch.Tensor) -> torch.Tensor:
-    """Normalize edge_index to canonical ``(E, 2)`` format."""
-    if edge_index.ndim != 2:
-        raise ValueError(f"edge_index must be 2D, got shape {tuple(edge_index.shape)}")
-    if edge_index.shape[1] == 2:
-        return edge_index.long()
-    if edge_index.shape[0] == 2:
-        return edge_index.t().contiguous().long()
-    raise ValueError(f"edge_index must have shape (E, 2) or (2, E), got {tuple(edge_index.shape)}")
-
-
 # ---------------------------------------------------------------------------
 # Collate
 # ---------------------------------------------------------------------------
 
 
-def collate_molecules(
-    samples: list[dict],
-    target_schema: TargetSchema = DEFAULT_TARGET_SCHEMA,
-) -> TensorDict:
-    """Collate molecule samples into a nested TensorDict.
+#: Unsigned integer dtypes a molpy column can arrive in, normalised to
+#: ``int64`` — the integer dtype every other column of the batch schema uses.
+#: This is not tidiness. ``torch.uint64`` has no CUDA kernel for ``add``, and
+#: ``TensorDict._clone`` implements a recursive clone as one fused
+#: ``torch._foreach_add(leaves, 0)`` whenever the container knows its device, so
+#: a batch carrying a uint64 leaf raises ``"ufunc_add_CUDA" not implemented for
+#: 'UInt64'`` the moment anything clones it after a ``.to(device)`` —
+#: a model that clones its input batch trips it.
+#: tensordict excludes ``torch.bool`` from that fused path for exactly this
+#: reason and does not exclude the unsigned types. molpy writes ``bond_number``
+#: and ``bond_type`` as ``uint64``; nothing downstream wants the extra bit, and
+#: an index that cannot be negated or added is a landmine on every arithmetic
+#: path, not only that one.
+_UNSIGNED_TO_INT64 = (torch.uint64, torch.uint32, torch.uint16)
 
-    Each sample is a plain dict with at least ``Z`` and ``pos`` keys.
-    Optional: ``edge_index``, ``edge_diff``, ``edge_dist``, ``targets``.
+
+def _column(values: Any, dtype: torch.dtype | None) -> torch.Tensor:
+    """One frame column as a tensor: integers stay integral, floats keep or take *dtype*.
+
+    Unsigned integers wider than ``uint8`` become ``int64`` (see
+    :data:`_UNSIGNED_TO_INT64`); ``uint8`` is left alone because it is a byte
+    column, not an index.
 
     Args:
-        samples: List of single-molecule sample dicts.
-        target_schema: Declares which targets are graph-level vs atom-level.
+        values: The column, anything ``np.asarray`` accepts.
+        dtype: Floating dtype to build a float column in, or ``None`` to keep
+            the column's own (a molpy ``Frame`` holds float columns at fp64).
 
     Returns:
-        Nested ``TensorDict`` with ``atoms``, ``edges``, ``graphs`` namespaces.
+        The column as a 1-D tensor.
     """
-    if not samples:
-        raise ValueError("Cannot collate an empty sample list")
+    tensor = torch.as_tensor(np.asarray(values))
+    if tensor.dtype in _UNSIGNED_TO_INT64:
+        return tensor.to(torch.int64)
+    if dtype is not None and tensor.is_floating_point():
+        return tensor.to(dtype)
+    return tensor
+
+
+def _meta_scalar(value: Any, dtype: torch.dtype | None) -> torch.Tensor:
+    """One frame ``meta`` scalar as a 1-element tensor, keeping integers integral.
+
+    Args:
+        value: The unwrapped meta value (``bool`` / ``int`` / ``float`` / any
+            object with ``__int__`` or ``__float__``).
+        dtype: Floating dtype for a float scalar, or ``None`` for ``float64`` —
+            a Python float is a double, and a frame at rest is fp64.
+
+    Returns:
+        ``(1,)`` tensor — ``torch.long`` for an integral value, otherwise a
+        float at *dtype*.
+    """
+    if isinstance(value, bool):
+        return torch.as_tensor([int(value)], dtype=torch.long)
+    if isinstance(value, (int, np.integer)):
+        return torch.as_tensor([int(value)], dtype=torch.long)
+    return torch.as_tensor([float(value)], dtype=dtype or torch.float64)
+
+
+def collate_molecules(frames: Sequence[Any], *, dtype: torch.dtype | None = None) -> TensorFrame:
+    """Collate molpy ``Frame`` objects into the typed batch the model reads.
+
+    A ``Frame`` is the unit of data at rest and a :class:`~molix.data.TensorFrame`
+    is the unit the model sees; this is the only conversion between them, and it
+    happens **here**, once, on the data path.
+
+    The return is the *typed* view, not a bare ``TensorDict``. A model that
+    receives a bare batch has to wrap it to read it, and
+    ``TypedTensorDict.from_tensordict`` on a fresh batch object is a dynamo
+    graph break (``typedtensordict.py``) — once per step, inside whatever region
+    the caller compiled. The conversion belongs to the data path, not to the
+    forward: molpy on the definition side, torch and molnex from collate
+    onward. Nothing is declared:
+    where a column sits in the frame decides where it lands in the batch, so a
+    new target is a new frame column and nothing else.
+
+    * ``atoms`` block — ``number`` becomes ``atoms.Z`` and ``x``/``y``/``z``
+      become ``atoms.pos``; ``fx``/``fy``/``fz`` stack into ``atoms.forces`` and
+      ``vx``/``vy``/``vz`` into ``atoms.vel`` (:data:`_VECTORS`); every
+      remaining column is carried through as ``atoms.<name>``.
+    * ``meta`` — every scalar becomes a per-graph leaf ``graphs.<name>``.
+    * ``box`` — a frame's lattice becomes ``graphs.cell`` ``(B, 3, 3)`` with the
+      lattice vectors as **rows** (the convention every reader of ``graphs.cell``
+      uses: ``fractional @ cell``); molpy's ``Box.matrix`` holds them as columns
+      and is transposed here. Either every frame carries a box or none does.
+    * ``bonds`` block — ``atomi``/``atomj`` become the COO ``bonds.bond_index``
+      (rebased into batch space), ``type`` becomes ``bonds.bond_types``.
+    * any further block whose columns are ``atomi``…``atoml`` (``angles`` /
+      ``propers`` / ``impropers``) becomes its own namespace of 1-D columns,
+      each atom index rebased.
+
+    ``pairs`` comes back empty: the cutoff graph is a function of positions and
+    a cutoff, not frame content, so it is built downstream by
+    :class:`~molix.neighbor.NeighborList`.
+
+    **Precision is the frame's.** A molpy ``Frame`` holds its float columns at
+    fp64, and by default that is what the batch carries — the collate narrows
+    nothing on its own, because a caller that prices a golden at 1e-10 cannot
+    cast single precision's rounding of the geometry back out. The floating
+    dtype a *pipeline* wants is a policy of the loader that serves it:
+    :class:`~molix.data.datamodule.DataModule` passes its ``dtype`` here, and
+    compute float leaves (columns, stacked vectors, other meta
+    floats, the cell) are then built at that dtype directly. Graph totals at
+    :data:`~molix.schema.FLOAT64_LABEL_KEYS` stay IEEE-754 binary64 regardless
+    of *dtype* — a Python float is a double and the Frame at rest is fp64.
+    Units are the Frame's; this seam does not convert. Integer columns are
+    never touched either way.
+
+    Args:
+        frames: Frames, or sequences of frames, in batch order.
+        dtype: Floating dtype to build compute float leaves in, or ``None`` to
+            keep each column's own precision. Graph totals at
+            :data:`~molix.schema.FLOAT64_LABEL_KEYS` are always binary64.
+
+    Returns:
+        Nested ``TensorDict`` with ``atoms``, ``pairs``, ``graphs`` and any
+        ``bonds`` / ``angles`` / ``propers`` / ``impropers`` namespace the
+        frames carry.
+
+    Raises:
+        ValueError: *frames* is empty, or some frames carry a ``box`` and
+            others do not — a batch is heterogeneous in size, never in schema.
+        KeyError: A frame has no ``atoms`` block.
+    """
+    flat: list[Any] = []
+    # Which dataset row each graph came from. The flattening below is where that
+    # is otherwise lost, and it is the only place it is known: a row is the
+    # indivisible packing unit, so every graph of one row belongs together and no
+    # row is ever split across batches. A THEMol torsion-scan row is one scan of
+    # 10-24 conformers and a hessian-relax row is one relaxation of 58-302
+    # frames, which is exactly the grouping a profile-relative objective aligns
+    # within (:class:`~molix.data.profile.ProfileIndex`, ``source="row"``).
+    rows: list[int] = []
+    for row_idx, item in enumerate(frames):
+        if isinstance(item, (Frame, FrameLike)) or (hasattr(item, "keys") and "atoms" in item):
+            flat.append(item)
+            rows.append(row_idx)
+        else:
+            members = list(item)
+            flat.extend(members)
+            rows.extend([row_idx] * len(members))
+    if not flat:
+        raise ValueError("Cannot collate an empty frame list")
 
     z_all: list[torch.Tensor] = []
     pos_all: list[torch.Tensor] = []
     batch_all: list[torch.Tensor] = []
     num_atoms: list[int] = []
+    atom_extras: dict[str, list[torch.Tensor]] = {}
+    graph_leaves: dict[str, list[torch.Tensor]] = {}
+    cells: list[torch.Tensor] = []
+    boxless: list[int] = []
+    bond_index: list[torch.Tensor] = []
+    bond_types: list[torch.Tensor] = []
+    bond_extras: dict[str, list[torch.Tensor]] = {}
+    namespace_offsets: dict[str, int] = dict.fromkeys(_NAMESPACE_INDEX_PREFIX.values(), 0)
+    terms: dict[str, dict[str, list[torch.Tensor]]] = {}
 
-    edge_all: list[torch.Tensor] = []
-    diff_all: list[torch.Tensor] = []
-    dist_all: list[torch.Tensor] = []
-
-    bond_all: list[torch.Tensor] = []
-    btype_all: list[torch.Tensor] = []
-
-    graph_targets: dict[str, list[torch.Tensor]] = {}
-    atom_targets: dict[str, list[torch.Tensor]] = {}
-
-    atom_offset = 0
-
-    for graph_idx, sample in enumerate(samples):
-        if "Z" not in sample or "pos" not in sample:
-            raise KeyError("Each sample must contain 'Z' and 'pos'")
-
-        z = sample["Z"].long()
-        pos = sample["pos"]
+    offset = 0
+    for graph_idx, frame in enumerate(flat):
+        if not isinstance(frame, Frame) and isinstance(frame, FrameLike):
+            frame = borrow_frame(frame)
+        if "atoms" not in frame:
+            raise KeyError("every frame needs an atoms block")
+        atoms = frame["atoms"]
+        number_column = next((name for name in ATOMIC_NUMBER_COLUMNS if name in atoms), None)
+        if number_column is None:
+            raise KeyError(
+                "frame atoms have no atomic-number column "
+                f"({', '.join(ATOMIC_NUMBER_COLUMNS)}); "
+                f"available: {', '.join(atoms.keys())}"
+            )
+        z = torch.as_tensor(
+            np.asarray(atoms[number_column]).astype(np.int64).reshape(-1), dtype=torch.long
+        )
         n_atoms = int(z.shape[0])
-
+        columns = set(atoms.keys())
+        pos = torch.stack([_column(atoms[axis], dtype) for axis in _VECTORS["pos"]], dim=-1)
         z_all.append(z)
         pos_all.append(pos)
-        batch_all.append(torch.full((n_atoms,), graph_idx, dtype=torch.long, device=z.device))
+        batch_all.append(torch.full((n_atoms,), graph_idx, dtype=torch.long))
         num_atoms.append(n_atoms)
 
-        if "edge_index" in sample and sample["edge_index"] is not None:
-            edge_index = _normalize_edge_index(sample["edge_index"])
-            edge_all.append(rebase(edge_index, atom_offset, "edge_index"))
+        for name, components in _VECTORS.items():
+            if name != "pos" and all(axis in columns for axis in components):
+                atom_extras.setdefault(name, []).append(
+                    torch.stack([_column(atoms[axis], dtype) for axis in components], dim=-1)
+                )
+        for name in sorted(columns):
+            if name in _ATOM_STRUCTURAL:
+                continue
+            array = np.asarray(atoms[name])
+            # OMol25 / molpy frames carry ``element`` (and other labels) as
+            # unicode. Meta already skips strings; atom columns must too —
+            # torch cannot hold numpy.str_.
+            if array.dtype.kind in {"U", "S", "O"}:
+                continue
+            if name in _ATOM_SELF_INDEX:
+                index = torch.as_tensor(array.astype(np.int64), dtype=torch.long)
+                atom_extras.setdefault(name, []).append(index + offset)
+                continue
+            atom_extras.setdefault(name, []).append(_column(array, dtype))
 
-            if "edge_diff" in sample and sample["edge_diff"] is not None:
-                diff_all.append(sample["edge_diff"])
-            if "edge_dist" in sample and sample["edge_dist"] is not None:
-                dist_all.append(sample["edge_dist"])
+        box = getattr(frame, "box", None)
+        if box is None:
+            boxless.append(graph_idx)
+        else:
+            # molpy holds the lattice vectors as the columns of ``Box.matrix``;
+            # ``graphs.cell`` holds them as rows.
+            matrix = np.asarray(box.matrix, dtype=np.float64).T
+            cells.append(_column(matrix, dtype).reshape(3, 3))
 
-        # Covalent bonds: bond_index is COO [2, n_bonds] — offset both rows by
-        # atom_offset (registry "bond_index", index_axis 0) and concat on dim 1.
-        if "bond_index" in sample and sample["bond_index"] is not None:
-            bond_all.append(rebase(sample["bond_index"].long(), atom_offset, "bond_index"))
-            if "bond_types" in sample and sample["bond_types"] is not None:
-                btype_all.append(sample["bond_types"])
+        for key, raw in (getattr(frame, "meta", None) or {}).items():
+            name = GRAPH_LEAF.get(key, key)
+            # molrs >= 0.14 wraps meta entries in MetaValue; .value unwraps.
+            value = getattr(raw, "value", raw)
+            if isinstance(value, str):
+                continue
+            # An integer scalar stays integral. A task code is the reason this
+            # matters: ``TaskRouter`` refuses a floating label rather than
+            # truncate one silently, so casting every meta scalar to float here
+            # would break multi-task routing for every frame-fed batch.
+            # Graph totals: NestedKey ("graphs", name), not the leaf "energy".
+            leaf = _meta_scalar(
+                value,
+                dtype=None if ("graphs", name) in FLOAT64_LABEL_KEYS else dtype,
+            )
+            graph_leaves.setdefault(name, []).append(leaf)
 
-        for name, value in sample.get("targets", {}).items():
-            value = value if isinstance(value, torch.Tensor) else torch.tensor(value)
-            if name in target_schema.atom_level:
-                atom_targets.setdefault(name, []).append(value)
-            else:
-                graph_targets.setdefault(name, []).append(value.reshape(-1))
+        if "bonds" in frame:
+            block = frame["bonds"]
+            bond_index.append(
+                torch.stack(
+                    [
+                        torch.as_tensor(np.asarray(block[col]), dtype=torch.long)
+                        for col in ("atomi", "atomj")
+                    ],
+                    dim=0,
+                )
+                + offset
+            )
+            if "type_id" in block.keys():
+                bond_types.append(torch.as_tensor(np.asarray(block["type_id"]), dtype=torch.long))
+            # Anything else on the block is a per-bond column (a label, a
+            # precomputed constant) and rides along under ``bonds`` beside
+            # ``bond_index``. Dropping it silently is how a stage-1 label
+            # vanished between the dataset view and the loss (2026-09-21).
+            for col in sorted(block.keys()):
+                if col in {"atomi", "atomj", "type_id"}:
+                    continue
+                target = next(
+                    (ns for pre, ns in _NAMESPACE_INDEX_PREFIX.items() if col.startswith(pre)),
+                    None,
+                )
+                if target is None:
+                    bond_extras.setdefault(col, []).append(_column(block[col], dtype))
+                    continue
+                index = torch.as_tensor(np.asarray(block[col]), dtype=torch.long)
+                bond_extras.setdefault(col, []).append(index + namespace_offsets[target])
 
-        atom_offset += n_atoms
+        for name in sorted(frame.keys()):
+            if name in {"atoms", "bonds"}:
+                continue
+            block = frame[name]
+            columns = [col for col in block.keys() if col in _ATOM_INDEX_COLS]
+            if not columns:
+                continue
+            bucket = terms.setdefault(name, {})
+            for col in sorted(block.keys()):
+                if col in _ATOM_INDEX_COLS:
+                    index = torch.as_tensor(np.asarray(block[col]), dtype=torch.long)
+                    bucket.setdefault(col, []).append(index + offset)
+                    continue
+                target = next(
+                    (ns for pre, ns in _NAMESPACE_INDEX_PREFIX.items() if col.startswith(pre)),
+                    None,
+                )
+                if target is not None:
+                    index = torch.as_tensor(np.asarray(block[col]), dtype=torch.long)
+                    bucket.setdefault(col, []).append(index + namespace_offsets[target])
+                    continue
+                # Not an atom index, so not an integer by construction: a
+                # per-term label is a float and casting it to ``long`` turns a
+                # force constant of 77.9 into 77 with nothing raised.
+                bucket.setdefault(col, []).append(_column(block[col], dtype))
 
-    # --- Build atom-level TensorDict ---
+        offset += n_atoms
+        for target in _NAMESPACE_INDEX_PREFIX.values():
+            if target in frame.keys():
+                namespace_offsets[target] += int(frame[target].n_rows)
+
     atoms_dict: dict[str, torch.Tensor] = {
-        "Z": torch.cat(z_all, dim=0),
-        "pos": torch.cat(pos_all, dim=0),
-        "batch": torch.cat(batch_all, dim=0),
+        "Z": torch.cat(z_all),
+        "pos": torch.cat(pos_all),
+        "batch": torch.cat(batch_all),
     }
-    for name, vals in atom_targets.items():
-        atoms_dict[name] = torch.cat(vals, dim=0)
+    # A leaf exists only when every frame carries it: a batch is heterogeneous
+    # in size, never in schema, so a column present in some frames is dropped
+    # rather than padded with a value nobody measured.
+    for name, values in atom_extras.items():
+        if len(values) == len(flat):
+            atoms_dict[name] = torch.cat(values)
 
-    n_total = atoms_dict["Z"].shape[0]
-    atoms = TensorDict(atoms_dict, batch_size=[n_total])
-
-    # --- Build edge-level TensorDict ---
-    if edge_all:
-        edges_dict: dict[str, torch.Tensor] = {
-            "edge_index": torch.cat(edge_all, dim=0),
-        }
-        if diff_all:
-            edges_dict["edge_diff"] = torch.cat(diff_all, dim=0)
-        if dist_all:
-            edges_dict["edge_dist"] = torch.cat(dist_all, dim=0)
-        e_total = edges_dict["edge_index"].shape[0]
-        edges = TensorDict(edges_dict, batch_size=[e_total])
-    else:
-        # Empty edge data
-        edges = TensorDict(
-            edge_index=torch.zeros(0, 2, dtype=torch.long),
-            edge_diff=torch.zeros(0, 3),
-            edge_dist=torch.zeros(0),
-            batch_size=[0],
-        )
-
-    # --- Build graph-level TensorDict ---
-    num_graphs = len(samples)
     graphs_dict: dict[str, torch.Tensor] = {
         "num_atoms": torch.tensor(num_atoms, dtype=torch.long),
+        "row": torch.tensor(rows, dtype=torch.long),
     }
-    for name, vals in graph_targets.items():
-        graphs_dict[name] = torch.cat(vals, dim=0)
+    for name in sorted(graph_leaves):
+        values = graph_leaves[name]
+        if len(values) == len(flat):
+            graphs_dict[name] = torch.cat(values)
+    if cells and boxless:
+        raise ValueError(
+            f"{len(cells)} of {len(flat)} frames carry a box and frames {boxless} do not; a batch "
+            "is heterogeneous in size, never in schema — give every frame a box or none"
+        )
+    if cells:
+        graphs_dict["cell"] = torch.stack(cells)
 
-    graphs = TensorDict(graphs_dict, batch_size=[num_graphs])
-
-    # --- Assemble top-level TensorDict ---
     out = TensorDict(
-        atoms=atoms,
-        edges=edges,
-        graphs=graphs,
+        atoms=TensorDict(atoms_dict, batch_size=[int(atoms_dict["Z"].shape[0])]),
+        pairs=TensorDict(
+            pair_index=torch.zeros(0, 2, dtype=torch.long),
+            pair_diff=torch.zeros(0, 3),
+            pair_dist=torch.zeros(0),
+            batch_size=[0],
+        ),
+        graphs=TensorDict(graphs_dict, batch_size=[len(flat)]),
         batch_size=[],
     )
-
-    # --- Optional covalent-bond namespace (only when samples carry bonds) ---
-    # batch_size=[] because bond_index is COO [2, N_bonds] (leading dim 2, not
-    # N_bonds) and so cannot share a batch axis with bond_types [N_bonds] — the
-    # same deliberate [2, N] vs [E, 2] layout split that guards edge != bond.
-    if bond_all:
-        bonds_dict: dict[str, torch.Tensor] = {"bond_index": torch.cat(bond_all, dim=1)}
-        if btype_all:
-            bonds_dict["bond_types"] = torch.cat(btype_all, dim=0)
-        out["bonds"] = TensorDict(bonds_dict, batch_size=[])
-
-    return out
-
-
-# ---------------------------------------------------------------------------
-# Packed-aware fast path
-# ---------------------------------------------------------------------------
-
-_TARGET_PREFIX = "targets."
+    if bond_index:
+        bonds: dict[str, torch.Tensor] = {"bond_index": torch.cat(bond_index, dim=1)}
+        if bond_types:
+            bonds["bond_types"] = torch.cat(bond_types)
+        for col, values in sorted(bond_extras.items()):
+            if len(values) == len(bond_index):
+                bonds[col] = torch.cat(values)
+        out["bonds"] = TensorDict(bonds, batch_size=[])
+    # A term namespace exists when *any* frame declares it: a molecule with no
+    # angles contributes zero angle rows, which is not the same as the batch
+    # having no angles at all. (Per-atom leaves cannot be zero-filled that way,
+    # so they still require every frame — see above.)
+    for name, bucket in terms.items():
+        columns = {col: torch.cat(values) for col, values in bucket.items()}
+        out[name] = TensorDict(columns, batch_size=[int(next(iter(columns.values())).shape[0])])
+    return as_tensor_frame(out)
 
 
-def _gather_indices(ptr: torch.Tensor, idx: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    """Row gather-index and per-sample counts for slicing a packed bucket.
+#: Preferred ``graphs`` key order when compiling a collator schema.
+#: Dynamo guards ``dict.get`` on key *order* (GH200 2367461).
+GRAPH_COLUMNS: tuple[str, ...] = (
+    "num_atoms",
+    "energy",
+    "total_charge",
+    "energy_residual",
+    "e0",
+    "task",
+    "group",
+    "row",
+    "cell",
+)
 
-    Given a cumsum pointer ``ptr`` ``(n_samples + 1,)`` and selected sample
-    indices ``idx`` ``(B,)``, returns ``(gather, counts)`` where ``counts``
-    ``(B,)`` is each selected sample's element count and ``gather``
-    ``(sum(counts),)`` indexes the packed concat tensor in sample-major
-    order — so ``packed[gather]`` equals concatenating per-sample slices.
+
+def graph_schema_from(keys: object) -> tuple[str, ...]:
+    """Canonical ``graphs`` key order for a compiled collator schema.
+
+    The *set* is the first batch's; the *order* is :data:`GRAPH_COLUMNS`
+    then sorted leftovers so DataLoader workers with the same set emit
+    the same ``dict.keys()`` without sharing insertion order.
     """
-    counts = ptr[idx + 1] - ptr[idx]
-    starts = ptr[idx]
-    total = int(counts.sum().item())
-    seg = torch.repeat_interleave(torch.arange(idx.numel()), counts)
-    new_offsets = torch.cumsum(counts, 0) - counts
-    gather = starts[seg] + (torch.arange(total) - new_offsets[seg])
-    return gather, counts
+    present = set(keys)
+    preferred = tuple(name for name in GRAPH_COLUMNS if name in present)
+    extras = tuple(sorted(present.difference(GRAPH_COLUMNS)))
+    return preferred + extras
 
 
-def collate_packed(
-    view: "PackedView",
-    indices: Sequence[int],
-    target_schema: TargetSchema = DEFAULT_TARGET_SCHEMA,
-) -> TensorDict:
-    """Collate a batch directly from packed cache tensors (no per-sample dicts).
-
-    Functionally identical to running :func:`collate_molecules` over
-    ``[dataset[i] for i in indices]``, but builds the nested
-    ``atoms`` / ``edges`` / ``graphs`` :class:`~tensordict.TensorDict` by
-    slicing the packed concat tensors and vectorizing the ``edge_index``
-    rebase — bypassing the unpack→repack round trip. Per-key routing and
-    dtypes mirror :func:`collate_molecules` exactly (it is the equivalence
-    oracle).
-
-    Args:
-        view: A :class:`~molix.data.dataset.PackedView` onto the cache
-            payload; ``view.map_indices`` resolves *indices* to packed
-            rows.
-        indices: Sample indices in the view's local coordinate. Must be
-            non-empty.
-        target_schema: Routes target keys — ``atom_level`` names become
-            per-atom ``(N, ...)`` leaves under ``atoms``; all others
-            become per-graph leaves under ``graphs``.
-
-    Returns:
-        Nested ``TensorDict`` with ``atoms`` ``(N,)`` / ``edges`` ``(E,)``
-        / ``graphs`` ``(B,)`` namespaces — leaf-for-leaf equal to
-        :func:`collate_molecules`.
-
-    Raises:
-        ValueError: *indices* is empty, or the cache schema lacks ``Z`` or
-            ``pos`` per-atom keys.
-    """
-    if len(indices) == 0:
-        raise ValueError("Cannot collate an empty sample list")
-
-    payload = view.payload
-    packed = view.map_indices(indices)
-    idx = torch.as_tensor(packed, dtype=torch.long)
-    n_graphs = idx.numel()
-
-    atoms_bucket: Mapping[str, torch.Tensor] = payload.get("atoms", {})
-    edges_bucket: Mapping[str, torch.Tensor] = payload.get("edges", {})
-    graphs_bucket: Mapping[str, torch.Tensor] = payload.get("graphs", {})
-    scalars_bucket: Mapping[str, list[Any]] = payload.get("scalars", {})
-
-    for required in ("Z", "pos"):
-        if required not in atoms_bucket:
-            raise ValueError(
-                f"packed cache has no per-atom '{required}' key — collate_packed "
-                f"requires both 'Z' and 'pos'. Rebuild the cache from samples "
-                f"that carry '{required}'."
-            )
-
-    atom_ptr = payload["atom_ptr"]
-    a_gather, counts = _gather_indices(atom_ptr, idx)
-    new_atom_offsets = torch.cumsum(counts, 0) - counts
-    seg = torch.repeat_interleave(torch.arange(n_graphs), counts)
-
-    # --- atom level ---
-    atoms_dict: dict[str, torch.Tensor] = {
-        "Z": atoms_bucket["Z"][a_gather].long(),
-        "pos": atoms_bucket["pos"][a_gather],
-        "batch": seg.long(),
-    }
-
-    # --- graph-level accumulator (filled by target routing below) ---
-    graphs_dict: dict[str, torch.Tensor] = {
-        "num_atoms": counts.long(),
-    }
-
-    def _route_target(key: str, value: torch.Tensor) -> None:
-        """Place a target key under atoms (atom_level) or graphs, oracle-style.
-
-        *value* is the per-sample values stacked/concatenated in sample-major
-        order. atom_level targets keep the raw concat (oracle cats raw);
-        graph targets are flattened, which equals the oracle's per-sample
-        ``reshape(-1)`` then ``cat`` for sample-major data.
-        """
-        name = key[len(_TARGET_PREFIX) :]
-        if name in target_schema.atom_level:
-            atoms_dict[name] = value
-        else:
-            graphs_dict[name] = value.reshape(-1)
-
-    # atom-bucket targets
-    for key in atoms_bucket:
-        if key.startswith(_TARGET_PREFIX):
-            _route_target(key, atoms_bucket[key][a_gather])
-
-    # --- edge level ---
-    if "edge_index" in edges_bucket:
-        edge_ptr = payload["edge_ptr"]
-        e_gather, e_counts = _gather_indices(edge_ptr, idx)
-        e_seg = torch.repeat_interleave(torch.arange(n_graphs), e_counts)
-        edge_index = edges_bucket["edge_index"][e_gather].long()
-        edge_index = rebase(edge_index, new_atom_offsets[e_seg], "edge_index")
-        edges_dict: dict[str, torch.Tensor] = {"edge_index": edge_index}
-        if "edge_diff" in edges_bucket:
-            edges_dict["edge_diff"] = edges_bucket["edge_diff"][e_gather]
-        if "edge_dist" in edges_bucket:
-            edges_dict["edge_dist"] = edges_bucket["edge_dist"][e_gather]
-        for key in edges_bucket:
-            if key.startswith(_TARGET_PREFIX):
-                _route_target(key, edges_bucket[key][e_gather])
-        e_total = int(edge_index.shape[0])
-        edges = TensorDict(edges_dict, batch_size=[e_total])
-    else:
-        edges = TensorDict(
-            edge_index=torch.zeros(0, 2, dtype=torch.long),
-            edge_diff=torch.zeros(0, 3),
-            edge_dist=torch.zeros(0),
-            batch_size=[0],
+def freeze_graph_columns(batch: TensorDictBase, schema: tuple[str, ...]) -> TensorDictBase:
+    """Rebuild ``graphs`` to *schema*: missing names raise, extras drop."""
+    graphs = batch.get("graphs")
+    if graphs is None:
+        return batch
+    backend = getattr(graphs, "_tensordict", None)
+    if not isinstance(backend, dict):
+        return batch
+    missing = [name for name in schema if name not in backend]
+    if missing:
+        raise ValueError(
+            "graphs schema compiled from the first batch requires "
+            f"{list(schema)}; this batch is missing {missing}"
         )
-
-    # graph-bucket and scalar-bucket targets
-    for key in graphs_bucket:
-        if key.startswith(_TARGET_PREFIX):
-            _route_target(key, graphs_bucket[key][idx])
-    for key in scalars_bucket:
-        if key.startswith(_TARGET_PREFIX):
-            name = key[len(_TARGET_PREFIX) :]
-            vals = [scalars_bucket[key][i] for i in packed]
-            graphs_dict[name] = torch.tensor(vals).reshape(-1)
-
-    n_total = int(atoms_dict["Z"].shape[0])
-    atoms = TensorDict(atoms_dict, batch_size=[n_total])
-    graphs = TensorDict(graphs_dict, batch_size=[n_graphs])
-
-    out = TensorDict(atoms=atoms, edges=edges, graphs=graphs, batch_size=[])
-
-    # --- covalent-bond level (mirror of collate_molecules' bonds namespace) ---
-    bonds_bucket: Mapping[str, torch.Tensor] = payload.get("bonds", {})
-    if "bond_index" in bonds_bucket and payload.get("bond_ptr") is not None:
-        b_gather, b_counts = _gather_indices(payload["bond_ptr"], idx)
-        b_seg = torch.repeat_interleave(torch.arange(n_graphs), b_counts)
-        # bond_index is COO [2, N]: gather columns, offset both rows by the
-        # owning sample's atom base (registry "bond_index", index_axis 0).
-        bond_index = rebase(
-            bonds_bucket["bond_index"][:, b_gather].long(), new_atom_offsets[b_seg], "bond_index"
-        )
-        bonds_dict: dict[str, torch.Tensor] = {"bond_index": bond_index}
-        if "bond_types" in bonds_bucket:
-            bonds_dict["bond_types"] = bonds_bucket["bond_types"][b_gather]
-        out["bonds"] = TensorDict(bonds_dict, batch_size=[])
-
-    return out
+    frozen = {name: backend[name] for name in schema}
+    batch["graphs"] = TensorDict(frozen, batch_size=graphs.batch_size, device=graphs.device)
+    return batch

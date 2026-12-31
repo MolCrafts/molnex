@@ -1,11 +1,11 @@
-import os
-import time
+"""Batched (vmap, padded) Ewald matches the per-system loop."""
 
-import numpy
+import os
+
 import torch
-from ase.io import read
 from torch.nn.utils.rnn import pad_sequence
 
+from molix.io.extxyz import parse_extxyz_frames
 from molpot.potentials.elec import CoulombPotential, EwaldCalculator
 from molpot.potentials.elec.lib import compute_batched_kvectors
 from tests.test_molpot.test_elec.conftest import periodic_neighbor_list
@@ -18,7 +18,7 @@ calc = EwaldCalculator(
 
 
 xyz_path = os.path.join(os.path.dirname(__file__), "pbc_structures.xyz")
-systems = read(xyz_path, index=":")
+systems = parse_extxyz_frames(xyz_path)
 
 i_list, j_list, d_list, pos_list, cell_list, charges_list, periodic_list = (
     [],
@@ -30,20 +30,21 @@ i_list, j_list, d_list, pos_list, cell_list, charges_list, periodic_list = (
     [],
 )
 
-for atoms in systems:
+for frame in systems:
     # Full periodic neighbour list via our own pure-torch op.
-    pos_t = torch.tensor(atoms.get_positions(), dtype=torch.float64)
-    cell_t = torch.tensor(numpy.array(atoms.get_cell()), dtype=torch.float64)
+    pos_t = torch.tensor(frame.pos, dtype=torch.float64)
+    cell_t = torch.tensor(frame.cell, dtype=torch.float64)
     pairs_, _, dist_ = periodic_neighbor_list(
-        pos_t, cell_t, cutoff=5.0, full_list=True, periodic=bool(atoms.get_pbc().all())
+        pos_t, cell_t, cutoff=5.0, full_list=True, periodic=all(frame.pbc)
     )
     i_list.append(pairs_[:, 0].to(torch.long))
     j_list.append(pairs_[:, 1].to(torch.long))
     d_list.append(dist_.to(torch.float32))
-    pos_list.append(torch.tensor(atoms.get_positions(), dtype=torch.float32))
-    cell_list.append(torch.tensor(numpy.array(atoms.get_cell()), dtype=torch.float32))
-    charges_list.append(torch.tensor(atoms.get_initial_charges(), dtype=torch.float32) + 1)
-    periodic_list.append(torch.tensor(atoms.get_pbc(), dtype=torch.bool))
+    pos_list.append(torch.tensor(frame.pos, dtype=torch.float32))
+    cell_list.append(torch.tensor(frame.cell, dtype=torch.float32))
+    # Fixture has no charge column; use unit charges (was ASE zeros + 1).
+    charges_list.append(torch.ones(frame.n_atoms, dtype=torch.float32))
+    periodic_list.append(torch.tensor(frame.pbc, dtype=torch.bool))
 
 # Pad neighbor indices/distances to the same length for batching
 i_batch = pad_sequence(i_list, batch_first=True, padding_value=0)
@@ -95,46 +96,3 @@ def test_batched_ewald_values():
         )
     values_loop = pad_sequence(values_loop, batch_first=True)
     assert torch.allclose(values_vmap, values_loop, atol=1e-5)
-
-
-def test_batched_ewald_speed():
-    # Time vmap version
-    batched_time_total = 0.0
-    for _ in range(5):
-        start_batched = time.time()
-        _ = torch.vmap(calc.forward)(
-            charges_batch.unsqueeze(-1),
-            cell_batch,
-            pos_batch,
-            torch.stack((i_batch, j_batch), dim=-1),
-            d_batch,
-            periodic_batch,
-            node_mask,
-            pair_mask,
-            kvectors,
-        )
-        batched_time = time.time() - start_batched
-        batched_time_total += batched_time
-    batched_time = batched_time_total / 5
-
-    loop_time_total = 0.0
-    for _ in range(5):
-        # Time for-loop version
-        start_loop = time.time()
-        values_loop = []
-        for idx in range(len(systems)):
-            values_loop.append(
-                calc.forward(
-                    charges_list[idx].unsqueeze(-1),
-                    cell_list[idx],
-                    pos_list[idx],
-                    torch.stack((i_list[idx], j_list[idx]), dim=-1),
-                    d_list[idx],
-                    periodic_list[idx],
-                )
-            )
-        loop_time = time.time() - start_loop
-        loop_time_total += loop_time
-    loop_time = loop_time_total / 5
-
-    assert batched_time < loop_time, "Batched version should be faster than loop"

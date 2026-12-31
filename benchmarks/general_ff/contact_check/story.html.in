@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>27A 对照实验 · 分子间相互作用能</title>
+<style>%%CSS%%</style>
+</head>
+<body>
+<header><div class="wrap mast">
+<div class="wordmark"><span class="atom" aria-hidden="true"></span>MolNex</div>
+<div class="mastmiddle">GENERAL FF<span>/</span>27A</div>
+<a href="#sources">来源与口径 ↘</a>
+</div></header>
+<main class="wrap">
+<section class="intro">
+<div><div class="eyebrow">B8-M R1　 /　冻结后独立评测</div><h1>哪些接触仍然算不准？</h1>
+<p>在 SHEF 的 514 对中性复合物中，27A 极化版将平均绝对误差从 25 版的 <b>4.192</b> 降到 <b>3.489</b> kcal/mol。不过，它对 <b>133</b> 对给出了正的相互作用能，其中 <b>110</b> 对属于溴或碘组。参考值全部为负。</p></div>
+<aside class="premise"><strong>先看比较范围</strong>ByteFF-Pol-25 仅覆盖其中 296 对。在这 296 对中，27A 极化版和 ByteFF-Pol-25 的误差分别为 <b>1.907</b> 和 <b>3.529</b> kcal/mol。未覆盖的 218 对上，27A 的误差是 <b>5.638</b>。</aside>
+</section>
+<nav id="nav" aria-label="实验视图">
+<button data-view="mainview" aria-pressed="true">SHEF 单点</button>
+<button data-view="curves" aria-pressed="false">MolLR25 解离曲线</button>
+<button data-view="engines" aria-pressed="false">LAMMPS 核对</button>
+</nav>
+<div id="mainview" class="view">
+<section class="controls" aria-label="筛选与对照">
+<label>27A 模式<select id="our"><option value="p27">互诱导 P</option><option value="s27">静态 S</option></select></label>
+<label>对照模型<select id="ref"><option value="p25">25 P</option><option value="pol">ByteFF-Pol-25</option><option value="ff">ByteFF-26</option><option value="p26">26A P</option><option value="s27">27A S</option><option value="s26">26A S</option><option value="s25">25 S</option><option value="p27">27A P</option></select></label>
+<label>覆盖范围<select id="scope"><option value="all">全部 514 对</option><option value="common">共同 296 对</option><option value="missing">其余 218 对</option></select></label>
+<label>受检元素<select id="label"><option value="">全元素组</option><option>Cl</option><option>Br</option><option>I</option><option>S</option><option>P</option></select></label>
+<label>拟合中见过的单体<select id="overlap"><option value="">不限</option><option value="0">两个都未见</option><option value="1">见过一个</option><option value="2">两个都见过</option></select></label>
+<button id="reset" class="subtle">重置</button>
+</section>
+<div id="coverage" class="linehint" role="status"></div>
+<div id="nohits" hidden><h2>这组条件没有可比样本。</h2><button id="restore">查看全部 514 对</button></div>
+<div id="analysis">
+<div class="numbers" id="numbers" aria-live="polite"></div>
+<div class="split">
+<section class="graph card">
+<div class="sectionline"><div><div class="eyebrow" id="legend">SHEF1552</div><h2>最近接触与能量偏差</h2></div><span class="unit">kcal/mol</span></div>
+<div id="scatterbox"><canvas id="scatter" tabindex="0" aria-label="误差散点，每个点是一对分子，方向键按绝对误差顺序查看"></canvas><div id="tip" role="status" hidden></div></div>
+<div class="dots"><span>参考与预测均为负</span><span>预测非负</span><span>选中</span></div>
+<p class="minor">横轴为最近跨分子原子距离。纵轴为预测减去参考，采用带符号的 log(1 + |偏差|) 刻度。点选或用方向键切换样本。</p>
+</section>
+<section class="card scores">
+<div class="sectionline"><h2>同一批分子对</h2><button id="download" class="textbtn">下载筛选结果 ↓</button></div>
+<div id="bars"></div><p class="minor">柱长为 MAE。每对一个构型，各对等权。缺失预测不填零。</p>
+<div id="confidence" class="interval"></div>
+</section>
+</div>
+<section id="case" class="card">
+<div class="casetitle"><div><div class="eyebrow" id="casetag"></div><h2 id="casename"></h2></div>
+<div class="caseactions"><button id="prev" aria-label="上一条">←</button><select id="choose" aria-label="按当前模型绝对误差从大到小排列的样本"></select><button id="next" aria-label="下一条">→</button></div>
+</div>
+<div class="casesplit">
+<div class="pose"><div class="viewer"><canvas id="molecule" tabindex="0" aria-label="原始三维坐标，拖动或使用方向键旋转视角"></canvas>
+<button id="restorePose" class="subtle">复位视角</button></div>
+<p id="contact"></p><p class="minor">拖动或按方向键旋转。虚线标记最近的两个原子。这里只改变观察角度，坐标来自原始构型。</p></div>
+<div class="energies"><div id="readings"></div><div id="decomp"></div>
+<p class="minor">CC 列给出 PNO-LCCSD(T*)-F12b 的反平衡校正值。SAPT2 和力场的分项定义不同。单点能量的正负不能确定受力方向。</p><div id="nativeCase"></div>
+</div></div></section>
+<section class="insights">
+<div><h3>主检改善的范围</h3><p>27A P 减 25 P 的 MAE 差为 −0.703 kcal/mol，分子对重采样 95% 区间为 [−0.898, −0.525]。每对只有一个构型，逐对 RMSE 的均值与 MAE 相同。</p></div>
+<div><h3>新单体仍有瓶颈</h3><p>拟合时两个单体都未见过的 57 对上，27A P 的 MAE 为 3.959，高于 25 P 的 3.774。“见过”只指非键拟合使用的 6,100 对，不能据此判定主干或 ByteFF 的训练重叠。</p></div>
+<div><h3>偏差方向比均值更有用</h3><p>502 对的 27A P 能量偏高。相对 SAPT2 静电，永久项平均偏差 −0.121。扣掉这项后总偏差还剩 +3.580，包含参考方法差异及其余相互作用。只凭分解无法指认单一物理原因。</p></div>
+</section>
+</div>
+</div>
+<div class="view" id="curves" hidden>
+<section class="intro narrow"><div><div class="eyebrow">MolLR25 · A 分区</div><h2>换到解离曲线，极化的优势很小</h2><p>在符合主检条件的 666 对上，27A P 的相对能量 MAE 为 0.818，27A S 为 0.819 kcal/mol，两者的差异区间跨零。25 P 为 0.797。A 分区 903 对中，ByteFF-Pol-25 只覆盖一对，无法用于整体排名。</p></div>
+<aside class="premise"><strong>力只作诊断</strong>原始力的平移一致性未通过。这里的斜率由相邻采样点的能量差计算。它不能代替独立的三维力参考。</aside></section>
+<section class="card">
+<div class="sectionline"><h2>按最近原子距离查看</h2><select id="band" aria-label="最近跨分子原子距离"><option value="main">主区间 · 2 至 6 Å</option><option value="short">小于 2 Å</option><option value="contact">2 至 3 Å</option><option value="near">3 至 4 Å</option><option value="middle">4 至 6 Å</option><option value="long">6 Å 以上</option><option value="all">全曲线</option></select></div>
+<div id="curvepanel" class="casesplit"></div>
+<p class="minor">所有区间左闭右开。小于 2 Å 的重叠会产生极端 Lennard-Jones 排斥，含该区间的结果只作诊断，超过千位的数值使用科学计数法。以每对最远端为各自能量零点。斜率按同一扫描内、两端均在区间中的相邻点计算。先在每对内平均绝对误差，再对分子对等权。原始标识与分子式存在冲突，重建身份及范围见文末。</p></section>
+</div>
+<div class="view" id="engines" hidden>
+<section class="intro narrow"><div><div class="eyebrow">LAMMPS 22 JUL 2025 · UPDATE 4</div><h2>把导表误差和模型误差分开</h2><p>先把 R1 和 27A 的输出写成数据、势表与 AMOEBA 参数，再由 LAMMPS 计算。这里只执行 <code>run 0</code>，没有时间积分。选中某个样本可以看到其原生能量与量化参考。</p></div>
+<aside class="premise"><strong>两类检验</strong>引擎误差比较相同势函数和相同截断下的能量与力。模型误差比较未截尾的相互作用能与量化参考。前者很小并不保证后者很小。</aside></section>
+<div id="engine"></div>
+</div>
+<footer id="sources">
+<h2>范围与来源</h2>
+<div class="sourcegrid">
+<p><b>SHEF1552</b>　<a href="https://doi.org/10.1039/D6CP04299F">Nash、Brammer 和 Hill 的论文与补充数据 ↗</a>（<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>），<a href="https://doi.org/10.15131/shef.data.33269589.v1">原始坐标 ↗</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）。本页筛选独立无序对，转换坐标表示、绘制构型、计算预测和统计。元素按文献受检原子分组。结论限于所列中性 σ 孔复合物。</p>
+<p><b>MolLR25</b>　<a href="https://arxiv.org/abs/2601.03774">Wang 等人的论文 ↗</a> 与 <a href="https://huggingface.co/datasets/IQuestLab/UBio-MolLR25/tree/00bb56d26c76a997f26ab72d6b75f34f8c7a329d">量化数据 ↗</a>。使用二聚体解离部分的 A 分区。按原子、几何和价态复核拓扑。原始编号仅用于分组。参考方法与 SHEF 不同。</p>
+<p><b>模型与统计</b>　<a href="https://github.com/ByteDance-Seed/byteff2/tree/663451d65c72d6c1d556494ab8c0897bbdc0383a">ByteFF 官方实现 ↗</a> 的本地复算。26 版取五成员，Pol-25 用原单精度路径。S 与 P 的短程项各自拟合。主检为 SHEF 全体 27A P 对 25 P，其余对照与下钻为次要或探索性分析。次要比较未作多重校正。</p>
+</div><details><summary>数据摘要与冻结权重标识</summary><pre id="hashes"></pre></details>
+</footer>
+</main>
+<script id="source" type="application/json">%%DATA%%</script>
+<script>%%JS%%</script>
+</body></html>

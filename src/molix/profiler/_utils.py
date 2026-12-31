@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -81,7 +82,7 @@ class TimingStat:
     max_ms: float
 
     @classmethod
-    def from_list(cls, values_ms: list[float]) -> "TimingStat":
+    def from_list(cls, values_ms: Sequence[float]) -> "TimingStat":
         """Compute statistics from a list of timings (in ms).
 
         Args:
@@ -111,7 +112,7 @@ class ValueStat:
     p95: float
 
     @classmethod
-    def from_list(cls, values: list[float | int]) -> "ValueStat":
+    def from_list(cls, values: Sequence[float]) -> "ValueStat":
         """Compute statistics from a list of values.
 
         Args:
@@ -127,6 +128,64 @@ class ValueStat:
             p50=float(np.percentile(arr, 50)),
             p95=float(np.percentile(arr, 95)),
         )
+
+
+# ---------------------------------------------------------------------------
+# Count extraction — one function per tier of the two-tier data contract
+# ---------------------------------------------------------------------------
+
+
+def batch_counts(batch: object) -> tuple[int, int]:
+    """Extract ``(n_atoms, n_graphs)`` from a **post-collate** nested batch.
+
+    Reads the collated tier of the two-tier data contract: a nested
+    ``TensorDict`` addressed by namespace, ``batch["atoms"]["Z"]`` ``(N,)``
+    and ``batch["graphs"]["num_atoms"]`` ``(B,)``. For the raw flat sample
+    tier use :func:`sample_counts`.
+
+    Args:
+        batch: Post-collate batch, normally a nested ``TensorDict``.
+
+    Returns:
+        ``(n_atoms, n_graphs)``, or ``(0, 0)`` if the batch does not carry
+        those namespaces — this is a diagnostic helper and never raises.
+    """
+    if isinstance(batch, torch.Tensor):
+        return 0, 0
+    try:
+        n_atoms = int(batch["atoms"]["Z"].shape[0])
+        n_graphs = int(batch["graphs"]["num_atoms"].shape[0])
+        return n_atoms, n_graphs
+    except (KeyError, AttributeError, IndexError, TypeError):
+        return 0, 0
+
+
+def sample_counts(sample: object) -> tuple[int, int]:
+    """Extract ``(n_atoms, n_pairs)`` from one **raw** flat sample dict.
+
+    Reads the pre-collate tier of the two-tier data contract: a flat
+    ``dict`` with ``sample["Z"]`` ``(N,)`` and ``sample["pair_index"]``
+    ``(E, 2)``. The two keys are probed independently because
+    ``pair_index`` is genuinely optional — a cache packed before
+    :class:`~molix.data.NeighborList` ran has atoms but no edges.
+    For the collated nested tier use :func:`batch_counts`.
+
+    Args:
+        sample: Raw sample, normally a flat ``dict`` of tensors.
+
+    Returns:
+        ``(n_atoms, n_pairs)``; a missing or malformed key contributes
+        ``0`` — this is a diagnostic helper and never raises.
+    """
+    try:
+        n_atoms = int(sample["Z"].shape[0])
+    except (KeyError, AttributeError, TypeError, IndexError):
+        n_atoms = 0
+    try:
+        n_pairs = int(sample["pair_index"].shape[0])
+    except (KeyError, AttributeError, TypeError, IndexError):
+        n_pairs = 0
+    return n_atoms, n_pairs
 
 
 # ---------------------------------------------------------------------------

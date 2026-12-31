@@ -234,6 +234,10 @@ class Log(BaseHook):
         for hook in trainer.hooks:
             if isinstance(hook, ScalarHook):
                 advertised.update(hook.scalar_keys)
+        # Steps write scalars too (e.g. per-task losses from a routing Step),
+        # and they are not hooks; every Step declares ``scalar_keys``.
+        advertised.update(trainer.train_step.scalar_keys)
+        advertised.update(trainer.eval_step.scalar_keys)
 
         unknown = [p for p in self.keys if p not in advertised]
         if unknown:

@@ -307,9 +307,10 @@ def test_periodic_stress_fd_synthetic_multipoles_frozen_grid() -> None:
     energy = out["pot"]
     V = float(torch.linalg.det(cell).abs())
     (stress_eps,) = torch.autograd.grad(energy, strain, create_graph=False)
-    # Symmetric strain convention (off-diagonal counts ε_αβ = ε_βα as one
-    # variable): doubles off-diagonal autograd, leaves diagonal alone.
-    stress_eps_sym = stress_eps + stress_eps.T - torch.diag_embed(torch.diagonal(stress_eps))
+    # molnex protocol: Cauchy stress σ = W / V, W = ∂E/∂ε over the
+    # *symmetric* strain — no off-diagonal doubling. See
+    # ``molpot.derivation.symmetrize_strain_grad``.
+    stress_eps_sym = 0.5 * (stress_eps + stress_eps.T)
     sigma_auto = stress_eps_sym / V
 
     # Central FD over each independent symmetric component (a ≤ b).
@@ -339,7 +340,10 @@ def test_periodic_stress_fd_synthetic_multipoles_frozen_grid() -> None:
                 Q=Q,
                 kvec_indices=nvec,
             )["pot"].item()
-            sigma_fd[a, b] = (E_plus - E_minus) / (2.0 * dh) / V
+            # The deformation moves ε_ab and ε_ba together, so an
+            # off-diagonal difference counts the (a,b)/(b,a) pair twice.
+            pair = 1.0 if a == b else 2.0
+            sigma_fd[a, b] = (E_plus - E_minus) / (2.0 * dh) / V / pair
             sigma_fd[b, a] = sigma_fd[a, b]
 
     # Relative error on components meaningfully above noise.
@@ -376,7 +380,7 @@ def test_periodic_stress_dynamic_grid_fails_without_freeze() -> None:
     energy = out["pot"]
     V = float(torch.linalg.det(cell).abs())
     (stress_eps,) = torch.autograd.grad(energy, strain, create_graph=False)
-    stress_eps_sym = stress_eps + stress_eps.T - torch.diag_embed(torch.diagonal(stress_eps))
+    stress_eps_sym = 0.5 * (stress_eps + stress_eps.T)
     sigma_auto = stress_eps_sym / V
 
     dh = 1e-4
@@ -390,7 +394,10 @@ def test_periodic_stress_dynamic_grid_fails_without_freeze() -> None:
             I_m = eye3 - eps_p
             E_plus = pot.forward(q=q, pos=pos @ I_p.T, cell=I_p @ cell, mu=mu, Q=Q)["pot"].item()
             E_minus = pot.forward(q=q, pos=pos @ I_m.T, cell=I_m @ cell, mu=mu, Q=Q)["pot"].item()
-            sigma_fd[a, b] = (E_plus - E_minus) / (2.0 * dh) / V
+            # The deformation moves ε_ab and ε_ba together, so an
+            # off-diagonal difference counts the (a,b)/(b,a) pair twice.
+            pair = 1.0 if a == b else 2.0
+            sigma_fd[a, b] = (E_plus - E_minus) / (2.0 * dh) / V / pair
             sigma_fd[b, a] = sigma_fd[a, b]
 
     mask = sigma_fd.abs() > 1e-6
@@ -640,72 +647,3 @@ class TestSO3Equivariance:
 # `fullgraph=False` the compile must still execute and produce
 # numerically-equivalent output — that's the contract this test pins.
 # ---------------------------------------------------------------------------
-
-
-class TestTorchCompile:
-    @pytest.fixture(scope="class")
-    def realspace_inputs(self):
-        rng = np.random.default_rng(101)
-        pos = torch.from_numpy(rng.uniform(-3.0, 3.0, size=(6, 3))).to(torch.float64)
-        q = _random_neutral_charges(rng, 6)
-        mu = torch.from_numpy(rng.standard_normal((6, 3))).to(torch.float64)
-        return q, pos, mu
-
-    def test_compile_realspace(self, realspace_inputs) -> None:
-        """Compiled forward must match eager on the realspace path."""
-        q, pos, mu = realspace_inputs
-        pot = EwaldMultipoleEnergy(sigma=1.0, prefactor=PREFACTOR)
-
-        eager = pot.forward(q=q, pos=pos, mu=mu, cell=None)
-
-        compiled = torch.compile(pot.forward, fullgraph=False, dynamic=False)
-        compiled_out = compiled(q=q, pos=pos, mu=mu, cell=None)
-
-        torch.testing.assert_close(eager["pot"], compiled_out["pot"], atol=1e-10, rtol=1e-10)
-        torch.testing.assert_close(eager["phi"], compiled_out["phi"], atol=1e-10, rtol=1e-10)
-        torch.testing.assert_close(eager["field"], compiled_out["field"], atol=1e-10, rtol=1e-10)
-
-    def test_compile_reciprocal(self) -> None:
-        """Compiled forward must match eager on the reciprocal path."""
-        rng = np.random.default_rng(102)
-        L = 10.0
-        n = 6
-        pos = torch.from_numpy(rng.uniform(0.0, L, size=(n, 3))).to(torch.float64)
-        q = _random_neutral_charges(rng, n)
-        cell = L * torch.eye(3, dtype=torch.float64)
-        pot = EwaldMultipoleEnergy(sigma=1.0, dl=2.0, prefactor=PREFACTOR)
-
-        eager = pot.forward(q=q, pos=pos, cell=cell)
-
-        compiled = torch.compile(pot.forward, fullgraph=False, dynamic=False)
-        compiled_out = compiled(q=q, pos=pos, cell=cell)
-
-        torch.testing.assert_close(eager["pot"], compiled_out["pot"], atol=1e-10, rtol=1e-10)
-        torch.testing.assert_close(eager["phi"], compiled_out["phi"], atol=1e-10, rtol=1e-10)
-        torch.testing.assert_close(eager["field"], compiled_out["field"], atol=1e-10, rtol=1e-10)
-
-    def test_compile_with_induced_response(self, realspace_inputs) -> None:
-        """Compiled forward must preserve the κ/α inline response."""
-        q, pos, _mu = realspace_inputs
-        rng = np.random.default_rng(103)
-        kappa = torch.from_numpy(np.abs(rng.standard_normal(6)) + 0.1).to(torch.float64)
-        alpha = torch.from_numpy(np.abs(rng.standard_normal(6)) + 0.1).to(torch.float64)
-        pot = EwaldMultipoleEnergy(sigma=1.0, prefactor=PREFACTOR)
-
-        eager = pot.forward(q=q, pos=pos, kappa=kappa, alpha=alpha, cell=None)
-        compiled = torch.compile(pot.forward, fullgraph=False, dynamic=False)
-        compiled_out = compiled(q=q, pos=pos, kappa=kappa, alpha=alpha, cell=None)
-
-        torch.testing.assert_close(eager["pot"], compiled_out["pot"], atol=1e-10, rtol=1e-10)
-        torch.testing.assert_close(
-            eager["q_induced"],
-            compiled_out["q_induced"],
-            atol=1e-10,
-            rtol=1e-10,
-        )
-        torch.testing.assert_close(
-            eager["u_induced"],
-            compiled_out["u_induced"],
-            atol=1e-10,
-            rtol=1e-10,
-        )

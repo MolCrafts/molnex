@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from molrep.embedding.angular import SphericalHarmonics, SphericalHarmonicsSpec
-from molrep.utils.equivariance import (
+from tests.conftest import (
     random_rotation_matrix,
     rotate_vectors,
     rotation_matrix_x,
@@ -14,58 +14,51 @@ from molrep.utils.equivariance import (
     rotation_matrix_z,
 )
 
+#: Floating dtype every module under test is built at.
+DTYPE = torch.float32
+
 
 class TestSphericalHarmonicsSpec:
     """Test SphericalHarmonicsSpec configuration."""
 
-    def test_valid_config(self):
-        """Test creation with valid parameters."""
-        spec = SphericalHarmonicsSpec(l_max=2)
-        assert spec.l_max == 2
-
     def test_invalid_l_max(self):
-        """Test validation for l_max."""
+        """Test validation for l_max: negative, and above the degrees the polynomial evaluates."""
         with pytest.raises(ValueError):
             SphericalHarmonicsSpec(l_max=-1)
+        with pytest.raises(ValueError):
+            SphericalHarmonicsSpec(l_max=4)
 
 
 class TestSphericalHarmonics:
     """Test SphericalHarmonics computation."""
-
-    def test_initialization(self):
-        """Test SphericalHarmonics initialization."""
-        sh = SphericalHarmonics(l_max=2)
-        assert sh.config.l_max == 2
-        # Check output_dim property
-        assert sh.config.output_dim == 9  # (2+1)^2
 
     def test_forward_shape(self):
         """Test output shape for different l_max."""
         vectors = torch.randn(10, 3)
 
         # l_max=0: 1 component (scalar)
-        sh0 = SphericalHarmonics(l_max=0)
+        sh0 = SphericalHarmonics(l_max=0, dtype=DTYPE)
         out0 = sh0(vectors)
         assert out0.shape == (10, 1)
 
         # l_max=1: 1 + 3 = 4 components
-        sh1 = SphericalHarmonics(l_max=1)
+        sh1 = SphericalHarmonics(l_max=1, dtype=DTYPE)
         out1 = sh1(vectors)
         assert out1.shape == (10, 4)
 
         # l_max=2: 1 + 3 + 5 = 9 components
-        sh2 = SphericalHarmonics(l_max=2)
+        sh2 = SphericalHarmonics(l_max=2, dtype=DTYPE)
         out2 = sh2(vectors)
         assert out2.shape == (10, 9)
 
         # l_max=3: 1 + 3 + 5 + 7 = 16 components
-        sh3 = SphericalHarmonics(l_max=3)
+        sh3 = SphericalHarmonics(l_max=3, dtype=DTYPE)
         out3 = sh3(vectors)
         assert out3.shape == (10, 16)
 
     def test_forward_batch(self):
         """Test with batched input."""
-        sh = SphericalHarmonics(l_max=2)
+        sh = SphericalHarmonics(l_max=2, dtype=DTYPE)
         # Note: SphericalHarmonics expects (..., 3) shape, flattens internally
         # We can pass (N, 3) where N is total number of vectors
         vectors = torch.randn(100, 3)  # [total_vectors, 3]
@@ -75,7 +68,7 @@ class TestSphericalHarmonics:
 
     def test_normalized_vectors(self):
         """Test with normalized vectors."""
-        sh = SphericalHarmonics(l_max=2)
+        sh = SphericalHarmonics(l_max=2, dtype=DTYPE)
 
         # Create normalized vectors
         vectors = torch.randn(10, 3)
@@ -87,7 +80,7 @@ class TestSphericalHarmonics:
 
     def test_zero_vector(self):
         """Test behavior with zero vectors."""
-        sh = SphericalHarmonics(l_max=2)
+        sh = SphericalHarmonics(l_max=2, dtype=DTYPE)
         vectors = torch.zeros(5, 3)
 
         # Should handle gracefully (likely produces zeros or small values)
@@ -97,7 +90,7 @@ class TestSphericalHarmonics:
 
     def test_rotation_equivariance_l0(self):
         """Test that l=0 (scalars) are rotation invariant."""
-        sh = SphericalHarmonics(l_max=0)
+        sh = SphericalHarmonics(l_max=0, dtype=DTYPE)
 
         # Original vectors
         vectors = torch.randn(10, 3)
@@ -118,7 +111,7 @@ class TestSphericalHarmonics:
 
     def test_differentiable(self):
         """Test that gradients flow through SphericalHarmonics."""
-        sh = SphericalHarmonics(l_max=2)
+        sh = SphericalHarmonics(l_max=2, dtype=DTYPE)
         vectors = torch.randn(10, 3, requires_grad=True)
 
         output = sh(vectors)
@@ -130,7 +123,7 @@ class TestSphericalHarmonics:
 
     def test_orthogonality_property(self):
         """Test approximate orthogonality of spherical harmonics on sphere."""
-        sh = SphericalHarmonics(l_max=2)
+        sh = SphericalHarmonics(l_max=2, dtype=DTYPE)
 
         # Sample many points on unit sphere
         n_samples = 1000
@@ -143,26 +136,22 @@ class TestSphericalHarmonics:
         assert output.abs().mean() > 0.01
         assert output.abs().mean() < 10.0
 
-    def test_dtype_consistency(self):
-        """Test that output dtype matches input."""
-        sh = SphericalHarmonics(l_max=2)
-
-        # Float32
-        vec_f32 = torch.randn(10, 3, dtype=torch.float32)
-        out_f32 = sh(vec_f32)
-        assert out_f32.dtype == torch.float32
-
-        # Float64
-        vec_f64 = torch.randn(10, 3, dtype=torch.float64)
-        out_f64 = sh(vec_f64)
-        assert out_f64.dtype == torch.float64
+    def test_dtype_is_fixed_at_construction(self):
+        """The output has the build dtype; an input of another dtype is refused, not cast."""
+        for dtype in (torch.float32, torch.float64):
+            sh = SphericalHarmonics(l_max=2, dtype=dtype)
+            assert sh(torch.randn(10, 3, dtype=dtype)).dtype == dtype
+        with pytest.raises(ValueError, match="dtype"):
+            SphericalHarmonics(l_max=2, dtype=torch.float64)(
+                torch.randn(10, 3, dtype=torch.float32)
+            )
 
     def test_different_l_max_values(self):
         """Test various l_max values."""
         vectors = torch.randn(10, 3)
 
-        for l_max in [0, 1, 2, 3, 4]:
-            sh = SphericalHarmonics(l_max=l_max)
+        for l_max in [0, 1, 2, 3]:
+            sh = SphericalHarmonics(l_max=l_max, dtype=DTYPE)
             output = sh(vectors)
             expected_dim = (l_max + 1) ** 2
             assert output.shape == (10, expected_dim)
@@ -173,7 +162,7 @@ class TestSphericalHarmonics:
         For l=1, the spherical harmonics should transform like a 3D vector:
         Y_l=1(R·r) should be related to R·Y_l=1(r) by a rotation matrix.
         """
-        sh = SphericalHarmonics(l_max=1)
+        sh = SphericalHarmonics(l_max=1, dtype=DTYPE)
 
         # Original vectors
         vectors = torch.randn(10, 3)
@@ -202,7 +191,7 @@ class TestSphericalHarmonics:
 
     def test_rotation_equivariance_random(self):
         """Test equivariance under random rotations for l=0, l=1, l=2."""
-        sh = SphericalHarmonics(l_max=2)
+        sh = SphericalHarmonics(l_max=2, dtype=DTYPE)
 
         # Generate random vectors
         vectors = torch.randn(20, 3)
@@ -226,7 +215,7 @@ class TestSphericalHarmonics:
 
     def test_rotation_x_axis(self):
         """Test rotation around x-axis."""
-        sh = SphericalHarmonics(l_max=1)
+        sh = SphericalHarmonics(l_max=1, dtype=DTYPE)
 
         vectors = torch.randn(10, 3)
         vectors = vectors / vectors.norm(dim=-1, keepdim=True)
@@ -249,7 +238,7 @@ class TestSphericalHarmonics:
 
     def test_rotation_y_axis(self):
         """Test rotation around y-axis."""
-        sh = SphericalHarmonics(l_max=1)
+        sh = SphericalHarmonics(l_max=1, dtype=DTYPE)
 
         vectors = torch.randn(10, 3)
         vectors = vectors / vectors.norm(dim=-1, keepdim=True)

@@ -6,8 +6,6 @@ import torch
 import torch.nn as nn
 from pydantic import BaseModel, Field
 
-from molix import config
-
 Key = str | tuple[str, ...]
 
 
@@ -40,7 +38,7 @@ class CosineCutoff(nn.Module):
         _pi: Buffer storing pi constant.
     """
 
-    def __init__(self, *, r_cut: float):
+    def __init__(self, *, r_cut: float, dtype: torch.dtype):
         """Initialize cosine cutoff module.
 
         Args:
@@ -53,7 +51,7 @@ class CosineCutoff(nn.Module):
         )
 
         # Register buffers with type annotations
-        r_cut_tensor = torch.tensor(float(self.config.r_cut))
+        r_cut_tensor = torch.tensor(float(self.config.r_cut), dtype=dtype)
         self.register_buffer("r_cut", r_cut_tensor, persistent=False)
         self.r_cut: torch.Tensor
 
@@ -117,7 +115,7 @@ class PolynomialCutoff(nn.Module):
         exponent: Polynomial exponent ``p``.
     """
 
-    def __init__(self, *, r_cut: float, exponent: int = 6):
+    def __init__(self, *, r_cut: float, exponent: int = 6, dtype: torch.dtype):
         """Initialize polynomial cutoff module.
 
         Args:
@@ -131,11 +129,41 @@ class PolynomialCutoff(nn.Module):
             exponent=exponent,
         )
 
-        r_cut_tensor = torch.tensor(float(self.config.r_cut))
+        r_cut_tensor = torch.tensor(float(self.config.r_cut), dtype=dtype)
         self.register_buffer("r_cut", r_cut_tensor, persistent=False)
         self.r_cut: torch.Tensor
 
         self.exponent = int(self.config.exponent)
+
+    @staticmethod
+    def envelope(r: torch.Tensor, r_cut: torch.Tensor | float, exponent: int) -> torch.Tensor:
+        """Evaluate the envelope for a per-element (or scalar) cutoff radius.
+
+        Split out from :meth:`forward` because pair-repulsion terms (ZBL) use a
+        **per-edge** cutoff derived from the two atoms' covalent radii, whereas
+        the module itself carries one fixed ``r_cut``.
+
+        Args:
+            r: Distances, any shape.
+            r_cut: Cutoff radius; scalar or broadcastable to ``r``.
+            exponent: Polynomial exponent ``p``.
+
+        Returns:
+            Envelope values, same shape as ``r``: 1.0 at ``r = 0``, 0.0 for
+            ``r >= r_cut``.
+        """
+        x = r / r_cut
+        p = float(exponent)
+        c_p = (p + 1.0) * (p + 2.0) / 2.0
+        c_p1 = p * (p + 2.0)
+        c_p2 = p * (p + 1.0) / 2.0
+
+        x_p = torch.pow(x, p)
+        x_p1 = x_p * x
+        x_p2 = x_p1 * x
+
+        c = 1.0 - c_p * x_p + c_p1 * x_p1 - c_p2 * x_p2
+        return torch.where(x < 1.0, c, torch.zeros_like(c))
 
     def forward(self, r: torch.Tensor) -> torch.Tensor:
         """Apply polynomial cutoff to distances.
@@ -146,20 +174,7 @@ class PolynomialCutoff(nn.Module):
         Returns:
             Cutoff values. Values range from 1.0 (at r=0) to 0.0 (at r>=r_cut).
         """
-        x = r / self.r_cut
-        mask = x < 1.0
-
-        p = float(self.exponent)
-        c_p = (p + 1.0) * (p + 2.0) / 2.0
-        c_p1 = p * (p + 2.0)
-        c_p2 = p * (p + 1.0) / 2.0
-
-        x_p = torch.pow(x, p)
-        x_p1 = x_p * x
-        x_p2 = x_p1 * x
-
-        c = 1.0 - c_p * x_p + c_p1 * x_p1 - c_p2 * x_p2
-        return torch.where(mask, c, torch.zeros_like(c))
+        return self.envelope(r, self.r_cut, self.exponent)
 
 
 class TanhCutoffSpec(BaseModel):
@@ -178,12 +193,12 @@ class TanhCutoff(nn.Module):
     ``c(r) = (tanh(1 - r / r_cut) / tanh(1)) ** 3`` for ``r < r_cut``, else 0.
     """
 
-    def __init__(self, *, r_cut: float) -> None:
+    def __init__(self, *, r_cut: float, dtype: torch.dtype) -> None:
         super().__init__()
         self.config = TanhCutoffSpec(r_cut=r_cut)
-        self.register_buffer("r_cut", torch.tensor(float(r_cut), dtype=config.ftype))
+        self.register_buffer("r_cut", torch.tensor(float(r_cut), dtype=dtype))
         self.r_cut: torch.Tensor
-        self.register_buffer("tanh1", torch.tensor(math.tanh(1.0), dtype=config.ftype))
+        self.register_buffer("tanh1", torch.tensor(math.tanh(1.0), dtype=dtype))
         self.tanh1: torch.Tensor
 
     def forward(self, r: torch.Tensor) -> torch.Tensor:
@@ -219,10 +234,10 @@ class HalfCosineCutoff(nn.Module):
     ``c(r) = cos(pi * r / (2 * r_cut)) ** 2`` for ``r < r_cut``, else 0.
     """
 
-    def __init__(self, *, r_cut: float) -> None:
+    def __init__(self, *, r_cut: float, dtype: torch.dtype) -> None:
         super().__init__()
         self.config = HalfCosineCutoffSpec(r_cut=r_cut)
-        self.register_buffer("r_cut", torch.tensor(float(r_cut), dtype=config.ftype))
+        self.register_buffer("r_cut", torch.tensor(float(r_cut), dtype=dtype))
         self.r_cut: torch.Tensor
 
     def forward(self, r: torch.Tensor) -> torch.Tensor:

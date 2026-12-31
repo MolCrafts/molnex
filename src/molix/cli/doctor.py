@@ -6,9 +6,9 @@ needs and reports a per-item verdict:
 * Python and PyTorch versions against the project minimums.
 * CUDA runtime availability, device count, and compute capability.
 * The native C++ ops library (``torch.ops.molix.*``) — loaded and registered.
-* ``cuequivariance`` (required for equivariant models).
+* The native equivariance library (``molnex_equivariance``, CUDA kernels).
 * GPU telemetry via ``nvidia-ml-py`` (``pynvml``).
-* Core runtime dependencies (tensordict, molpy, mollog, molcfg, …).
+* Core runtime dependencies (tensordict, molpy, mollog, …).
 
 The checks never mutate global state and each returns an immutable
 :class:`CheckResult`; rendering lives in :mod:`molix.cli`.
@@ -38,7 +38,6 @@ _CORE_DEPS: Final[tuple[tuple[str, str], ...]] = (
     ("zarr", "zarr"),
     ("molpy", "molcrafts-molpy"),
     ("mollog", "molcrafts-mollog"),
-    ("molcfg", "molcrafts-molcfg"),
 )
 
 # Canonical native op used to confirm the C++ library loaded + registered.
@@ -122,7 +121,7 @@ class Doctor:
             self._check_torch(),
             self._check_cuda(),
             self._check_native_ops(),
-            self._check_cuequivariance(),
+            self._check_equivariance_ops(),
             self._check_gpu_telemetry(),
             self._check_core_deps(),
         )
@@ -215,7 +214,7 @@ class Doctor:
                 "Native ops",
                 Status.FAIL,
                 f"{type(exc).__name__}: {exc}",
-                hint="Rebuild the native op library (see molix/op/CMakeLists.txt).",
+                hint="Rebuild the native op library (see csrc/CMakeLists.txt).",
             )
         if registered:
             return CheckResult("Native ops", Status.OK, f"torch.ops.molix.{_PROBE_OP} registered")
@@ -226,18 +225,19 @@ class Doctor:
             hint="The shared library is likely stale relative to the Python sources.",
         )
 
-    def _check_cuequivariance(self) -> CheckResult:
-        required = ("cuequivariance", "cuequivariance_torch")
-        missing = [m for m in required if _util.find_spec(m) is None]
-        if missing:
+    def _check_equivariance_ops(self) -> CheckResult:
+        from molix import _op_lib_path
+
+        path = _op_lib_path("molnex_equivariance")
+        if path is None:
             return CheckResult(
-                "cuEquivariance",
-                Status.FAIL,
-                f"missing: {', '.join(missing)}",
-                hint="pip install cuequivariance cuequivariance-torch",
+                "Equivariance ops",
+                Status.WARN,
+                "molnex_equivariance not built: CUDA equivariant layers cannot run "
+                "(CPU tensors use the PyTorch reference)",
+                hint="Build csrc/ with -DMOLNEX_OP_ENABLE_CUDA=ON (see csrc/CMakeLists.txt).",
             )
-        version = _module_version("cuequivariance")
-        return CheckResult("cuEquivariance", Status.OK, version or "installed")
+        return CheckResult("Equivariance ops", Status.OK, str(path))
 
     def _check_gpu_telemetry(self) -> CheckResult:
         if _util.find_spec("pynvml") is None:

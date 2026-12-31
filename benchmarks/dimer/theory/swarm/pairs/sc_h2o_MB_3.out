@@ -1,0 +1,2 @@
+h2o MB core3 nprim 12 scan: 85:11.16 90:5.20 95:1.54 100:0.00 105:0.43 110:2.67 115:6.57 120:11.99  Emin -74.55123 max|g| 9.8e-07
+h2o MB core3 nprim 12 npar 66 JOINT E -74.55542 r 0.9141 A angle 101.89 |g| 3.5e-07 51s

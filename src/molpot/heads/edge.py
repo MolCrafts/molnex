@@ -51,12 +51,16 @@ class EdgeEnergyHead(nn.Module):
             full DenseNet stack width ``F · (L+1)`` (= ``encoder.output_dim``).
         hidden_dim: Readout hidden dim ``H``. Paper QM9 / minimal.yaml: ``128``.
         avg_num_neighbors: Dataset-wide ⟨|N(i)|⟩ for aggregate normalization.
-            **Required** (no per-source fallback); compute once in the data
-            pipeline (e.g. ``molix.data.tasks.AvgNumNeighborsStat``).
-        out_key: TensorDict key under which to write the per-graph energy.
+            **Required** (no per-source fallback); read it once from the
+            dataset that supplies the batches —
+            the dataset-wide ⟨|N(i)|⟩ the caller measures, which
+            derives it from the packed cache pointers without a fit pass.
+        out_key: Column under ``graphs`` that receives the per-graph energy.
+            ``"energy"`` is the total; a short-range term uses ``"energy_short"``.
+        dtype: Floating dtype the readout is built at (the owning model's).
 
     Forward output:
-        ``{out_key: (B,)}`` with the per-graph total energy tensor.
+        The same batch, with ``graphs.<out_key>`` ``(B,)`` written.
     """
 
     def __init__(
@@ -66,6 +70,7 @@ class EdgeEnergyHead(nn.Module):
         hidden_dim: int = 128,
         avg_num_neighbors: float,
         out_key: str = "energy",
+        dtype: torch.dtype,
     ):
         super().__init__()
         if avg_num_neighbors <= 0.0:
@@ -81,31 +86,32 @@ class EdgeEnergyHead(nn.Module):
             hidden_layers_width=hidden_dim,
             nonlinearity=None,
             bias=False,
+            dtype=dtype,
         )
         self.avg_num_neighbors = float(avg_num_neighbors)
         self._inv_sqrt_avg_n = 1.0 / math.sqrt(self.avg_num_neighbors)
         self._inv_sqrt_2 = 1.0 / math.sqrt(2.0)
         self.out_key = out_key
 
-    def forward(self, batch: TensorDict) -> dict[str, torch.Tensor]:
-        """Aggregate edge features to per-graph energies.
+    def forward(self, batch: TensorDict) -> TensorDict:
+        """Aggregate edge features to per-graph energies and return ``batch``.
 
         Args:
-            batch: ``TensorDict`` with ``edges.edge_features`` of shape
+            batch: ``TensorDict`` with ``pairs.edge_features`` of shape
                 ``(E, F·(L+1))`` (the Allegro DenseNet stack), plus
-                ``edges.edge_index``, ``atoms.Z``, ``atoms.batch``, and
+                ``pairs.pair_index``, ``atoms.Z``, ``atoms.batch``, and
                 a ``graphs`` subdict that carries the per-graph batch size.
 
         Returns:
-            ``{self.out_key: Tensor}`` with per-graph energy of shape ``(B,)``.
+            ``batch``, with ``graphs.<out_key>`` of shape ``(B,)``.
         """
-        edge_features = batch["edges", "edge_features"]
+        edge_features = batch["pairs", "edge_features"]
         edge_e = self.mlp(edge_features).squeeze(-1) * self._inv_sqrt_avg_n  # (E,)
 
-        edge_index = batch["edges", "edge_index"]
+        pair_index = batch["pairs", "pair_index"]
         n_nodes = int(batch["atoms", "Z"].shape[0])
         node_e = torch.zeros(n_nodes, dtype=edge_e.dtype, device=edge_e.device)
-        node_e.scatter_add_(0, edge_index[:, 0], edge_e)  # (N,)
+        node_e.scatter_add_(0, pair_index[:, 0], edge_e)  # (N,)
         # /√2 — mirrors mir-group/allegro::EdgewiseReduce. Per-source aggregate
         # is double-counted relative to a single-direction sum because dE/dr_i
         # picks up contributions from both dE/dr_ij and dE/dr_ji on every
@@ -116,5 +122,5 @@ class EdgeEnergyHead(nn.Module):
         n_graphs = batch["graphs"].batch_size[0]
         energy = torch.zeros(n_graphs, dtype=node_e.dtype, device=node_e.device)
         energy.scatter_add_(0, atom_batch, node_e)  # (B,)
-
-        return {self.out_key: energy}
+        batch["graphs", self.out_key] = energy
+        return batch

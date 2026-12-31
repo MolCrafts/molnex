@@ -1,0 +1,145 @@
+n = 256; fits use the 237 dimers with E_exch > 0.05 kcal/mol; rms E_exch = 588 meV/atom (171 for d_min >= 1.7 A, n = 150)
+reference gradient rms: radial 440, transverse 100 kcal/mol/A, torque 180 kcal/mol/rad
+
+## Ladder (form: E = K (sum_ij S_ij)^alpha, two global parameters fitted in log space)
+
+| model | parameters/atom | density fit error % (median) | S_model/S_rho,val: median, scatter factor | alpha | scatter | cross-system | rms meV/atom | rms, d_min >= 1.7 A | radial F err % | transverse F err % | torque err % |
+|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (i) exact S_rho, all electrons | - | - | - | 0.926 | 1.109 | 1.110 | 43 | 9.1 | 10 | 17 | 16 |
+| (i) exact S_rho, valence | - | - | - | 0.944 | 1.110 | 1.113 | 53 | 11.2 | 15 | 21 | 20 |
+| (v) exact S2 (orbital overlap) | - | - | - | 1.087 | 1.203 | 1.215 | 116 | 16.3 | 36 | 40 | 37 |
+| (v) exact -E_X (exchange integral) | - | - | - | 1.035 | 1.129 | 1.138 | 85 | 12.1 | 27 | 30 | 28 |
+| (v) exact T1 + E_X | - | - | - | 0.993 | 1.041 | 1.042 | 28 | 4.3 | 9 | 10 | 9 |
+| (ii) iso1 | 2 | 15.7 | 1.14, 1.164 | 0.945 | 1.201 | 1.214 | 96 | 32.7 | 19 | 35 | 30 |
+| iso2 | 4 | 13.1 | 0.63, 1.575 | 1.085 | 1.370 | 1.400 | 235 | 55.1 | 82 | 101 | 87 | (6 dimers with S <= 0)
+| (iii) sp | 5 | 15.1 | 1.16, 1.145 | 0.943 | 1.192 | 1.212 | 80 | 23.7 | 16 | 30 | 28 |
+| (iii) spd | 10 | 13.8 | 1.20, 1.120 | 0.936 | 1.165 | 1.187 | 70 | 12.4 | 14 | 27 | 25 |
+| (iii) spd3 | 12 | 9.6 | 1.10, 1.291 | 0.960 | 1.291 | 1.313 | 65 | 15.1 | 13 | 20 | 18 | (10 dimers with S <= 0)
+| iso2spd | 12 | 8.3 | 0.82, 1.428 | 0.908 | 1.419 | 1.518 | 156 | 28.1 | 42 | 48 | 42 | (28 dimers with S <= 0)
+| (iv) oc1 | 7 | 10.3 | 1.03, 1.303 | 0.915 | 1.305 | 1.388 | 123 | 27.2 | 25 | 34 | 29 | (23 dimers with S <= 0)
+| (iv) oc2 | 12 | 8.2 | 1.00, 1.223 | 0.930 | 1.228 | 1.281 | 101 | 22.3 | 24 | 30 | 27 | (22 dimers with S <= 0)
+| (ii) iso1q | 2 | 18.4 | 0.86, 1.208 | 0.990 | 1.168 | 1.178 | 75 | 35.8 | 12 | 25 | 24 |
+| (iii) spq | 5 | 17.8 | 0.89, 1.179 | 0.988 | 1.158 | 1.180 | 70 | 27.4 | 13 | 23 | 23 |
+| (iii) spdq | 10 | 15.3 | 0.98, 1.123 | 0.969 | 1.134 | 1.155 | 62 | 8.6 | 14 | 24 | 22 | (1 dimers with S <= 0)
+| iso2spdq | 12 | 8.4 | 0.98, 1.249 | 0.899 | 1.250 | 1.279 | 88 | 19.9 | 24 | 26 | 25 | (23 dimers with S <= 0)
+| (iv) oc1q | 7 | 11.3 | 0.94, 1.383 | 0.887 | 1.358 | 1.420 | 108 | 33.9 | 27 | 29 | 29 | (14 dimers with S <= 0)
+
+## Monomer density fit quality (512 monomers): rms relative error of rho_val, median [90th percentile], per density band (e/bohr^3)
+
+| model | whole band 3e-5..0.2 | 1e-4..1e-3 | 1e-3..1e-2 | 1e-2..1e-1 | fitted electrons / valence electrons (median) | grid fraction with rho_fit < 0 (max) |
+|---|---:|---:|---:|---:|---:|---:|
+| iso1 | 15.7 [31.7] | 13.4 [34.4] | 16.6 [31.4] | 13.7 [20.7] | 1.346 | 0.000 |
+| iso2 | 13.1 [30.4] | 12.4 [33.8] | 12.7 [29.6] | 13.4 [19.9] | 0.324 | 0.000 |
+| sp | 15.1 [21.1] | 12.7 [18.7] | 15.9 [22.2] | 12.9 [21.4] | 1.368 | 0.016 |
+| spd | 13.8 [16.2] | 10.9 [13.0] | 14.0 [16.1] | 12.8 [16.8] | 1.346 | 0.007 |
+| spd3 | 9.6 [11.6] | 7.8 [9.5] | 9.7 [12.1] | 9.1 [11.2] | 1.196 | 0.003 |
+| iso2spd | 8.3 [9.6] | 6.5 [7.9] | 8.3 [9.3] | 9.4 [11.6] | 0.746 | 0.001 |
+| oc1 | 10.3 [15.4] | 9.1 [13.5] | 11.4 [16.0] | 10.7 [15.4] | 1.120 | 0.007 |
+| oc2 | 8.2 [11.5] | 7.0 [9.8] | 8.2 [11.3] | 9.1 [12.7] | 1.077 | 0.003 |
+| iso1q | 18.4 [32.7] | 14.0 [34.4] | 21.1 [33.4] | 17.2 [22.9] | 1.000 | 0.000 |
+| spq | 17.8 [22.8] | 13.2 [18.9] | 20.2 [24.8] | 16.8 [23.5] | 1.000 | 0.017 |
+| spdq | 15.3 [17.6] | 10.9 [13.2] | 15.8 [18.7] | 15.5 [18.7] | 1.000 | 0.008 |
+| iso2spdq | 8.4 [10.9] | 6.6 [8.7] | 9.2 [11.7] | 8.6 [11.9] | 1.000 | 0.002 |
+| oc1q | 11.3 [17.6] | 9.4 [14.6] | 12.4 [19.5] | 11.2 [17.1] | 1.000 | 0.005 |
+
+## Partition conventions (each fitted in log space on the same dimers)
+
+| model | form | parameters | alpha | scatter | cross-system | rms meV/atom | rms, d_min >= 1.7 A | radial F err % | transverse F err % | torque err % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| iso1 | K (sum_ij S_ij)^a  [molecule pair] | 2 | 0.945 | 1.201 | 1.214 | 96 | 32.7 | 19 | 35 | 30 |
+| iso1 | K sum_ij S_ij^a  [atom pair] | 2 | 0.939 | 1.188 | 1.197 | 90 | 34.8 | 16 | 32 | 29 |
+| iso1 | K/2 sum_i (sum_j S_ij)^a  [atom] | 2 | 0.941 | 1.194 | 1.205 | 92 | 33.9 | 17 | 33 | 29 |
+| iso1 | K sum_ij S_ij (s_i s_j)^((a-1)/2) | 2 | 0.941 | 1.194 | 1.205 | 92 | 33.9 | 17 | 33 | 29 |
+| iso1 | K sum_ij S_ij  [a = 1] | 1 | 1.000 | 1.255 | 1.274 | 172 | 29.2 | 43 | 46 | 37 |
+| iso1 | (sum_ij k_zz' S_ij)^a | 7 | 0.938 | 1.129 | 1.147 | 65 | 22.1 | 15 | 23 | 21 |
+| iso1 | sum_ij k_zz' S_ij^a | 7 | 0.940 | 1.129 | 1.143 | 67 | 23.7 | 15 | 22 | 20 |
+| iso1 | sum_ij k_zz' S_ij | 6 | 1.000 | 1.186 | 1.207 | 126 | 25.6 | 35 | 33 | 26 |
+| iso2 | K (sum_ij S_ij)^a  [molecule pair] | 2 | 1.085 | 1.370 | 1.400 | 235 | 55.1 | 82 | 101 | 87 |
+| iso2 | K sum_ij S_ij^a  [atom pair] | 2 | 1.092 | 1.370 | 1.394 | 236 | 53.6 | 84 | 100 | 89 |
+| iso2 | K/2 sum_i (sum_j S_ij)^a  [atom] | 2 | 1.090 | 1.369 | 1.396 | 235 | 54.0 | 84 | 102 | 89 |
+| iso2 | K sum_ij S_ij (s_i s_j)^((a-1)/2) | 2 | 1.090 | 1.369 | 1.396 | 235 | 54.1 | 84 | 102 | 89 |
+| iso2 | K sum_ij S_ij  [a = 1] | 1 | 1.000 | 1.436 | 1.450 | 275 | 66.7 | 84 | 96 | 86 |
+| iso2 | (sum_ij k_zz' S_ij)^a | 7 | 1.041 | 1.299 | 1.323 | 208 | 38.8 | 75 | 92 | 82 |
+| iso2 | sum_ij k_zz' S_ij^a | 7 | 1.045 | 1.297 | 1.321 | 208 | 38.1 | 76 | 92 | 83 |
+| iso2 | sum_ij k_zz' S_ij | 6 | 1.000 | 1.310 | 1.372 | 213 | 39.2 | 75 | 91 | 82 |
+| spd | K (sum_ij S_ij)^a  [molecule pair] | 2 | 0.936 | 1.165 | 1.187 | 70 | 12.4 | 14 | 27 | 25 |
+| spd | K sum_ij S_ij^a  [atom pair] | 2 | 0.930 | 1.151 | 1.177 | 60 | 10.7 | 12 | 22 | 21 |
+| spd | K/2 sum_i (sum_j S_ij)^a  [atom] | 2 | 0.932 | 1.156 | 1.181 | 63 | 11.2 | 13 | 24 | 23 |
+| spd | K sum_ij S_ij (s_i s_j)^((a-1)/2) | 2 | 0.932 | 1.157 | 1.181 | 63 | 11.2 | 13 | 24 | 23 |
+| spd | K sum_ij S_ij  [a = 1] | 1 | 1.000 | 1.244 | 1.257 | 168 | 33.7 | 40 | 53 | 47 |
+| spd | (sum_ij k_zz' S_ij)^a | 7 | 0.946 | 1.104 | 1.130 | 49 | 8.5 | 12 | 20 | 19 |
+| spd | sum_ij k_zz' S_ij^a | 7 | 0.944 | 1.100 | 1.126 | 44 | 8.3 | 11 | 17 | 17 |
+| spd | sum_ij k_zz' S_ij | 6 | 1.000 | 1.153 | 1.171 | 91 | 14.4 | 24 | 37 | 32 |
+| iso2spd | K (sum_ij S_ij)^a  [molecule pair] | 2 | 0.908 | 1.419 | 1.518 | 156 | 28.1 | 42 | 48 | 42 |
+| iso2spd | K sum_ij S_ij^a  [atom pair] | 2 | 0.960 | 1.382 | 1.645 | 97 | 22.9 | 31 | 39 | 32 |
+| iso2spd | K/2 sum_i (sum_j S_ij)^a  [atom] | 2 | 0.918 | 1.354 | 1.423 | 137 | 26.2 | 39 | 46 | 40 |
+| iso2spd | K sum_ij S_ij (s_i s_j)^((a-1)/2) | 2 | 0.916 | 1.347 | 1.421 | 139 | 26.6 | 39 | 46 | 40 |
+| iso2spd | K sum_ij S_ij  [a = 1] | 1 | 1.000 | 1.504 | 1.625 | 78 | 26.7 | 26 | 33 | 26 |
+| iso2spd | (sum_ij k_zz' S_ij)^a | 7 | 0.966 | 1.340 | 1.439 | 133 | 31.3 | 37 | 42 | 36 |
+| iso2spd | sum_ij k_zz' S_ij^a | 7 | 0.971 | 1.308 | 1.472 | 113 | 24.0 | 33 | 42 | 35 |
+| iso2spd | sum_ij k_zz' S_ij | 6 | 1.000 | 1.372 | 1.633 | 131 | 38.1 | 35 | 41 | 35 |
+| oc2 | K (sum_ij S_ij)^a  [molecule pair] | 2 | 0.930 | 1.228 | 1.281 | 101 | 22.3 | 24 | 30 | 27 |
+| oc2 | K sum_ij S_ij^a  [atom pair] | 2 | 0.945 | 1.291 | 1.385 | 135 | 28.9 | 27 | 31 | 29 |
+| oc2 | K/2 sum_i (sum_j S_ij)^a  [atom] | 2 | 0.914 | 1.283 | 1.393 | 129 | 22.0 | 29 | 33 | 31 |
+| oc2 | K sum_ij S_ij (s_i s_j)^((a-1)/2) | 2 | 0.918 | 1.272 | 1.371 | 131 | 22.3 | 29 | 33 | 30 |
+| oc2 | K sum_ij S_ij  [a = 1] | 1 | 1.000 | 1.301 | 1.348 | 128 | 43.1 | 27 | 34 | 29 |
+| oc2 | (sum_ij k_zz' S_ij)^a | 7 | 0.929 | 1.224 | 1.633 | 102 | 21.6 | 21 | 26 | 23 |
+| oc2 | sum_ij k_zz' S_ij^a | 7 | 0.944 | 1.244 | 1.550 | 91 | 25.6 | 16 | 28 | 24 |
+| oc2 | sum_ij k_zz' S_ij | 6 | 1.000 | 1.296 | 1.664 | 130 | 41.4 | 26 | 32 | 27 |
+
+## Linear form with softened clouds: E = K sum_ij S_ij(lambda b)  (all exponents multiplied by lambda; strictly pair-additive)
+
+| model | lambda | scatter | cross-system | rms meV/atom | rms, d_min >= 1.7 A | radial F err % | transverse F err % | torque err % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| iso1 | 0.96 | 1.225 | 1.240 | 124 | 31.6 | 27 | 39 | 32 |
+| iso1, element-pair K | 0.96 | 1.134 | 1.149 | 77 | 24.0 | 19 | 23 | 20 |
+| iso2 | 1.00 | 1.436 | 1.450 | 275 | 66.7 | 84 | 96 | 86 |
+| iso2, element-pair K | 1.00 | 1.310 | 1.372 | 213 | 39.2 | 75 | 91 | 82 |
+| sp | 0.96 | 1.222 | 1.225 | 108 | 22.1 | 24 | 36 | 32 |
+| sp, element-pair K | 0.96 | 1.114 | 1.122 | 58 | 17.2 | 14 | 21 | 21 |
+| spd | 0.96 | 1.200 | 1.202 | 103 | 22.2 | 22 | 34 | 29 |
+| spd, element-pair K | 0.96 | 1.098 | 1.121 | 44 | 8.7 | 12 | 19 | 18 |
+| spd3 | 0.94 | 1.243 | 1.268 | 66 | 19.3 | 12 | 23 | 21 |
+| spd3, element-pair K | 0.94 | 1.205 | 1.247 | 56 | 13.7 | 11 | 18 | 18 |
+| iso2spd | 0.92 | 1.284 | 1.292 | 171 | 33.0 | 47 | 56 | 50 |
+| iso2spd, element-pair K | 0.92 | 1.235 | 1.471 | 163 | 26.9 | 45 | 53 | 45 |
+| oc1 | 0.94 | 1.371 | 1.483 | 138 | 40.0 | 27 | 38 | 32 |
+| oc1, element-pair K | 0.94 | 1.360 | 1.500 | 157 | 37.0 | 29 | 42 | 35 |
+| oc2 | 1.00 | 1.301 | 1.348 | 128 | 43.1 | 27 | 34 | 29 |
+| oc2, element-pair K | 1.00 | 1.296 | 1.664 | 130 | 41.4 | 26 | 32 | 27 |
+| spdq | 0.98 | 1.140 | 1.152 | 66 | 11.2 | 14 | 25 | 23 |
+| spdq, element-pair K | 0.98 | 1.091 | 1.109 | 44 | 7.5 | 11 | 17 | 16 |
+| iso2spdq | 0.92 | 1.229 | 1.248 | 66 | 21.6 | 19 | 28 | 27 |
+| iso2spdq, element-pair K | 0.92 | 1.175 | 1.209 | 94 | 23.1 | 26 | 28 | 26 |
+
+## Size consistency: two independent contacts (dimers p and q placed far apart; exact E_exch = E_p + E_q)
+
+| model | form | median (E_model(p+q) - E_model(p) - E_model(q)) / (E_p + E_q) % | 5th..95th percentile % |
+|---|---|---:|---|
+| iso1 | one sum for the whole system / per molecule pair with two contact patches | -1.72 | -3.95 .. -0.06 |
+| iso1 | sum of atom-pair powers | 0.00 | -0.00 .. 0.00 |
+| iso1 | atom-centred power | 0.00 | -0.00 .. 0.00 |
+| spd | one sum for the whole system / per molecule pair with two contact patches | -1.96 | -4.45 .. -0.07 |
+| spd | sum of atom-pair powers | 0.00 | -0.00 .. 0.00 |
+| spd | atom-centred power | 0.00 | -0.00 .. 0.00 |
+
+n equal independent contacts inside one power: E_model/E_exact = n^(alpha-1); alpha = 0.936: n=2: 0.957, n=4: 0.916, n=10: 0.864, n=100: 0.746, n=1000: 0.645
+
+## Electrostatics from the same fitted density (charge-constrained variants; point cores Z_val + clouds), error against exact frozen-density E_elst
+
+| d_min (A) | n | rms E_elst | point multipoles l<=2 (dimerdecomp) | l<=2 + role Slater (dimerdecomp) | iso1q | spq | spdq | iso2spdq | oc1q |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0-1.5 | 59 | 98.2 | 99.3 | 25.0 | 34.9 | 30.0 | 24.3 | 8.6 | 23.3 |
+| 1.5-1.7 | 47 | 68.9 | 73.0 | 19.3 | 32.0 | 32.2 | 19.1 | 6.2 | 52.0 |
+| 1.7-2.0 | 57 | 24.1 | 26.3 | 7.0 | 12.5 | 14.5 | 14.7 | 3.2 | 15.4 |
+| 2.0-2.5 | 48 | 6.5 | 6.9 | 2.0 | 3.4 | 4.2 | 9.9 | 3.0 | 14.5 |
+| 2.5-9 | 45 | 1.1 | 0.3 | 0.2 | 1.9 | 3.0 | 5.9 | 1.6 | 6.5 |
+(kcal/mol, rms of model - exact)
+
+## Compact orbital model: one Slater-type function per Boys LMO at its centroid; S2_model = sum_ab <a|b>^2
+
+| level | parameters per LMO | orbital fit error % (median) | S2_model/S2_exact: median, scatter factor | alpha | scatter | cross-system | rms meV/atom | rms, d_min >= 1.7 A | radial F err % | transverse F err % | torque err % |
+|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| LMO s | 5 | 57.2 | 1.08, 1.66 | 0.934 | 1.432 | 1.472 | 131 | 38.9 | 22 | 38 | 34 |
+| LMO sp | 8 | 42.6 | 0.57, 1.61 | 1.213 | 1.731 | 1.845 | 267 | 58.2 | 62 | 79 | 71 |
+| LMO spd | 13 | 35.6 | 0.56, 1.55 | 1.275 | 1.482 | 1.565 | 232 | 57.6 | 47 | 67 | 66 |

@@ -1,0 +1,54 @@
+h2o sto-3g 104.5 E=-74.963319 conv True nao 7
+h2o sto-3g 90 E=-74.958200 conv True nao 7
+h2o sto-3g 120 E=-74.949182 conv True nao 7
+h2o sto-3g 150 E=-74.889240 conv True nao 7
+h2o sto-3g 180 E=-74.850524 conv True nao 7
+nh3 sto-3g 68.2 E=-55.453940 conv True nao 8
+nh3 sto-3g 75 E=-55.448588 conv True nao 8
+nh3 sto-3g 82 E=-55.441307 conv True nao 8
+nh3 sto-3g 90 E=-55.437526 conv True nao 8
+ch4 sto-3g 109.47 E=-39.726700 conv True nao 9
+ch4 sto-3g 95 E=-39.707642 conv True nao 9
+ch4 sto-3g 125 E=-39.706028 conv True nao 9
+c2h4 sto-3g 0 E=-77.071911 conv True nao 14
+c2h4 sto-3g 30 E=-77.047177 conv True nao 14
+c2h4 sto-3g 60 E=-76.973930 conv True nao 14
+c2h4 sto-3g 90 E=-76.798093 conv True nao 14
+c2h6 sto-3g 60 E=-78.306005 conv True nao 16
+c2h6 sto-3g 30 E=-78.303648 conv True nao 16
+c2h6 sto-3g 0 E=-78.301258 conv True nao 16
+ch3oh sto-3g 60 E=-113.546192 conv True nao 14
+ch3oh sto-3g 30 E=-113.545011 conv True nao 14
+ch3oh sto-3g 0 E=-113.543812 conv True nao 14
+h2co sto-3g 0 E=-112.353964 conv True nao 12
+h2co sto-3g 20 E=-112.347030 conv True nao 12
+h2co sto-3g 40 E=-112.325825 conv True nao 12
+c4h6 sto-3g 180 E=-153.014282 conv True nao 26
+c4h6 sto-3g 120 E=-153.005849 conv True nao 26
+c4h6 sto-3g 90 E=-153.003767 conv True nao 26
+benzene sto-3g D6h E=-227.890067 conv True nao 36
+benzene sto-3g K.04 E=-227.886800 conv True nao 36
+benzene sto-3g puck.15 E=-227.693594 conv True nao 36
+he2 sto-3g 8.0 E=-5.615568 conv True nao 2
+he2 sto-3g 3.0 E=-5.615562 conv True nao 2
+he2 sto-3g 2.5 E=-5.615447 conv True nao 2
+he2 sto-3g 2.0 E=-5.613807 conv True nao 2
+he2 sto-3g 1.5 E=-5.596030 conv True nao 2
+he3 sto-3g 8.0 E=-8.423352 conv True nao 3
+he3 sto-3g 3.0 E=-8.423334 conv True nao 3
+he3 sto-3g 2.5 E=-8.422992 conv True nao 3
+he3 sto-3g 2.0 E=-8.418242 conv True nao 3
+he3 sto-3g 1.5 E=-8.370133 conv True nao 3
+he3lin sto-3g 8.0 E=-8.423352 conv True nao 3
+he3lin sto-3g 3.0 E=-8.423340 conv True nao 3
+he3lin sto-3g 2.5 E=-8.423110 conv True nao 3
+he3lin sto-3g 2.0 E=-8.419827 conv True nao 3
+he3lin sto-3g 1.5 E=-8.383953 conv True nao 3
+ne2 sto-3g 8.0 E=-253.209050 conv True nao 10
+ne2 sto-3g 3.0 E=-253.209050 conv True nao 10
+ne2 sto-3g 2.5 E=-253.208984 conv True nao 10
+ne2 sto-3g 2.0 E=-253.204876 conv True nao 10
+
+real	0m4.434s
+user	0m14.196s
+sys	0m0.667s

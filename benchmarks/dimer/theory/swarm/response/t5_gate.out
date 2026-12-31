@@ -1,0 +1,15 @@
+kappa fitted on n=12: 0.3924 1/eV
+   n      exact    pinch(shared mu)   bond(kappa=0)   gated(kappa fit at n=12)   E_gated-E_pinch (eV)
+    2      3.250      3.250            3.250           3.250                 0.00e+00
+    4     12.269     16.587            5.822          14.234                 1.78e-15
+    6     27.378     39.751            9.248          30.978                 0.00e+00
+    8     48.929     75.266           12.748          53.307                 0.00e+00
+   12    111.422    190.169           19.865         111.421                 -7.11e-15
+   16    198.128    374.562           27.044         182.551                 -1.42e-14
+   24    430.211   1000.661           41.465         347.027                 1.42e-14
+large kappa recovers the shared-mu pinch: n=8, kappa=1e4: 75.265 (pinch 75.266)
+heteropolar chain (alternating eps = +-1 eV), n=12, bare: zero-field charges on atoms 0..3
+   exact  q [ 0.3987 -0.2836  0.3551 -0.3247]  E -43.1049  alpha_zz 95.95
+   pinch  q [ 0.3162 -0.2519  0.2519 -0.2519]  E -46.0234  alpha_zz 1033.33
+   bond   q [ 0.2065 -0.304   0.2511 -0.2519]  E -45.9633  alpha_zz 20.69
+   gated  q [ 0.2529 -0.2939  0.2297 -0.2656]  E -45.9883  alpha_zz 205.32

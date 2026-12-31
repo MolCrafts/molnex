@@ -1,15 +1,18 @@
-# Managed by prek: `prek install`
-# CI parity: same shell commands as .github/workflows/ci.yml (no tox wrapper).
-# tox remains in [project.optional-dependencies] dev for optional local isolation.
+# On commit: the staged files. On push: the pushed files, then every check of
+# .github/ci.toml that the push can break. GitHub repeats them.
 
 default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit, pre-push]
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # Recorded benchmark output and vendored code stay byte for byte.
       - id: trailing-whitespace
+        exclude: &recorded ^benchmarks/.*(\.(out|json)$|/_vendor/)
       - id: end-of-file-fixer
+        exclude: *recorded
       - id: check-yaml
         args: ['--unsafe']
       - id: check-added-large-files
@@ -18,21 +21,36 @@ repos:
       - id: mixed-line-ending
       - id: check-toml
       - id: check-json
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+        exclude: \.sbatch$  # sbatch reads them
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        files: ^(src|tests)/
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.12.0.1
+    hooks:
+      - id: shellcheck
+        exclude: ^benchmarks/  # the records of past runs
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
 
   - repo: local
     hooks:
-      - id: ci-lint
-        name: "CI lint (same as ci.yml)"
-        entry: bash -c 'ruff check src/ tests/'
+      - id: molci
+        name: molci push
+        entry: molci push
         language: system
         pass_filenames: false
         always_run: true
-        stages: [pre-commit, pre-push]
-
-      - id: ci-test
-        name: "CI test (same as ci.yml)"
-        entry: bash -c 'pytest tests/ -q -p no:cacheprovider || true'
-        language: system
-        pass_filenames: false
-        always_run: true
+        verbose: true
         stages: [pre-push]
