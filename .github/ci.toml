@@ -20,14 +20,14 @@ run = "uv run --no-sync ty check src/ --exit-zero-on-warning"
 
 [check.test]
 paths = ["src/*", "tests/*", "csrc/*", "CMakeLists.txt", "pyproject.toml"]
-python = ["3.12", "3.13"]
+python = ["3.12", "3.14"]
 rust = true
 setup = ".github/ci-setup.sh"
 run = "uv run --no-sync pytest tests/ -q -p no:cacheprovider -n auto --maxprocesses 12 --dist worksteal"
 
 # mkdocstrings reads src/ statically: these are pyproject.toml's `docs` extra.
 [check.docs]
-stage = "master"
+paths = ["docs/*", "src/*", "zensical.toml", "*.md", "benchmarks/*", "interface/*", ".claude/*"]
 run = """
 uvx --from "zensical>=0.0.51" \
   --with "molcrafts-zensical-theme>=0.2.3" --with "mkdocstrings[python]>=0.30" \
@@ -35,5 +35,4 @@ uvx --from "zensical>=0.0.51" \
 """
 
 [check.lint]
-stage = "master"
 run = "uvx pre-commit run --all-files --show-diff-on-failure"
