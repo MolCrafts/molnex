@@ -134,34 +134,3 @@ def fourier_cos(
     """
     cos_n, sin_n = _fourier_basis(cos_phi, sin_phi, periodicity, n_max=n_max)
     return cos_n * torch.cos(phase) + sin_n * torch.sin(phase)
-
-
-def fourier_cos_sin(
-    cos_phi: torch.Tensor,
-    sin_phi: torch.Tensor,
-    periodicity: torch.Tensor,
-    phase: torch.Tensor,
-    *,
-    n_max: int,
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """``(cos(n φ − γ), sin(n φ − γ))`` by Chebyshev recurrence.
-
-    Args:
-        cos_phi: ``cos φ``, shape ``[N]``.
-        sin_phi: ``sin φ``, shape ``[N]``.
-        periodicity: Integer periods ``n``, shape ``[M]`` (shared) or
-            ``[N, M]`` (per interaction).
-        phase: Phase offsets ``γ`` in radians, shape ``[N, M]``.
-        n_max: ``int(periodicity.max())``, fixed by the caller at
-            construction — see :func:`_fourier_basis`.
-
-    Returns:
-        ``cos(n φ − γ)`` and ``sin(n φ − γ)``, each ``[N, M]``.
-    """
-    cos_n, sin_n = _fourier_basis(cos_phi, sin_phi, periodicity, n_max=n_max)
-    cos_phase = torch.cos(phase)
-    sin_phase = torch.sin(phase)
-    return (
-        cos_n * cos_phase + sin_n * sin_phase,
-        sin_n * cos_phase - cos_n * sin_phase,
-    )

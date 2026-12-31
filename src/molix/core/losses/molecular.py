@@ -993,9 +993,9 @@ class LogRatioPrior(nn.Module):
     GAFF2 (``loss.py:410-417``), in the log so a factor of two costs the same on
     a 1 Å well as on a 4 Å one.
 
-    Both columns are read from the same batch (:class:`~molzoo.rondo.Rondo`
-    writes a table's parameters beside their references), so a prediction that
-    did not run the head is a ``KeyError``, never a silent zero.
+    Both columns are read from the same batch (the head writes a table's
+    parameters beside their references), so a prediction that did not run the
+    head is a ``KeyError``, never a silent zero.
 
     A padded row is excluded by weight, and its two columns are replaced by
     ``1`` **before** the log: a ghost atom's reference is ``0`` and its
@@ -1164,12 +1164,10 @@ class AtomicChargeLoss(nn.Module):
     every predicted charge toward zero in proportion to how empty the batch was.
 
     **Why this exists at all.** ByteFF does not train charges — it takes AM1-BCC
-    bond-charge corrections as fixed input. Rondo's charges come from a
-    charge-equilibration solve with learned electronegativity and hardness
-    (spec `rondo.md` departure D1), so they are parameters, and THEMol's MBIS set
-    is what determines them. Fitting them against MBIS before the bonded stages
-    is what puts Rondo in ByteFF's position of entering the bonded fit with the
-    charges already decided.
+    bond-charge corrections as fixed input. A charge-equilibration solve with
+    learned electronegativity and hardness makes the charges parameters, and
+    THEMol's MBIS set is what determines them. Fitting them against MBIS before
+    the bonded stages enters the bonded fit with the charges already decided.
 
     **No net-charge penalty.** The KKT solve enforces ``sum q = Q`` exactly as a
     constraint (:class:`~molpot.charge.ElectronegativityEqualization`), so a
@@ -1208,7 +1206,7 @@ class AtomicChargeLoss(nn.Module):
         if self.key not in pred:
             raise KeyError(
                 f"{self.key!r} is not among the predictions {_prediction_names(pred)}; ask "
-                "a joint objective with output='tables' for it (Rondo.tables writes atoms.charge)"
+                "a joint objective with output='tables' for it (the tables carry atoms.charge)"
             )
         charges = _read_prediction(pred, self.key).reshape(-1)
         atoms = batch["atoms"]
@@ -1227,6 +1225,65 @@ class AtomicChargeLoss(nn.Module):
         live = atoms.get("mask")
         weight = torch.ones_like(charges) if live is None else live.reshape(-1).to(charges.dtype)
         return ((charges - reference).pow(2) * weight).sum() / weight.sum().clamp(min=1.0)
+
+
+class MolecularDipoleLoss(nn.Module):
+    """Mean squared error of the graph dipole over the live graphs of a packed batch.
+
+    The dipole of a neutral graph is an observable, so it can fit charges that
+    no per-atom label determines (PhysNet: Unke & Meuwly, J. Chem. Theory
+    Comput. 15, 3678 (2019), doi:10.1021/acs.jctc.9b00181). The reference
+    arrives as three graph columns, one per Cartesian component, because a
+    frame's metadata collates scalars; it must not share the prediction's name,
+    which the model writes into the same batch. Padded graph slots
+    (``graphs.mask`` false) count in neither the sum nor the mean.
+
+    Units: e·Å for both; the loss is the mean of ``|mu_pred - mu_ref|^2`` in (e·Å)².
+
+    Args:
+        key: Prediction key holding the ``(n_graphs, 3)`` dipoles.
+        labels: The three ``graphs`` columns of the reference, x, y, z.
+    """
+
+    def __init__(
+        self,
+        *,
+        key: str | tuple[str, str] = ("graphs", "dipole"),
+        labels: tuple[str, str, str] = ("dipole_x", "dipole_y", "dipole_z"),
+    ) -> None:
+        super().__init__()
+        self.key = _prediction_key(key)
+        if len(labels) != 3 or len(set(labels)) != 3:
+            raise ValueError(f"three distinct label columns, x y z, are required (got {labels!r})")
+        self.labels = tuple(str(label) for label in labels)
+
+    def forward(self, pred: Mapping[str, Any], batch: Any) -> torch.Tensor:
+        """Mean squared dipole error over the live graphs.
+
+        Raises:
+            KeyError: The prediction or a label column is absent.
+            ValueError: The prediction is not ``(n_graphs, 3)``.
+        """
+        if self.key not in pred:
+            raise KeyError(f"{self.key!r} is not among the predictions {_prediction_names(pred)}")
+        dipole = _read_prediction(pred, self.key)
+        graphs = batch["graphs"]
+        missing = [label for label in self.labels if label not in graphs.keys()]
+        if missing:
+            raise KeyError(f"graphs carries no reference dipole column {missing}")
+        reference = torch.stack([graphs[label].reshape(-1) for label in self.labels], -1)
+        if dipole.shape != reference.shape:
+            raise ValueError(
+                f"predicted dipoles {tuple(dipole.shape)} do not match the reference "
+                f"{tuple(reference.shape)}; both are one vector per graph"
+            )
+        reference = reference.to(dipole.dtype)
+        live = graphs.get("mask")
+        weight = (
+            torch.ones_like(dipole[:, 0]) if live is None else live.reshape(-1).to(dipole.dtype)
+        )
+        error = (dipole - reference).square().sum(-1)
+        return (error * weight).sum() / weight.sum().clamp(min=1.0)
 
 
 class BoltzmannProfileLoss(nn.Module):

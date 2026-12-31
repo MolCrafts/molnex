@@ -63,8 +63,10 @@ class SlaterMultipole(PairPotential):
 
     style = "pair:slater/multipole"
 
-    def __init__(self, *, cutoff: float, special: Sequence[float], coulomb: float) -> None:
-        super().__init__(cutoff=cutoff, special=special)
+    def __init__(
+        self, *, cutoff: float, special: Sequence[float], coulomb: float, wrt: Sequence[str] = ()
+    ) -> None:
+        super().__init__(cutoff=cutoff, special=special, wrt=wrt)
         if coulomb <= 0:
             raise ValueError(f"{self.style}: coulomb must be positive, got {coulomb}")
         self.coulomb = float(coulomb)

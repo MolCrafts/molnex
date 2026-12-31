@@ -110,55 +110,6 @@ class BondHarmonic(BasePotential):
         energy_per_bond = 0.5 * k_bonds * displacement**2
         return self.per_graph(energy_per_bond, term_batch, num_graphs)
 
-    def energy_forces(
-        self,
-        *,
-        pos: torch.Tensor,
-        bond_index: torch.Tensor,
-        bond_types: torch.Tensor | None = None,
-        term_batch: torch.Tensor | None = None,
-        num_graphs: int,
-        k: torch.Tensor | None = None,
-        r0: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Energy and analytic forces ``F = -∂E/∂pos`` in one pass.
-
-        Closed form ``F_i = k(r − r0) r̂``, ``F_j = −F_i`` (``r̂ = (pos_j −
-        pos_i)/r``). No position leaf is built, so no double backward is paid;
-        the force still carries the ordinary gradient w.r.t. ``k`` and ``r0``.
-
-        Args:
-            pos: Positions ``[N, 3]``.
-            bond_index: COO bond indices ``[2, num_bonds]``.
-            bond_types: Bond types ``[num_bonds]``, or ``None`` for
-                per-interaction tables.
-            term_batch: Graph index per bond; ``None`` sums to a scalar.
-            num_graphs: Graph count ``B``.
-            k: Per-call force-constant table; ``None`` prices the registered one.
-            r0: Per-call equilibrium-length table; ``None`` prices the
-                registered one.
-
-        Returns:
-            ``(energy, forces)`` — energy ``(B,)`` (or scalar) and forces
-            ``[N, 3]``.
-        """
-        _require_bond_index(bond_index)
-        tables = {"k": k, "r0": r0}
-
-        bond_vec = pos[bond_index[1]] - pos[bond_index[0]]
-        bond_lengths = torch.norm(bond_vec, dim=-1)
-        k_bonds = self.rows("k", tables, bond_types)
-        r0_bonds = self.rows("r0", tables, bond_types)
-        displacement = bond_lengths - r0_bonds
-        energy_per_bond = 0.5 * k_bonds * displacement**2
-
-        rhat = bond_vec / bond_lengths.unsqueeze(-1)
-        force_on_i = (k_bonds * displacement).unsqueeze(-1) * rhat
-        forces = pos.new_zeros((pos.shape[0], 3))
-        forces.index_add_(0, bond_index[0], force_on_i)
-        forces.index_add_(0, bond_index[1], -force_on_i)
-        return self.per_graph(energy_per_bond, term_batch, num_graphs), forces
-
     def __repr__(self) -> str:
         num_types = len(self.k)
         return f"BondHarmonic(num_bond_types={num_types})"

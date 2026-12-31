@@ -1,8 +1,7 @@
 """Sonata — the static permanent-electrostatics potential.
 
-Sonata is a sibling (not subclass) of :class:`PotentialComposer`, specialised
-for the multipole-Ewald path, on the molnex potential contract
-(:class:`molix.autograd.Potential`). It owns an Allegro-style encoder built
+Sonata is a fixed composed model for the multipole-Ewald path, on the molnex
+potential contract (:class:`molix.autograd.Potential`). It owns an Allegro-style encoder built
 with ``expose_tensor_track=True``, a :class:`PermMultipoleHead` predicting
 ``(q, μ, Θ)`` and an :class:`EwaldMultipoleEnergy` evaluator, plus any
 short-range energy heads. Two public methods, as
@@ -38,10 +37,6 @@ What this is NOT
       in :class:`molpot.potentials.Polarization` would double-count
       induction, so a :class:`Polarization` among the short-range heads is
       refused at construction.
-    * **Not invoking** :class:`PotentialComposer` — the latter's
-      ``mixing_fn(atom_params, pair_index)`` per-pair contract does not
-      match the global multipole-Ewald signature ``(q, pos, cell, batch,
-      mu, Q)``.
     * **Not for QEq / CELLI.** Charges come from the direct l=0 readout
       of :class:`PermMultipoleHead`, not from a charge-equilibration
       KKT solve.

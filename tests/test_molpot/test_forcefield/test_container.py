@@ -278,21 +278,11 @@ class TestForceField:
         assert [t.name for t in ff.get_types(AngleType)] == ["a1"]
 
     def test_the_assignment_declares_exactly_the_types_it_can_realize(self):
-        """Its fields are the atom / bond / angle / proper typings, plus charges.
+        """Its fields are the atom / bond / angle / proper / improper typings, plus charges.
 
-        An improper typing lived here as two more fields that nothing ever
-        wrote a coefficient from: :meth:`realize` registers no improper type
-        (molpy's include writer takes the harmonic form only), so the labels
-        were a numbering with no coefficients behind it — a data file that can
-        state ``i1`` on an improper the include never defines, which is the
-        shape of a silent zero term. A declaration you cannot realize does not
-        belong on the type that *is* the realization's contract; when the
-        improper form lands, the fields come back with the coefficients that
-        justify them.
-
-        The whole field set is pinned rather than the absence of one name: a
-        ``not hasattr`` assertion says nothing about what the type does carry,
-        and it is the carried set the writer and molpy both read.
+        The whole field set is pinned rather than the presence of one name: it
+        is the carried set the writer and molpy both read. Impropers rejoined
+        it with ``improper:periodic`` (ledger F25, closed 2026-12-26).
         """
         assert tuple(f.name for f in dataclasses.fields(TypeAssignment)) == (
             "atom_type",
@@ -304,6 +294,9 @@ class TestForceField:
             "angle_labels",
             "proper_type",
             "proper_labels",
+            "improper_type",
+            "improper_labels",
+            "improper_atoms",
         )
 
     def test_nonbonded_scaling_is_mirrored_into_molpy_special_bonds(self):
@@ -421,22 +414,22 @@ class TestForceField:
         reading of the style options — which is what the four fitting scripts
         did with a private ``LJ_CUT_CUTOFF`` constant.
 
-        ``symmetry`` is not a caller's choice: molpot consumes a placed
-        ``pairs`` namespace and never re-symmetrises a half list, so a list
-        handed out here is always full bidirectional.
+        ``half`` is not a caller's choice: molpot consumes a placed ``pairs``
+        namespace and never re-symmetrises a half list, so a list handed out
+        here is always full bidirectional.
         """
         nlist = OPLSAAForceField().neighbor_list(pbc=True)
         assert isinstance(nlist, NeighborList)
         assert nlist.cutoff == pytest.approx(15.0)
-        assert nlist.symmetry is True
+        assert nlist.half is False
         assert nlist.pbc is True
 
     def test_neighbor_list_forwards_the_properties_of_the_data(self):
         """Radius is the model's; periodicity and buffer size are the dataset's.
 
         The same parameters price an isolated molecule and a periodic box, and
-        how many pairs the C++ buffer must hold is a property of the systems
-        being batched, not of the force field. Forwarding them means a caller
+        how many rows the search is first sized for is a property of the
+        systems being batched, not of the force field. Forwarding them means a caller
         never rebuilds the list by hand to change one — the path by which a
         script ends up enumerating a graph at a radius its force field does
         not run at.
@@ -444,11 +437,11 @@ class TestForceField:
         nlist = (
             ForceField(name="lj", units="real")
             .def_pairstyle("lj/cut", cutoff=8.0)
-            .neighbor_list(pbc=True, max_num_pairs=64)
+            .neighbor_list(pbc=True, max_pairs=64)
         )
         assert nlist.cutoff == pytest.approx(8.0)
         assert nlist.pbc is True
-        assert nlist.max_num_pairs == 64
+        assert nlist.capacity == 64
 
     def test_which_coulomb_radius_the_list_covers_is_decided_by_the_boundary(self):
         """Whichever Coulomb term will run is the term the list is sized for.
@@ -739,3 +732,62 @@ class TestForceFieldManifest:
         assert manifest.profile == "A0"
         assert manifest.representation is None
         assert manifest.provenance is None
+
+
+class TestImproperExportOrder:
+    """The improper rows a file lists price the dihedral molnex prices."""
+
+    #: A pyramidal centre (atom 0) with three neighbours, so every order differs.
+    POS = torch.tensor(
+        [[0.0, 0.0, 0.3], [1.2, 0.0, 0.0], [-0.6, 1.1, -0.1], [-0.7, -1.0, 0.2]],
+        dtype=torch.float64,
+    )
+
+    def _field(self, style: str, table: dict) -> tuple[ForceField, TensorDict]:
+        ff = ForceField(name="imp").def_atomstyle("full").def_improperstyle(style)
+        ff = ff.with_params(impropers=table)
+        system = TensorDict(
+            {
+                "atoms": TensorDict({"pos": self.POS, "Z": torch.tensor([6, 8, 7, 6])}, [4]),
+                "impropers": TensorDict(
+                    {
+                        k: torch.tensor([v])
+                        for k, v in zip("atomi atomj atomk atoml".split(), range(4))
+                    },
+                    [1],
+                ),
+            },
+            [],
+        )
+        return ff, system
+
+    def test_periodic_rows_are_amber_ordered_with_molnex_s_dihedral(self):
+        from molpot.potentials.dihedral import dihedral_angle
+        from molpot.potentials.impropers import ImproperPeriodic
+
+        table = {
+            "k": torch.tensor([[2.5]], dtype=torch.float64),
+            "periodicity": torch.tensor([[2]]),
+            "phase": torch.tensor([[math.pi]], dtype=torch.float64),
+        }
+        ff, system = self._field("periodic", table)
+        types = ff.assign_types(system)
+        assert types.improper_atoms == ((3, 2, 0, 1),)  # centre third
+        molnex = ImproperPeriodic(**table)(
+            pos=self.POS, improper_index=torch.arange(4)[:, None], num_graphs=1
+        )
+        phi = dihedral_angle(self.POS[list(types.improper_atoms[0])][None])
+        molrs = 2.5 * (1.0 + torch.cos(2.0 * phi - math.pi))
+        assert torch.allclose(molnex.sum(), molrs.sum(), atol=1e-12)
+
+    def test_cvff_rows_pass_through_centre_first(self):
+        table = {
+            "k": torch.tensor([1.1], dtype=torch.float64),
+            "sign": torch.tensor([-1.0], dtype=torch.float64),
+            "periodicity": torch.tensor([2.0], dtype=torch.float64),
+        }
+        ff, system = self._field("cvff", table)
+        types = ff.assign_types(system)
+        assert types.improper_atoms == ((0, 1, 2, 3),)
+        realized = ff.clone().realize(system, types=types)
+        assert len(realized.get_style("improper", "cvff").get_types()) == 1

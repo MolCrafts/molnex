@@ -11,6 +11,7 @@ this level; import a network from its subpackage, eagerly::
     from molzoo.presto import PrestoPotential, PrestoSpec
     from molzoo.rondo import Rondo
     from molzoo.byteff import ByteFF
+    from molzoo.fugue import Fugue, FugueSpec
 
 * :mod:`molzoo.mace` — MACE (MatPES, OMol, OFF, LES, polar products)
 * :mod:`molzoo.allegro` — Allegro (``.nequip.zip`` official packages)
@@ -20,4 +21,5 @@ this level; import a network from its subpackage, eagerly::
 * :mod:`molzoo.byteff` — ByteFF (ByteFF-26 official weights)
 * :mod:`molzoo.molff` — MolFF, a shared graph model for classical force fields
 * :mod:`molzoo.general_ff` — offline parameterization and table utilities
+* :mod:`molzoo.fugue` — Fugue (learnable Class-I force field, parameters once per molecule)
 """

@@ -49,10 +49,10 @@ void check_common(const at::Tensor& a, const Shape& s, int64_t channels, const a
   TORCH_CHECK(a.is_cuda(), "operands must be CUDA tensors");
   TORCH_CHECK(a.scalar_type() == at::kFloat || a.scalar_type() == at::kDouble,
               "channelwise supports float32/float64 only");
-  TORCH_CHECK(channels == 8 || channels == 16 || channels == 32 || channels == 64 ||
-                  (channels >= 128 && channels % 128 == 0),
+  TORCH_CHECK(channels == 8 || channels == 16 || channels == 32 ||
+                  (channels >= 64 && channels % 64 == 0),
               "unsupported channel multiplicity ", channels,
-              " (8, 16, 32, 64 or a multiple of 128)");
+              " (8, 16, 32 or a multiple of 64)");
   const int64_t edges = source.numel();
   check_operand(a, a, -1, s.na * channels, "a");
   check_operand(b, a, edges, s.nb, "b");

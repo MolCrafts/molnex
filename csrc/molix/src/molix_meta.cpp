@@ -38,29 +38,22 @@ std::tuple<Tensor, Tensor, Tensor, Tensor> get_neighbor_pairs_meta(
     };
 }
 
-Tensor pme_direct_meta(
+std::tuple<Tensor, Tensor, Tensor, Tensor> neighbor_pairs_meta(
     const Tensor& positions,
-    const Tensor& /*charges*/,
-    const Tensor& /*neighbors*/,
-    const Tensor& /*deltas*/,
-    const Tensor& /*distances*/,
-    const Tensor& /*exclusions*/,
-    const Scalar& /*alpha*/,
-    const Scalar& /*coulomb*/
+    const Tensor& /*batch_ptr*/,
+    const Tensor& /*cell*/,
+    const Tensor& /*pbc*/,
+    double /*cutoff*/,
+    c10::SymInt max_pairs,
+    bool /*half*/
 ) {
-    return torch::empty({}, positions.options());
-}
-
-Tensor pme_reciprocal_meta(
-    const Tensor& positions,
-    const Tensor& /*charges*/,
-    const Tensor& /*box_vectors*/,
-    const Scalar& /*gridx*/, const Scalar& /*gridy*/, const Scalar& /*gridz*/,
-    const Scalar& /*order*/,
-    const Scalar& /*alpha*/, const Scalar& /*coulomb*/,
-    const Tensor& /*xmoduli*/, const Tensor& /*ymoduli*/, const Tensor& /*zmoduli*/
-) {
-    return torch::empty({}, positions.options());
+    const auto index_opts = positions.options().dtype(torch::kInt64);
+    return {
+        at::empty_symint({max_pairs, 2}, index_opts),
+        at::empty_symint({max_pairs, 3}, positions.options().dtype(torch::kInt32)),
+        torch::empty({1}, index_opts),
+        torch::empty({1}, index_opts),
+    };
 }
 
 Tensor scatter_sum_meta(
@@ -79,11 +72,31 @@ Tensor scatter_sum_meta(
     return at::empty_symint(sizes, src.options());
 }
 
+Tensor mesh_spread_meta(
+    const Tensor& /*rel*/,
+    const Tensor& coef,
+    c10::SymInt nx, c10::SymInt ny, c10::SymInt nz,
+    int64_t /*order*/, int64_t /*family*/, int64_t /*deriv*/
+) {
+    return at::empty_symint({coef.sym_size(2), nx, ny, nz}, coef.options());
+}
+
+Tensor mesh_gather_meta(
+    const Tensor& rel,
+    const Tensor& mesh,
+    int64_t /*order*/, int64_t /*family*/, int64_t deriv
+) {
+    const int64_t components = deriv == 0 ? 1 : (deriv == 1 ? 3 : 6);
+    return at::empty_symint({rel.sym_size(0), c10::SymInt(components), mesh.sym_size(0)},
+                            mesh.options());
+}
+
 }  // namespace
 
 TORCH_LIBRARY_IMPL(molix, Meta, m) {
+    m.impl("mesh_spread", &mesh_spread_meta);
+    m.impl("mesh_gather", &mesh_gather_meta);
     m.impl("get_neighbor_pairs", &get_neighbor_pairs_meta);
-    m.impl("pme_direct", &pme_direct_meta);
-    m.impl("pme_reciprocal", &pme_reciprocal_meta);
+    m.impl("neighbor_pairs", &neighbor_pairs_meta);
     m.impl("scatter_sum", &scatter_sum_meta);
 }

@@ -1,372 +1,193 @@
 """Neighbour-list construction — the owner of the repo Edge Convention.
 
-A :class:`~molix.data.task.BatchTask`: the cutoff graph is a function of
-positions and a cutoff, not dataset content, so it is built on the collated
-batch rather than stored.
+:class:`NeighborList` builds the cutoff graph (``pair_index`` / ``pair_diff`` /
+``pair_dist``) of a collated batch. It is a :class:`~molix.data.task.BatchTask`:
+the cutoff graph is a function of positions and a radius, not dataset content,
+so it is built on the batch and never stored. It runs before the padder — the
+padder, when there is one, is always the last step and owns the static shape —
+so the list it writes holds the real pairs only, ``E`` rows.
 
-Builds the cutoff graph (``pair_index`` / ``pair_diff`` / ``pair_dist``) that
-the collate schema in :mod:`molix.data.collate` consumes, which is why it
-lives beside it rather than in an acquisition-side task tree.
+The search is ``torch.ops.molix.neighbor_pairs`` (``csrc/molix/src/neighbors``):
+one native call for the whole batch, every periodic image within the cutoff,
+rows source-major in a deterministic order, identical on CPU and CUDA. The op
+itself is compile-clean (fixed capacity, no host sync, a Meta kernel); this
+module is its eager owner, which reads the pair count once to trim the rows.
 
-The class is deliberately base-class free: it carries a ``task_id`` and an
-``execute``, which is the whole structural contract an external ETL pipeline
-needs in order to wrap and cache it.
+:class:`DenseNeighborList` is the padded dense alternative: no list at all.
 """
 
 from __future__ import annotations
 
+import enum
+import math
+
 import torch
 from tensordict import TensorDict
+from torch import nn
 
-from molix.F.locality import get_neighbor_pairs
-
-#: Graph count from which :meth:`NeighborList.execute` enumerates the whole
-#: batch at once instead of looping molecule by molecule. Above it the loop is
-#: one Python iteration and one kernel launch per molecule — 2388 of each for a
-#: packed Class-I batch.
-_BATCHED_FROM_GRAPHS = 32
-
-#: Candidate half-pairs (``sum n_i(n_i-1)/2``) under which
-#: :meth:`NeighborList.execute` enumerates the batch at once **regardless** of
-#: how few graphs it carries. Graph count alone is the wrong quantity to route
-#: on: what makes the vectorised path expensive is candidate pairs, and a batch
-#: can be tiny in both. A packed Class-I batch sits near 2e6 candidates and is
-#: already taken by :data:`_BATCHED_FROM_GRAPHS`; one 100k-atom MD graph is 5e9
-#: and must stay on the kernel's cell list. This bound only *widens* the
-#: vectorised path, so nothing that takes it today stops taking it.
-_BATCHED_MAX_CANDIDATES = 1 << 20
+from molix import ensure_op_registered
+from molix.data.task import BatchTask
 
 
-def _normalize_to_E2(pair_index: torch.Tensor) -> torch.Tensor:
-    """Normalise pair_index to canonical ``[E, 2]``."""
-    if pair_index.ndim != 2:
-        raise ValueError(f"pair_index must be 2D, got {tuple(pair_index.shape)}")
-    if pair_index.shape[1] == 2:
-        return pair_index.long()
-    if pair_index.shape[0] == 2:
-        return pair_index.t().contiguous().long()
-    raise ValueError(f"pair_index shape {tuple(pair_index.shape)} is invalid")
+class SearchStatus(enum.IntFlag):
+    """Bits of the status word ``torch.ops.molix.neighbor_pairs`` returns.
+
+    The op never raises on data — that would need the device to report back
+    mid-graph — so everything it cannot honour is a bit in one ``int64``
+    tensor, read wherever the caller already synchronises (:class:`NeighborList`
+    reads it with the pair count). The values are the ``k*`` constants of
+    ``csrc/molix/src/neighbors/pair_search.h``.
+    """
+
+    NON_FINITE_POSITION = 1
+    #: A fractional coordinate outside int32: the atom is absurdly far from its cell.
+    WRAP_OVERFLOW = 2
+    #: An accepted pair's cell shift outside int32; the pair is dropped.
+    SHIFT_OVERFLOW = 4
+    #: More pairs than ``max_pairs``; the first ``max_pairs`` rows are kept.
+    CAPACITY = 8
+    #: A non-finite cell, or linearly dependent periodic rows; the structure is skipped.
+    DEGENERATE_CELL = 16
+    #: More than 2**24 periodic images in reach; the structure is skipped.
+    IMAGE_LIMIT = 32
+    #: ``batch_ptr`` is not ``0 <= ... <= N`` nondecreasing; the segment is skipped.
+    BAD_BATCH_PTR = 64
 
 
-class NeighborList:
-    """Compute neighbor list for a single sample.
+class NeighborList(nn.Module, BatchTask):
+    """The cutoff pair list of a collated batch: every image, real pairs only.
 
-    Wraps the compiled C++ backend ``molix.F.locality.get_neighbor_pairs``,
-    which internally enumerates all O(N²) candidate pairs and returns those
-    within ``cutoff`` as upper-triangle (half) pairs.
+    A pair ``(s, t)`` of one graph is listed when
+    ``|pos[t] - pos[s] + S @ cell| < cutoff`` (strict) for an integer lattice
+    translation ``S``, and is not an atom with itself under ``S = 0``. Under
+    ``pbc`` every image is listed — several images of one pair and periodic
+    self-images ``(s, s, S != 0)`` included — so a cell shorter than twice the
+    cutoff is handled exactly; positions need not be wrapped. Rows are grouped
+    by source, in a fixed order; ``pair_diff = pos[t] - pos[s] + S @ cell``
+    (the Edge Convention), ``pair_dist = |pair_diff|``.
+
+    Reads ``atoms.pos`` ``(N, 3)``, ``graphs.num_atoms`` ``(B,)`` (atoms of a
+    graph contiguous, as collate lays them out; ``atoms.batch`` must agree) and,
+    under ``pbc``, ``graphs.cell`` ``(B, 3, 3)`` in Å, rows the lattice vectors.
 
     Args:
-        cutoff: Cutoff distance in Angstroms.
-        max_num_pairs: Buffer size passed to the C++ kernel; sized for the
-            *half*-pair count.  With ``symmetry=True`` the final edge tensor
-            holds up to ``2 * max_num_pairs`` rows.
-        pbc: Apply periodic boundary conditions.
-        filter_padding: Strip NaN-padded rows from the C++ output.
-        symmetry: If ``True`` (default), add the reverse edge for every pair so
-            the output is a **full bidirectional** neighbour list
-            (``E = 2 * n_pairs``).  Every atom then sees its complete
-            neighbourhood, as required by Allegro, MACE, and all models that
-            aggregate to the source node.
-            If ``False``, only the upper-triangle pairs are returned
-            (``E = n_pairs``, ``pair_index[:, 0] > pair_index[:, 1]``).
+        cutoff: Radius in Å.
+        pbc: Periodic along all three cell rows of every graph; ``False`` is an
+            open boundary and no cell is read.
+        half: One row per pair — ``s < t``, or for a periodic self-image the
+            shift whose first nonzero component is negative. ``False`` (the
+            default) lists both directions, which every message-passing model
+            needs.
+        max_pairs: Rows the search is first sized for. Purely a cost hint —
+            the output is the same either way: a batch with more pairs is
+            searched again at its own size, and the capacity keeps the largest
+            count seen. ``None`` sizes it on the first batch.
 
-    The cutoff graph of one molecule depends only on that molecule, so
-    :meth:`~molix.data.prepared.PreparedRow.capture` may run this task per row
-    and the loader then skips it for rows captured with it. Stored per row it
-    is ~36 B a pair for every conformer (a relax trajectory row 3.3 MB, a
-    shard 285 GB); rebuilt per packed batch it is 0.2 s
-    (:meth:`_execute_batched`), so the Class-I loader rebuilds it.
+    Raises:
+        ValueError: *cutoff* is not finite and positive, or *max_pairs* is
+            negative.
     """
 
     def __init__(
         self,
-        cutoff: float = 5.0,
-        max_num_pairs: int = 512,
+        cutoff: float,
+        *,
         pbc: bool = False,
-        filter_padding: bool = True,
-        symmetry: bool = True,
+        half: bool = False,
+        max_pairs: int | None = None,
     ) -> None:
-        self.cutoff = cutoff
-        self.max_num_pairs = max_num_pairs
-        self.pbc = pbc
-        self.filter_padding = filter_padding
-        self.symmetry = symmetry
+        super().__init__()
+        if not (math.isfinite(cutoff) and cutoff > 0):
+            raise ValueError(f"cutoff must be finite and positive, got {cutoff}")
+        if max_pairs is not None and max_pairs < 0:
+            raise ValueError(f"max_pairs must be >= 0, got {max_pairs}")
+        ensure_op_registered("neighbor_pairs")
+        self.cutoff = float(cutoff)
+        self.pbc = bool(pbc)
+        self.half = bool(half)
+        #: Rows the next search is sized for; grows to the largest pair count seen.
+        self.capacity = 0 if max_pairs is None else int(max_pairs)
 
     @property
     def task_id(self) -> str:
-        """Cache-key identity ``nlist:cut=..:max=..:pbc=..:sym=..``.
+        """Cache-key identity ``nlist:cut=..:pbc=..:half=..``.
 
-        The ``sym`` field keeps full-bidirectional and half-pair caches
-        separate, since they produce different edge tensors.
+        The capacity is not part of it: it never changes the pairs.
         """
-        return (
-            f"nlist:cut={self.cutoff}:max={self.max_num_pairs}:pbc={self.pbc}:sym={self.symmetry}"
-        )
+        return f"nlist:cut={self.cutoff}:pbc={self.pbc}:half={self.half}"
 
-    def __call__(self, data: dict) -> dict:
-        """Alias of :meth:`execute`, preserved from the former ``Task`` base."""
-        return self.execute(data)
-
-    def pairs(self, pos: torch.Tensor, box_vectors: torch.Tensor | None = None) -> tuple:
-        """Build one system's edges: ``(pair_index, pair_diff, pair_dist)``.
-
-        Calls the C++ kernel on the sample's ``pos`` (and ``cell`` under
-        PBC), normalises pair indices to ``(E, 2)``, optionally strips
-        NaN-padded rows, and negates the kernel's delta so that
-        ``pair_diff = pos[target] - pos[source]`` per the repo Edge
-        Convention. With ``symmetry=True`` the reverse edge is appended for
-        every pair (``E = 2 * n_pairs``), with the sign-flipped
-        ``pair_diff`` and duplicated distances.
+    def forward(self, frame: TensorDict) -> TensorDict:
+        """Search *frame* and replace its ``pairs`` namespace with the real pairs.
 
         Args:
-            pos: Positions ``(N, 3)`` of one molecule.
-            box_vectors: Lattice ``(3, 3)`` under PBC, else ``None``.
+            frame: A collated batch (see the class docstring for the columns).
 
         Returns:
-            ``pair_index`` ``(E, 2)`` (source in column 0, target in column 1),
-            ``pair_diff`` ``(E, 3)`` (``pos[target] - pos[source]``) and
-            ``pair_dist`` ``(E,)``, all molecule-local.
+            The same *frame*, ``pairs`` holding ``pair_index`` ``(E, 2)``,
+            ``pair_diff`` ``(E, 3)`` and ``pair_dist`` ``(E,)``, indices global
+            to the batch.
+
+        Raises:
+            ValueError: ``atoms.batch`` disagrees with ``graphs.num_atoms``.
+            RuntimeError: The search raised any status bit but
+                :attr:`SearchStatus.CAPACITY` — a non-finite position, a
+                degenerate cell, an image count past the limit.
         """
-
-        # O(N²) pair enum in the C++ kernel — size the buffer from N when the
-        # caller left the small default (512) on a larger system.
-        n_atoms = int(pos.shape[0])
-        half_complete = n_atoms * (n_atoms - 1) // 2
-        max_pairs = self.max_num_pairs
-        if max_pairs > 0 and half_complete > max_pairs:
-            max_pairs = half_complete
-
-        neighbors, deltas, distances, num_pairs = get_neighbor_pairs(
-            positions=pos,
-            cutoff=self.cutoff,
-            max_num_pairs=max_pairs,
-            box_vectors=box_vectors,
+        pos = frame["atoms", "pos"]
+        num_atoms = frame["graphs", "num_atoms"].to(device=pos.device, dtype=torch.long)
+        n_graphs = int(frame["graphs"].batch_size[0])
+        graph_of_atom = torch.repeat_interleave(
+            torch.arange(n_graphs, device=pos.device), num_atoms, output_size=pos.shape[0]
         )
-        n_found = int(num_pairs.reshape(-1)[0].item()) if num_pairs.numel() else 0
-        # Strict greater: n_found == max_pairs is a full-but-valid buffer (e.g.
-        # all half-pairs within cutoff when max_pairs == N(N-1)/2).
-        if max_pairs > 0 and n_found > max_pairs:
-            raise RuntimeError(
-                f"Neighbor buffer overflow: found {n_found} pairs > "
-                f"max_num_pairs={max_pairs} (N={n_atoms}, cutoff={self.cutoff}). "
-                "Increase max_num_pairs or lower the cutoff. "
-                "Note: the kernel is O(N²); large condensed-phase systems need a "
-                "cell-list/Verlet neighbour algorithm (not yet in the native op library, csrc/)."
+        if "batch" in frame["atoms"].keys() and not torch.equal(
+            frame["atoms", "batch"].to(graph_of_atom.dtype), graph_of_atom
+        ):
+            raise ValueError(
+                "atoms.batch disagrees with graphs.num_atoms: the atoms of each graph must be "
+                "contiguous and in graph order, as collate lays them out."
             )
+        batch_ptr = torch.cat([num_atoms.new_zeros(1), num_atoms.cumsum(0)])
+        if self.pbc:
+            cell = frame["graphs", "cell"].to(pos.dtype).contiguous()
+            periodic = torch.ones(n_graphs, 3, dtype=torch.bool, device=pos.device)
+        else:
+            cell = pos.new_zeros(n_graphs, 3, 3)
+            periodic = torch.zeros(n_graphs, 3, dtype=torch.bool, device=pos.device)
+        search = pos.detach().contiguous()
+        # Dead rows need an atom to sit on: an atomless batch is searched at zero rows.
+        capacity = self.capacity if search.shape[0] else 0
 
-        pair_index = _normalize_to_E2(neighbors)
-
-        if self.filter_padding:
-            valid = ~torch.isnan(distances)
-            pair_index = pair_index[valid]
-            deltas = deltas[valid]
-            distances = distances[valid]
-
-        # Convention: pair_diff = pos[target] - pos[source]  (source → target).
-        # The C++ kernel returns deltas = pos[rows] - pos[cols] = pos[source] - pos[target],
-        # so we negate.  See CLAUDE.md "Edge Convention" for the full spec.
-        pair_diff = -deltas
-
-        if self.symmetry:
-            # Add reverse edges: for each (src→tgt), append (tgt→src).
-            # pair_diff reverses sign: pos[new_tgt] - pos[new_src] = -pair_diff.
-            pair_index = torch.cat([pair_index, pair_index[:, [1, 0]]], dim=0)
-            pair_diff = torch.cat([pair_diff, -pair_diff], dim=0)
-            distances = torch.cat([distances, distances], dim=0)
-
-        return pair_index, pair_diff, distances
-
-    def _execute_batched(
-        self,
-        batch: TensorDict,
-        pos: torch.Tensor,
-        membership: torch.Tensor,
-        n_graphs: int,
-    ) -> TensorDict:
-        """The same cutoff graph, enumerated for every molecule at once.
-
-        The loop this replaces ran one Python iteration, one boolean mask and
-        one kernel launch **per molecule** — 2388 of each for a packed Class-I
-        batch, which is the "avoidable per-molecule serial execution" the
-        production checklist forbids on the input path. Here the candidate
-        pairs of every molecule are decoded from one flat index and filtered in
-        a handful of tensor ops, so the work is proportional to the pairs, not
-        to the molecule count, and it runs on whatever device the batch is on.
-
-        Restricted to the open-boundary, padding-filtered case: PBC needs a
-        per-molecule box and ``filter_padding=False`` exists to expose the
-        kernel's own NaN rows, neither of which this path produces.
-
-        Args:
-            batch: The collated batch to write ``pairs`` into.
-            pos: Positions ``(N, 3)``.
-            membership: Graph membership ``(N,)``.
-            n_graphs: Number of graphs in the batch.
-
-        Returns:
-            *batch*, with ``pairs`` written.
-        """
-        device = pos.device
-        counts = torch.bincount(membership, minlength=n_graphs)
-        # Atoms of one molecule need not be contiguous; sort once and index
-        # through the permutation rather than assuming the packed layout.
-        order = torch.argsort(membership, stable=True)
-        offsets = torch.cumsum(counts, 0) - counts
-
-        n = counts.to(torch.float64)
-        per_graph = ((n * (n - 1)) / 2).to(torch.long)
-        total = int(per_graph.sum().item())
-        if total == 0:
-            return self._write_pairs(
-                batch,
-                torch.zeros(0, 2, dtype=torch.long, device=device),
-                torch.zeros(0, 3, dtype=pos.dtype, device=device),
-                torch.zeros(0, dtype=pos.dtype, device=device),
+        pair_index, shifts, total, status = torch.ops.molix.neighbor_pairs(
+            search, batch_ptr, cell, periodic, self.cutoff, capacity, self.half
+        )
+        n_pairs, bits = torch.cat([total, status]).tolist()
+        if n_pairs > capacity:
+            self.capacity = n_pairs
+            pair_index, shifts, _, status = torch.ops.molix.neighbor_pairs(
+                search, batch_ptr, cell, periodic, self.cutoff, self.capacity, self.half
             )
+            bits = int(status[0])
+        failed = SearchStatus(bits) & ~SearchStatus.CAPACITY
+        if failed:
+            raise RuntimeError(f"neighbour search failed on this batch: {failed!r}")
 
-        ends = torch.cumsum(per_graph, 0)
-        flat = torch.arange(total, device=device)
-        graph = torch.searchsorted(ends, flat, right=True)
-        within = flat - (ends - per_graph)[graph]
-
-        # Decode the q-th upper-triangle cell (i < j) of an n x n block. The
-        # closed form is exact in float64 for any molecule that fits a batch.
-        ng = counts[graph].to(torch.float64)
-        q = within.to(torch.float64)
-        i = (ng - 2 - (torch.sqrt(-8 * q + 4 * ng * (ng - 1) - 7) / 2 - 0.5).floor()).to(torch.long)
-        fi = i.to(torch.float64)
-        j = (q + fi + 1 - ng * (ng - 1) / 2 + (ng - fi) * (ng - fi - 1) / 2).to(torch.long)
-
-        base = offsets[graph]
-        # The decode gives ``i < j``; the half-pair convention of this task is
-        # ``pair_index[:, 0] > pair_index[:, 1]`` (source > target), so the
-        # larger local index is the source. With ``symmetry=True`` both
-        # directions are emitted and the choice is invisible — which is exactly
-        # why getting it backwards would only show up in the half-pair case.
-        source = order[base + j]
-        target = order[base + i]
-
-        # Convention: pair_diff = pos[target] - pos[source].
-        diff = pos[target] - pos[source]
-        dist = diff.norm(dim=-1)
-        keep = dist <= self.cutoff
-        source, target = source[keep], target[keep]
-        diff, dist = diff[keep], dist[keep]
-
-        # No buffer guard here, deliberately. ``max_num_pairs`` sizes the C++
-        # kernel's output buffer; this path allocates nothing from it and has
-        # already materialised every candidate by now, so a cap could only
-        # reject a correct answer after computing it. The loop path agrees:
-        # it grows ``max_pairs`` to the molecule's complete half graph whenever
-        # the caller asked for less (see :meth:`pairs`), which is why its own
-        # guard is unreachable in production. A cap that fires on one path and
-        # not the other would break the one invariant the routing rests on —
-        # that the two paths are the same answer — and it did: routing a small
-        # tail batch here raised `found 6 pairs over 1 graphs` on inputs the
-        # loop returns 6 pairs for.
-
-        pair_index = torch.stack([source, target], dim=-1)
-        if self.symmetry:
-            pair_index = torch.cat([pair_index, pair_index[:, [1, 0]]], dim=0)
-            diff = torch.cat([diff, -diff], dim=0)
-            dist = torch.cat([dist, dist], dim=0)
-        return self._write_pairs(batch, pair_index, diff, dist)
-
-    @staticmethod
-    def _write_pairs(
-        batch: TensorDict,
-        pair_index: torch.Tensor,
-        pair_diff: torch.Tensor,
-        pair_dist: torch.Tensor,
-    ) -> TensorDict:
-        """Replace the batch's ``pairs`` namespace. One spelling, two paths."""
-        batch["pairs"] = TensorDict(
-            {"pair_index": pair_index, "pair_diff": pair_diff, "pair_dist": pair_dist},
-            batch_size=[int(pair_index.shape[0])],
+        pair_index = pair_index[:n_pairs]
+        source, target = pair_index[:, 0], pair_index[:, 1]
+        pair_diff = pos[target] - pos[source]
+        if self.pbc:
+            lattice = cell[graph_of_atom[source]]
+            pair_diff = pair_diff + torch.einsum(
+                "ei,eij->ej", shifts[:n_pairs].to(pos.dtype), lattice
+            )
+        frame["pairs"] = TensorDict(
+            {"pair_index": pair_index, "pair_diff": pair_diff, "pair_dist": pair_diff.norm(dim=-1)},
+            batch_size=[n_pairs],
         )
-        return batch
+        return frame
 
-    def _prefer_batched(self, membership: torch.Tensor, n_graphs: int) -> bool:
-        """Whether to enumerate the whole batch at once rather than loop.
-
-        Two accepts, both widening: many graphs, where the loop's per-molecule
-        Python iteration and kernel launch are the cost the checklist forbids on
-        the input path; or few enough candidate half-pairs that enumerating them
-        all is trivial, which is where a packing remainder lands.
-
-        That second accept is not a tuning knob. Routing on graph count alone
-        sent an end-of-epoch tail batch — one THEMol torsion-scan row is a
-        single scan of 10-24 conformers, so a one-row batch carries fewer than
-        :data:`_BATCHED_FROM_GRAPHS` graphs — down the per-molecule loop and
-        into the C++ op, which is how a job that had been training for 8 h 48 m
-        discovered that its frozen snapshot carried no native library
-        (2026-09-22, stage ``torsion-scan`` of run 2787862). The graph count of
-        a batch tail is luck; the work it implies is not.
-
-        Args:
-            membership: Graph membership ``(N,)``.
-            n_graphs: Number of graphs in the batch.
-
-        Returns:
-            ``True`` to take :meth:`_execute_batched`.
-        """
-        if n_graphs >= _BATCHED_FROM_GRAPHS:
-            return True
-        if n_graphs == 0:
-            return True
-        counts = torch.bincount(membership, minlength=n_graphs).to(torch.float64)
-        candidates = float(((counts * (counts - 1)) / 2).sum().item())
-        return candidates <= _BATCHED_MAX_CANDIDATES
-
-    def execute(self, batch: TensorDict) -> TensorDict:
-        """Build the cutoff graph of every molecule in *batch* and write ``pairs``.
-
-        Blocks carry no neighbour graph — it is a function of positions and a
-        cutoff, not dataset content — so it is built here, on the collated
-        batch, one molecule at a time with indices rebased into batch space.
-
-        Args:
-            batch: A collated batch with ``atoms.pos`` ``(N, 3)``,
-                ``atoms.batch`` ``(N,)`` graph membership and, under PBC,
-                ``graphs.cell`` ``(B, 3, 3)``.
-
-        Returns:
-            The same batch with its ``pairs`` namespace replaced by
-            ``pair_index`` ``(E, 2)``, ``pair_diff`` ``(E, 3)`` and
-            ``pair_dist`` ``(E,)``, indices global to the batch.
-        """
-        pos = batch["atoms", "pos"]
-        membership = batch["atoms", "batch"]
-        n_graphs = int(membership.max().item()) + 1 if membership.numel() else 0
-        cells = batch["graphs", "cell"] if self.pbc and "cell" in batch["graphs"].keys() else None
-
-        if cells is None and self.filter_padding and self._prefer_batched(membership, n_graphs):
-            return self._execute_batched(batch, pos, membership, n_graphs)
-
-        index_parts: list[torch.Tensor] = []
-        diff_parts: list[torch.Tensor] = []
-        dist_parts: list[torch.Tensor] = []
-        offset = 0
-        for graph in range(n_graphs):
-            rows = membership == graph
-            local_pos = pos[rows]
-            box = cells[graph] if cells is not None else None
-            pair_index, pair_diff, pair_dist = self.pairs(local_pos, box)
-            index_parts.append(pair_index + offset)
-            diff_parts.append(pair_diff)
-            dist_parts.append(pair_dist)
-            offset += int(local_pos.shape[0])
-
-        pair_index = torch.cat(index_parts) if index_parts else torch.zeros(0, 2, dtype=torch.long)
-        batch["pairs"] = TensorDict(
-            {
-                "pair_index": pair_index,
-                "pair_diff": torch.cat(diff_parts) if diff_parts else torch.zeros(0, 3),
-                "pair_dist": torch.cat(dist_parts) if dist_parts else torch.zeros(0),
-            },
-            batch_size=[int(pair_index.shape[0])],
-        )
-        return batch
+    def execute(self, data: TensorDict) -> TensorDict:
+        """The :class:`~molix.data.task.BatchTask` entry the loader calls: :meth:`forward`."""
+        return self(data)
 
 
 class DenseNeighborList:

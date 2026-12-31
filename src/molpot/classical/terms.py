@@ -14,9 +14,8 @@ angle energies are ``½k(x − x0)²`` where LAMMPS ``harmonic`` is ``K(x − x0
 so ``K = k / 2``; the published model's improper ``k(1 + cos(2φ − π))`` is cvff with
 ``d = −1``, ``n = 2``. the published model's hypervalent patch (P or S with five or more
 bonds, ``mm_bonded.py:patch_bonded_terms``) is applied in the published model's units,
-before the conversion. The pair terms are Rondo's own (spec departures D1, D2).
-
-Spec: ``.claude/specs/rondo-enc-01-graph-encoder.md``.
+before the conversion. The pair terms predict charges by electronegativity
+equalization and Lennard-Jones parameters in a window around a reference well.
 
 References:
     Zheng, T. et al. https://arxiv.org/abs/2408.12817
@@ -481,8 +480,8 @@ class LJCutDirect(Term, torch.nn.Module):
     ``σ = t·tanh(mlp_σ(x)) + t`` and ``ε = t·tanh(mlp_ε(x)) + t`` per atom, with
     ``t`` the head's ``tanh_output``. The published model prices them with Lorentz–Berthelot
     mixing (arithmetic σ, geometric ε) and no cutoff; the force field declares
-    that. Rondo's own LJ head is :class:`LJCut` (spec D2); this one serves
-    :class:`~molzoo.byteff.potential.ByteFF`.
+    that. :class:`LJCut` is the head that starts from a reference well; this
+    one predicts σ and ε directly.
 
     Args:
         atom_dim: Atom feature width.
@@ -525,7 +524,7 @@ class BondChargeCorrection(Term, torch.nn.Module):
     from ``j`` to ``i``; ``b`` is antisymmetric in the bond's direction by
     construction, so the total charge is the total formal charge exactly. The
     starting charges are the formal charges averaged over equivalence classes.
-    Rondo's own charge head is :class:`PairCoulCut` (EEM, spec D1).
+    The electronegativity-equalization charge head is :class:`PairCoulCut`.
 
     Args:
         atom_dim: Atom feature width.

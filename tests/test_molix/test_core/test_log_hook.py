@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from molix.core.hook import ScalarHook
+from molix.core.losses import WeightedLoss
 from molix.core.state import TrainState
 from molix.core.steps import DefaultEvalStep, DefaultTrainStep
 from molix.hooks import (
@@ -131,6 +132,7 @@ def test_log_validates_keys_against_advertised_paths():
         hooks = []  # no hooks registered → only built-ins are advertised
         train_step = DefaultTrainStep()
         eval_step = DefaultEvalStep()
+        loss_fn = None
 
     # ``("train", "loss")`` is a built-in (DefaultTrainStep) — accepted.
     Log(1, keys=[("train", "loss")]).on_train_start(trainer=_FakeTrainer(), state=TrainState())
@@ -150,6 +152,7 @@ def test_log_validation_accepts_advertised_hook_paths(capsys):
         hooks = [speed]
         train_step = DefaultTrainStep()
         eval_step = DefaultEvalStep()
+        loss_fn = None
 
     log = Log(1, keys=["performance/step_per_second"])
     log.on_train_start(trainer=_FakeTrainer(), state=TrainState())  # no raise
@@ -166,6 +169,7 @@ def test_log_validation_accepts_step_advertised_paths():
         hooks = []
         train_step = _AdvertisingStep()
         eval_step = DefaultEvalStep()
+        loss_fn = None
 
     log = Log(1, keys=[("train", "loss_hessian")])
     log.on_train_start(trainer=_FakeTrainer(), state=TrainState())  # no raise
@@ -179,10 +183,29 @@ def test_log_validation_rejects_step_path_without_an_advertising_step():
         hooks = []
         train_step = DefaultTrainStep()
         eval_step = DefaultEvalStep()
+        loss_fn = None
 
     log = Log(1, keys=[("train", "loss_hessian")])
     with pytest.raises(ValueError, match="not advertised"):
         log.on_train_start(trainer=_FakeTrainer(), state=TrainState())
+
+
+def test_log_validation_accepts_the_terms_the_default_steps_publish():
+    """A combined objective's terms are written by the default steps as
+    ``loss_<name>`` on both sides; a Log naming them starts (it refused them,
+    2026-11-18, and stopped three runs at step 0)."""
+
+    def term(pred, batch):
+        return pred
+
+    class _FakeTrainer:
+        hooks = []
+        train_step = DefaultTrainStep()
+        eval_step = DefaultEvalStep()
+        loss_fn = WeightedLoss([(1.0, term), (1.0, term)], names=("energy", "dipole"))
+
+    keys = [(phase, f"loss_{name}") for phase in ("train", "eval") for name in ("energy", "dipole")]
+    Log(1, keys=keys).on_train_start(trainer=_FakeTrainer(), state=TrainState())  # no raise
 
 
 def test_log_validation_skipped_when_trainer_none():

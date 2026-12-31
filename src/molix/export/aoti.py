@@ -136,14 +136,17 @@ class _AutogradFree(nn.Module):
         # weight dimension equal to an example size (8 atoms) would share its
         # symbol, so a guard on the weight would pin the atom count.
         with torch.fx.experimental._config.patch(use_duck_shape=False):
-            self.graph = make_fx(call, tracing_mode="symbolic", _allow_non_fake_inputs=True)(
+            # Not ``self.graph``: the unlifted program is a GraphModule, whose ``graph``
+            # is its fx Graph, so a tensor the trace created (a list index) would be
+            # addressed as ``graph.<constant>`` and never found.
+            self.traced = make_fx(call, tracing_mode="symbolic", _allow_non_fake_inputs=True)(
                 dict(module.named_parameters()), dict(module.named_buffers()), *example_inputs
             )
 
     def forward(self, *args: torch.Tensor) -> object:
         parameters = {name: self.get_parameter(name) for name in self._parameter_names}
         buffers = {name: self.get_buffer(name) for name in self._buffer_names}
-        return self.graph(parameters, buffers, *args)
+        return self.traced(parameters, buffers, *args)
 
 
 def load(path: str | Path) -> object:

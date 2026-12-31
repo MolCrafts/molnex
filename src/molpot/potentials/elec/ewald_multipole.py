@@ -51,8 +51,8 @@ Three flagged caveats requiring user awareness:
 What this is NOT:
     * **Not :class:`molpot.potentials.Polarization`.** That class
       solves a self-consistent CG Thole iteration; LES α-mode here is
-      a **one-shot** non-self-consistent linear response. Composing
-      both in one ``PotentialComposer`` would double-count induction.
+      a **one-shot** non-self-consistent linear response. Summing
+      both in one ``Potentials`` would double-count induction.
     * **Not Qeq / CELLI.** No global Lagrangian solve with KKT or
       Hirshfeld supervision.
 """

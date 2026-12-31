@@ -61,7 +61,7 @@ centre `i`. The full (bidirectional) neighbour list is therefore required.
 
 | Concept | MolNex owner |
 |---|---|
-| directed neighbour list | `molix.neighbor.NeighborList(symmetry=True)` |
+| directed neighbour list | `molix.neighbor.NeighborList` (full list, `half=False`) |
 | per-pair features | `AllegroEncoder` |
 | pair readout, edgewise reduce, scale/shift, ZBL | `AllegroPotential` |
 | forces / virial | `molix.autograd.Derivative` (built by `AllegroPotential(wrt=...)`) |
@@ -155,7 +155,7 @@ types $t_i, t_j$ (spec §5):
    EdgewiseReduce onto the centre and the per-type scale/shift **in float64**:
    $E_i = s_{t_i}\big(\sum_j e_{ij} / \sqrt{\langle N\rangle} / \sqrt{2}\big) + b_{t_i}$,
    plus, with `zbl=True`, the LAMMPS `pair_zbl` repulsion
-   $\sum_j \tfrac12 k_e Z_i Z_j / r \cdot \phi(Z, r) \cdot u_p(x)$ (`UniversalZBL`).
+   $\sum_j \tfrac12 k_e Z_i Z_j / r \cdot \phi(Z, r) \cdot u_p(x)$ (`ZBLRepulsion.universal`).
 8. **Graph sum**: $E_g = \sum_{i\in g} m_i E_i$, `m` the real-atom mask
    (`atoms.mask`, when present).
 
@@ -186,8 +186,8 @@ def water() -> TensorDict:
     )
 ```
 
-In production the pairs come from `molix.neighbor.NeighborList` (full list,
-`symmetry=True` is the default), run as a batch task on the collated batch:
+In production the pairs come from `molix.neighbor.NeighborList` (the full list,
+`half=False`, is the default), run as a batch task on the collated batch:
 
 ```python
 from molix.neighbor import NeighborList
@@ -385,7 +385,7 @@ non-integer cutoff exponent; a radial embedding other than
 
 | Question | Spec | Answer |
 |---|---|---|
-| What maps to what upstream? | §2 | `SincBesselRBF`, `ProductTypeEmbedding`, `ScalarMLPFunction`, `WeightedChannels`, `Contracter`, `PerSpeciesScaleShift`, `UniversalZBL`, `Derivative` |
+| What maps to what upstream? | §2 | `SincBesselRBF`, `ProductTypeEmbedding`, `ScalarMLPFunction`, `WeightedChannels`, `Contracter`, `PerSpeciesScaleShift`, `ZBLRepulsion.universal`, `Derivative` |
 | Edge and type conventions | §3.2 | upstream `edge_index[0]` is `pair_index[:, 0]`; types index `atomic_numbers` |
 | Deviations and refused options | §4 | element-table check, tensor-track exposure, layout adapters, float64 heads |
 | Exact equations | §5 | §5 of this page |
@@ -395,7 +395,7 @@ non-integer cutoff exponent; a radial embedding other than
 ## 12. Common Failure Modes
 
 - **Wrong edge direction**: `pair_diff` must be `pos[target] - pos[source]`.
-- **Half list**: `NeighborList(symmetry=False)` drops one direction; Allegro
+- **Half list**: `NeighborList(half=True)` drops one direction; Allegro
   needs both, since `e_ij ≠ e_ji`.
 - **`(2, E)` pair index**: `pair_index` is `(E, 2)` everywhere.
 - **Labels overwritten**: the model writes `graphs.energy` / `atoms.forces`;
