@@ -87,7 +87,7 @@ class RepresentationRecord:
     Attributes:
         family: Kind of representation — ``"graph-parameterizer"`` for a
             model that predicts classical parameter tables from the covalent
-            graph (e.g. :class:`molzoo.rondo.Rondo`).
+            graph.
         encoder: Class name of the encoder, e.g. ``"PiNet"``.
         checkpoint_id: Identity of the weights the encoder was loaded from.
             ``None`` when they are not persisted (an untrained or in-memory

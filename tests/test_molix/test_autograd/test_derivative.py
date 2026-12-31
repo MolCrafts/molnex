@@ -468,6 +468,21 @@ class TestDerivative:
         assert frame[ATOMIC_ENERGY_KEY].requires_grad is False
         assert frame[FORCES_KEY].requires_grad is False
 
+    def test_nested_columns_the_energy_writes_are_detached_under_no_grad(self) -> None:
+        """A column three levels deep (per-molecule parameters) comes back detached too."""
+        toy = Quadratic()
+
+        def energy(frame: TensorDict) -> TensorDict:
+            frame = toy(frame)
+            frame["topology", "atoms", "charge"] = toy.scale * frame["atoms", "weight"]
+            return frame
+
+        batch = quadratic_frame()
+        batch["topology"] = TensorDict(atoms=TensorDict(batch_size=[4]), batch_size=[])
+        with torch.no_grad():
+            frame = Derivative(energy, wrt=FORCES)(batch)
+        assert frame["topology", "atoms", "charge"].requires_grad is False
+
     def test_energies_stay_attached_when_grad_is_enabled(self) -> None:
         frame = Derivative(Quadratic(), wrt=FORCES)(quadratic_frame())
         assert frame[ENERGY_KEY].requires_grad is True

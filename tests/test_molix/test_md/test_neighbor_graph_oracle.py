@@ -329,10 +329,7 @@ class TestDualBackend:
         cell = torch.eye(3, dtype=torch.float64) * 10.0
         cutoff = 1.0
         nl_def = _list(pos, cell, cutoff, bin=None)
-        try:
-            nl_bin = _list(pos, cell, cutoff, bin=0.0)  # auto bin size
-        except Exception as exc:
-            pytest.skip(f"binned backend unavailable: {exc}")
+        nl_bin = _list(pos, cell, cutoff, bin=0.0)  # auto bin size
         k_def = _sut_keys(nl_def, cell)
         k_bin = _sut_keys(nl_bin, cell)
         assert_graphs_equal(k_def, k_bin, label="bin-vs-default: ")

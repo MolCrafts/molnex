@@ -10,7 +10,8 @@ Invoked as a ctest fixture before any subtest that needs a package. Produces:
     <out_dir>/model_graph_cpu/model.json     its molix.deploy metadata
     <out_dir>/reference_graph_cpu.pt         its inputs and outputs
 
-``<device>`` is ``cpu``, plus ``cuda`` for TinyLinear when a GPU is visible.
+``<device>`` is ``cpu``, plus ``cuda`` for TinyLinear with ``--cuda`` (CMake
+``MOLNEX_INTERFACE_CUDA_TESTS``); without it the script never touches a GPU.
 The graph package is CPU-only.
 
 Packaging is the deployment path itself: ``molix.export.aoti.package`` with the
@@ -244,6 +245,7 @@ def _emit_graph_fixture(out_dir: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("out_dir", type=Path)
+    parser.add_argument("--cuda", action="store_true", help="also emit the CUDA TinyLinear package")
     args = parser.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -251,7 +253,7 @@ def main() -> int:
     example = torch.randn((4, 3), generator=gen)
     _emit_for_device(args.out_dir, "cpu", example)
     _emit_graph_fixture(args.out_dir)
-    if torch.cuda.is_available():
+    if args.cuda:
         _emit_for_device(args.out_dir, "cuda", example)
     return 0
 

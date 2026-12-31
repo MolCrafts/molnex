@@ -24,6 +24,12 @@
 # scripts/env/activate.sh points at those directories.
 
 cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
+# No build type means no optimisation flag at all (-O0): every CPU kernel and
+# all CUDA host code ran unoptimised until 2026-10-29. Release unless asked.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
 project(molnex_csrc LANGUAGES CXX)
 
 if(NOT TORCH_FOUND)

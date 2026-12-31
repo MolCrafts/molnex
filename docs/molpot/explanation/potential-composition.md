@@ -22,10 +22,10 @@ physical quantities. `molpot` gives that downstream structure a dedicated home:
 
 - parameter heads learn physical or semi-physical parameters
 - potential terms evaluate known functional forms
-- composition combines multiple terms
+- `Potentials` sums any number of those terms
 - every composed model is a `molix.autograd.Potential`: `forward` is the
   `molix.autograd.Derivative` of its `energy`, writing forces and the virial;
-  `molpot.derivation` adds the per-graph aggregation and the Cartesian Hessian
+  `molpot.derivation` adds the Cartesian Hessian
 
 ## Boundary
 

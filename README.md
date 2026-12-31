@@ -230,8 +230,8 @@ MolNex is distributed under the [BSD 3-Clause License](LICENSE).
   - `molnex_runtime`: a C++ loader that depends on LibTorch only
   - LAMMPS: `pair_style molnex`, in `fold` and `ghost` modes, for `real` and
     `metal` units, with per-atom energies
-  - Classical force fields: LAMMPS data and settings files through
-    `LammpsWriter`; OpenMM force records through `OpenMMAdapter`
+  - Classical force fields: `molzoo.fugue.export` writes LAMMPS and OpenMM
+    files through `molpy.io`
 - Native operators (`csrc`)
   - Neighbor pairs, PME and scatter, on CPU and CUDA
   - Equivariant contractions, on CUDA

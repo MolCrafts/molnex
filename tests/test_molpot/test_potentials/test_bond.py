@@ -39,8 +39,8 @@ class TestBondHarmonic:
         batch = chain_batch()
         type_id = torch.tensor([0, 1, 0, 1, 0, 1])
         batch["bonds", "bond_types"] = type_id
-        carried = BondHarmonic.from_style(style)(batch)
-        passed = BondHarmonic()(
+        carried = BondHarmonic.from_style(style).graph_energy(batch)
+        passed = BondHarmonic().graph_energy(
             batch,
             k=torch.tensor([300.0, 250.0], dtype=torch.float64)[type_id],
             r0=torch.tensor([1.40, 1.55], dtype=torch.float64)[type_id],
@@ -50,7 +50,7 @@ class TestBondHarmonic:
     def test_dead_rows_contribute_nothing(self):
         batch = chain_batch()
         batch["bonds", "mask"] = torch.tensor([True, True, True, False, False, False])
-        energy = BondHarmonic()(
+        energy = BondHarmonic().graph_energy(
             batch, k=torch.tensor(K, dtype=torch.float64), r0=torch.tensor(R0, dtype=torch.float64)
         )
         assert energy[1] == 0.0 and energy[0] > 0.0

@@ -5,7 +5,7 @@ param tables. Concrete forms inherit it — there is no
 `ForceField.class_i()` façade.
 
 ```python
-from molix.data import NeighborList
+from molix.neighbor import NeighborList
 from molpot.forcefield import OPLSAAForceField, Parameterizer
 
 template = OPLSAAForceField()
@@ -28,11 +28,11 @@ ir = ff.to_ir()                  # Class-I PotentialIR bags
 # ff is a molpy.ForceField — pass it to molpy.io after realize()
 ```
 
-`Potentials` only *prices* the `edges` neighbour list molix put on the
+`Potentials` only *prices* the `pairs` neighbour list molix put on the
 batch — it never enumerates pairs itself — so with any pair style declared
-(`OPLSAAForceField` declares `lj/cut` and `coulomb`) a batch without an
-`edges` namespace raises. Give `NeighborList` the largest pair cutoff in the
-force field and keep its `symmetry=True` default.
+(`OPLSAAForceField` declares `lj/cut` and `coulomb`) a batch without a
+`pairs` namespace raises. Give `NeighborList` the largest pair cutoff in the
+force field and keep its full bidirectional default (`half=False`).
 
 ## Styles
 

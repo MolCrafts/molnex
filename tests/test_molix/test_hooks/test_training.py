@@ -105,6 +105,17 @@ def test_grad_clip_hook_writes_state():
     assert float(grad_norm) >= 0.0
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+def test_nonfinite_gradient_aborts_before_optimizer_update(bad):
+    trainer = _trainer_with(GradClipHook(10.0, error_if_nonfinite=True))
+    before = [p.detach().clone() for p in trainer.model.parameters()]
+    trainer.loss_fn = lambda prediction, batch: prediction.sum() * bad
+    with pytest.raises(RuntimeError, match="non-finite"):
+        trainer.train_step.on_train_batch(trainer, TrainState(), _make_batch())
+    for parameter, original in zip(trainer.model.parameters(), before):
+        torch.testing.assert_close(parameter, original)
+
+
 # ---- ActivationCheckpointingHook tests ----
 
 

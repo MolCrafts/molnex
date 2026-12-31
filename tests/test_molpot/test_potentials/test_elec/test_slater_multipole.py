@@ -108,7 +108,7 @@ def energy(
     cutoff=50.0,
 ) -> torch.Tensor:
     potential = SlaterMultipole(cutoff=cutoff, special=special, coulomb=COULOMB)
-    return potential(batch(pos, relation), **params)[0]
+    return potential.graph_energy(batch(pos, relation), **params)[0]
 
 
 class TestSlaterMultipole:
@@ -215,7 +215,10 @@ class TestSlaterMultipole:
         frame["pairs", "pair_diff"] = pos[index[:, 1]] - pos[index[:, 0]]
         potential = SlaterMultipole(cutoff=10.0, special=(0.0, 0.0, 0.5), coulomb=COULOMB)
         torch.testing.assert_close(
-            potential(frame, **stacked([a, b]))[0], energy(pos, stacked([a, b])), rtol=1e-13, atol=0
+            potential.graph_energy(frame, **stacked([a, b]))[0],
+            energy(pos, stacked([a, b])),
+            rtol=1e-13,
+            atol=0,
         )
 
     @pytest.mark.slow

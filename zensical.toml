@@ -78,7 +78,8 @@ nav = [
             { "MACEOMol Spec" = "molzoo/specs/mace_omol.md" },
             { "PiNet2 Spec" = "molzoo/specs/pinet2.md" },
             { "Presto Spec" = "molzoo/specs/presto.md" },
-            { "Rondo Spec" = "molzoo/specs/rondo.md" }
+            { "Rondo Spec" = "molzoo/specs/rondo.md" },
+            { "Fugue Spec" = "molzoo/specs/fugue.md" }
         ]}
     ]},
     { "API Reference" = [

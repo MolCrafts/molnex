@@ -112,9 +112,14 @@ void run_product(const ProductArgs& x) {
       case 64: launch_product<scalar_t, L1, L2, 64>(x); break;
       case 128: launch_product<scalar_t, L1, L2, 128>(x); break;
       default:
-        // Wider rows: 128-thread CTAs in channel tiles.
-        TORCH_CHECK(x.channels % 128 == 0, "unsupported channel multiplicity ", x.channels);
-        launch_product<scalar_t, L1, L2, 128>(x);
+        // Wider rows: 128-thread CTAs in channel tiles, or 64-thread ones when
+        // the width is an odd multiple of 64 (MACE-LES-OFF small's 192).
+        if (x.channels % 128 == 0) {
+          launch_product<scalar_t, L1, L2, 128>(x);
+        } else {
+          TORCH_CHECK(x.channels % 64 == 0, "unsupported channel multiplicity ", x.channels);
+          launch_product<scalar_t, L1, L2, 64>(x);
+        }
     }
   });
 }
@@ -129,9 +134,14 @@ void run_adjoint(const AdjointArgs& x) {
       case 64: launch_adjoint<scalar_t, L1, L2, 64>(x); break;
       case 128: launch_adjoint<scalar_t, L1, L2, 128>(x); break;
       default:
-        // Wider rows: 128-thread CTAs in channel tiles.
-        TORCH_CHECK(x.channels % 128 == 0, "unsupported channel multiplicity ", x.channels);
-        launch_adjoint<scalar_t, L1, L2, 128>(x);
+        // Wider rows: 128-thread CTAs in channel tiles, or 64-thread ones when
+        // the width is an odd multiple of 64 (MACE-LES-OFF small's 192).
+        if (x.channels % 128 == 0) {
+          launch_adjoint<scalar_t, L1, L2, 128>(x);
+        } else {
+          TORCH_CHECK(x.channels % 64 == 0, "unsupported channel multiplicity ", x.channels);
+          launch_adjoint<scalar_t, L1, L2, 64>(x);
+        }
     }
   });
 }

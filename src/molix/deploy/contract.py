@@ -38,6 +38,7 @@ Reference:
 
 from __future__ import annotations
 
+import math
 from typing import Protocol
 
 import torch
@@ -53,6 +54,10 @@ from molix.schema import ATOMIC_ENERGY_KEY, ENERGY_KEY, FORCES_KEY, PAIR_DIST_CL
 N_ATOMS = torch.export.Dim("n_atoms", min=2, max=1 << 20)
 N_PAIRS = torch.export.Dim("n_pairs", min=1, max=1 << 24)
 DYNAMIC_SHAPES = ({0: N_ATOMS}, {0: N_ATOMS}, {0: N_PAIRS}, {0: N_PAIRS}, {0: N_ATOMS})
+
+#: Number density of :func:`example_inputs`, atoms per Å³: about that of a
+#: molecular liquid or polymer melt (PEO at 363 K: 0.10).
+EXAMPLE_NUMBER_DENSITY = 0.1
 
 #: Relative tolerance of the atom-energy partition checks.
 PARTITION_RTOL = 1e-6
@@ -307,27 +312,44 @@ def verify(
 
 
 def example_inputs(
-    species: list[int], cutoff: float, dtype: torch.dtype, device: str | torch.device
+    species: list[int],
+    cutoff: float,
+    dtype: torch.dtype,
+    device: str | torch.device,
+    *,
+    atoms: int = 512,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """A dense example system covering every species, for tracing and checks.
+    """A condensed-phase-like example system covering every species, for tracing and checks.
 
-    At least eight atoms: a two-atom graph specializes badly and an exported
-    package then fails at a larger ``N``. The box is ``0.45 * cutoff``, so the
-    cube diagonal stays inside the cutoff and every pair is an edge. The pair
-    index is contiguous row-major ``(E, 2)`` — an ahead-of-time compiler fixes
-    strides from the example.
+    A jittered simple-cubic cluster at :data:`EXAMPLE_NUMBER_DENSITY` (a
+    molecular liquid's), species shuffled, no two atoms closer than about 1.1 Å.
+    The size matters to an ahead-of-time compiler: it tunes its kernels by
+    timing them on the example, and on a few-atom example that choice is noise —
+    packages of one model exported from an eight-atom system ran between 3.5
+    and 7.0 ms per step on 9 936 atoms, from a 512-atom one 2.7 ms every time
+    (2026-11-13, notes topic ``aoti-example-size``). The pair index is
+    contiguous row-major ``(E, 2)``: the compiler fixes strides from the example.
+
+    Args:
+        species: Atomic numbers the model covers; every one appears.
+        cutoff: Pair cutoff, Å; the pairs are exactly those inside it.
+        dtype: Floating dtype of positions and shifts.
+        device: Device of every tensor.
+        atoms: Number of atoms, at least ``2 * len(species)``.
 
     Returns:
         ``(Z, pos, pair_index, shifts, local_mask)`` with zero shifts (an open
         cluster) and an all-true mask.
     """
-    n = max(8, 2 * len(species))
+    n = max(atoms, 2 * len(species))
     generator = torch.Generator().manual_seed(0)
-    box = 0.45 * cutoff
-    pos = ((torch.rand(n, 3, generator=generator, dtype=torch.float64) - 0.5) * box).to(
-        dtype=dtype, device=device
-    )
-    Z = torch.tensor([species[i % len(species)] for i in range(n)], dtype=torch.long, device=device)
+    side = math.ceil(n ** (1 / 3) - 1e-9)
+    spacing = EXAMPLE_NUMBER_DENSITY ** (-1 / 3)
+    grid = torch.cartesian_prod(*(torch.arange(side, dtype=torch.float64),) * 3)[:n]
+    jitter = (torch.rand(n, 3, generator=generator, dtype=torch.float64) - 0.5) * 0.6
+    pos = ((grid - grid.mean(0)) * spacing + jitter).to(dtype=dtype, device=device)
+    order = torch.randperm(n, generator=generator)
+    Z = torch.tensor(species, dtype=torch.long)[order % len(species)].to(device)
     dist = torch.cdist(pos.double(), pos.double())
     # The diagonal by index: cdist's matmul path leaves it slightly above zero.
     others = ~torch.eye(n, dtype=torch.bool, device=dist.device)

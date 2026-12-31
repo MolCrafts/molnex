@@ -26,7 +26,6 @@
 #ifndef MOLNEX_LAMMPS_IMPLS_CONTRACT_IMPL_H
 #define MOLNEX_LAMMPS_IMPLS_CONTRACT_IMPL_H
 
-#include <array>
 #include <string>
 #include <vector>
 
@@ -62,9 +61,10 @@ struct NeighborNeeds {
   /// they could never have been merged.
   ///
   /// True means LAMMPS also gives ghost atoms neighbour lists of their own, and
-  /// appends them to `ilist` as `LammpsView::gnum` extra centres. Without it,
-  /// the ghost->local edges a many-body model needs at its first layer are
-  /// simply not in the list.
+  /// appends them to `ilist` as `LammpsView::gnum` extra centres. Without it
+  /// the list holds no ghost->ghost pair, and a local->ghost pair from its
+  /// local end only (`GraphBridge::stage` reverses those): enough for a
+  /// one-layer model, not for a deeper one.
   bool ghost;
   /// Neighbour cutoff in angstrom, from the export meta.
   double cutoff;
@@ -82,7 +82,8 @@ struct NeighborNeeds {
 /// `comm->reverse_comm` reads and `virial_fdotr_compute` sums. A `forces` field
 /// added here would either duplicate that array or invite a caller to apply it
 /// twice. Energy comes back as a value; forces are already where LAMMPS
-/// keeps them. The model returns no virial.
+/// keeps them, and the global virial is LAMMPS' own force-times-position sum
+/// over them (`virial_fdotr_compute`), ghosts included.
 ///
 /// `needs_pair_reverse_comm` IS THE REDUCTION-OWNERSHIP SEAM, and it is stated
 /// next to the forces asymmetry because it is the other half of the same
@@ -137,21 +138,11 @@ struct EvalResult {
   at::Tensor e_atom;
   /// Whether the facade must issue `comm->reverse_comm(this)` this step.
   bool needs_pair_reverse_comm;
-  /// Whether `virial` holds this evaluation's global virial. False means the
-  /// facade derives it from the forces itself (`virial_fdotr_compute`, which
-  /// needs the ghost forces the ghost mode writes); true means the forces were
-  /// folded onto owned atoms, `fdotr` would miss every periodic image, and the
-  /// model's own strain derivative is the only correct source.
-  bool virial_from_model;
-  /// Global virial in LAMMPS' convention and order — `-dE/deps`, already in
-  /// the active unit style, `xx yy zz xy xz yz` — when `virial_from_model`.
-  std::array<double, 6> virial;
 };
 
 /// The LAMMPS globals the impl's `init` reads, as a read-only snapshot.
 ///
-/// Assembled by the facade out of `force->newton_pair`, `comm->nprocs`,
-/// `atom->molecular` and `force->special_lj` / `force->special_coul`, so that
+/// Assembled by the facade out of `force->newton_pair`, `atom->molecular` and `force->special_lj` / `force->special_coul`, so that
 /// nothing under `impls/` has to include a LAMMPS header to see them.
 ///
 /// ACCRETION RULE (consumer-arrives): this struct carries only the globals some
@@ -170,8 +161,6 @@ struct EvalResult {
 struct LammpsRunEnv {
   /// `force->newton_pair`: 1 when pairwise Newton's third law is on.
   int newton_pair;
-  /// `comm->nprocs`: the number of MPI ranks this run is decomposed over.
-  int nprocs;
   /// `atom->molecular`: 0 for `atom_style atomic`, i.e. no bond topology and
   /// therefore no special pairs at all.
   int molecular;

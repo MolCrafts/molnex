@@ -19,7 +19,7 @@
 // What a deployed package records for this library (molix.deploy metadata) and
 // what molnex's C++ runtime checks before loading it: the version of the
 // operator schemas below. Bump it whenever a schema changes.
-extern "C" const char* molnex_op_library_requirement() { return "molix_ops==1"; }
+extern "C" const char* molnex_op_library_requirement() { return "molix_ops==4"; }
 
 TORCH_LIBRARY(molix, m) {
     // ── Geometry ───────────────────────────────────────────────────────
@@ -33,21 +33,32 @@ TORCH_LIBRARY(molix, m) {
         ") -> (Tensor neighbors, Tensor deltas, Tensor distances, Tensor num_pairs)"
     );
 
-    // ── Electrostatics: PME ────────────────────────────────────────────
+    // Batched cutoff search over every periodic image, fixed capacity: rows
+    // [0, min(num_pairs, max_pairs)) are the live pairs, source-major and in a
+    // deterministic order; the rest are self-loops (k mod N, k mod N) with zero
+    // shift. `cell_shifts` are int32 lattice translations of the target:
+    // pair_diff = pos[t] - pos[s] + cell_shifts @ cell[b]. `num_pairs` is the
+    // true total (it may exceed max_pairs); `status` is an int64 bit word
+    // (molix.neighbor.SearchStatus). No output shape depends on data.
     m.def(
-        "pme_direct("
-        "Tensor positions, Tensor charges, Tensor neighbors, Tensor deltas, "
-        "Tensor distances, Tensor exclusions, Scalar alpha, Scalar coulomb"
-        ") -> Tensor"
+        "neighbor_pairs("
+        "Tensor positions, Tensor batch_ptr, Tensor cell, Tensor pbc, "
+        "float cutoff, SymInt max_pairs, bool half"
+        ") -> (Tensor pair_index, Tensor cell_shifts, Tensor num_pairs, Tensor status)"
     );
+
+    // ── Particle-mesh transfer (PME: Lagrange, family 0; P3M: B-spline, 1) ──
+    // `rel` (n, 3) are mesh coordinates (n_axis * fractional), computed and
+    // differentiated by the caller; the ops are the stencil only. D = 1 / 3 / 6
+    // derivative components of the node weights for deriv 0 / 1 / 2 (value;
+    // d/dr_x,y,z; xx yy zz xy xz yz). spread and gather are adjoint at each
+    // deriv, which is how their autograd (molix.F.mesh) composes forces,
+    // virials and the second derivatives a force loss needs.
     m.def(
-        "pme_reciprocal("
-        "Tensor positions, Tensor charges, Tensor box_vectors, "
-        "Scalar gridx, Scalar gridy, Scalar gridz, Scalar order, "
-        "Scalar alpha, Scalar coulomb, "
-        "Tensor xmoduli, Tensor ymoduli, Tensor zmoduli"
-        ") -> Tensor"
+        "mesh_spread(Tensor rel, Tensor coef, SymInt nx, SymInt ny, SymInt nz, "
+        "int order, int family, int deriv) -> Tensor"
     );
+    m.def("mesh_gather(Tensor rel, Tensor mesh, int order, int family, int deriv) -> Tensor");
 
     // ── Scatter ────────────────────────────────────────────────────────
     // Streaming scatter-add along dim 0: ``out[index[e]] += src[e]``.

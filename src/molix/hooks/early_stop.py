@@ -125,6 +125,9 @@ class EarlyStop(BaseHook):
         A missing metric is not a plateau — it is counted as nothing at all, since
         a stage whose eval has not reported yet has told us nothing.
         """
+        loss = state["eval"].get("loss")
+        if self._if_nan and loss is not None and not math.isfinite(float(loss)):
+            self._abort(state, reason=f"non-finite validation loss={float(loss)}")
         if self._patience is None and self._regression_factor is None:
             return
         path = self._monitor_path(trainer)

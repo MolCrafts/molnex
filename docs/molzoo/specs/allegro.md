@@ -42,7 +42,7 @@ and virial derivation (`molix.autograd.Derivative`), training.
 | `ScalarMLP` (`edge_readout`) | `F(L+1) → 1` | `ScalarMLPFunction` |
 | `EdgewiseReduce` | `Σ_j e_ij / √⟨N⟩ / √2` onto the centre | `AllegroPotential.energy` |
 | `PerTypeScaleShift` | `s_t e + b_t` in float64 | `molpot.heads.rescale.PerSpeciesScaleShift(dtype=float64)` |
-| `ZBL` | LAMMPS `pair_zbl`, `½` per directed pair | `molpot.potentials.repulsion.UniversalZBL` |
+| `ZBL` | LAMMPS `pair_zbl`, `½` per directed pair | `molpot.potentials.repulsion.ZBLRepulsion.universal` |
 | `ForceStressOutput` | `F = −∂E/∂r`, `W = −∂E/∂ε` | `molix.autograd.Derivative` (`graphs.virial = +∂E/∂ε`, opposite sign) |
 
 ## 3. Reference Alignment
@@ -164,7 +164,7 @@ with self-images), compare energy / forces / virial with upstream goldens
 
 `molrep` supplies the generic pieces (`SincBesselRBF`, `ScalarMLPFunction`,
 `PolynomialCutoff`, `SphericalHarmonics`, edge geometry). `molpot` owns
-`PerSpeciesScaleShift` and `UniversalZBL`. `molzoo.allegro` owns the spec, the
+`PerSpeciesScaleShift` and `ZBLRepulsion.universal`. `molzoo.allegro` owns the spec, the
 Allegro layers (`ProductTypeEmbedding`, `WeightedChannels`, `Contracter`), the
 body, the energy model, the package reader and the key table. `molzoo.checkpoint`
 owns the shared stub unpickler and `CheckpointRemap`.

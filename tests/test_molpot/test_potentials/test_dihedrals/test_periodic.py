@@ -4,7 +4,7 @@ Energy: E = sum_n (k_n / s) * [1 + cos(n * phi - gamma_n)]
 
 Hard-coded goldens (no external oracle). Geometry fixtures yield known
 dihedral angles under the standard atan2(n1,n2) convention used by
-DihedralHarmonic (i-j-k-l, b1=j-i, b2=k-j, b3=l-k).
+the dihedral helpers (i-j-k-l, b1=j-i, b2=k-j, b3=l-k).
 """
 
 import math
@@ -107,13 +107,13 @@ class TestProperTorsionPeriodic:
         assert float(energy) == 0.0
 
     @pytest.mark.slow
-    def test_energy_forces_trace_as_one_graph(self):
-        """The torsion force path is a hot path: one dynamo graph, no break.
+    def test_energy_traces_as_one_graph(self):
+        """The torsion energy is a hot path: one dynamo graph, no break.
 
         The Fourier basis used to read ``periodicity.max()`` back from the
         device on every call — a host sync dynamo can only break on. The depth
-        is now fixed at construction (``n_max``), so the whole closed-form
-        energy + force traces as one graph, measured once here.
+        is now fixed at construction (``n_max``), so the energy traces as one
+        graph, measured once here.
         """
         from molix.compile import Compiler
 
@@ -124,8 +124,8 @@ class TestProperTorsionPeriodic:
             proper_types=torch.tensor([0], dtype=torch.long),
             num_graphs=1,
         )
-        pot.energy_forces(**kwargs)
-        explanation = Compiler.explain(pot.energy_forces, **kwargs)
+        pot(**kwargs)
+        explanation = Compiler.explain(pot, **kwargs)
         assert (explanation.graph_count, explanation.graph_break_count) == (1, 0), (
             f"break sites: {explanation.break_sites}"
         )

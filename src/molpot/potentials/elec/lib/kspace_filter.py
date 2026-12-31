@@ -117,8 +117,23 @@ class KSpaceFilter(torch.nn.Module):
         if ifft_norm not in ["ortho", "forward", "backward"]:
             raise ValueError(f"Invalid option '{ifft_norm}' for the `ifft_norm` parameter.")
 
-        self.kernel = kernel
+        # Borrowed, not registered: the calculator that builds this filter owns
+        # the kernel (``PMECalculator.potential``). A second registration makes
+        # its buffers two state-dict entries of one tensor, which an AOTI
+        # package lifts as two inputs of different fake modes and refuses.
+        object.__setattr__(self, "kernel", kernel)
         self._ns_shape: MeshShape = MeshShape(ns_mesh, cell.device)
+
+    def _apply(self, fn, recurse: bool = True):
+        """Carry the mesh shape's tensor form along with ``.to()`` / ``.cuda()``.
+
+        It is integer metadata on a plain :class:`MeshShape`, not a buffer, so
+        ``nn.Module`` would leave it behind and the next call would refuse the
+        moved cell as being on another device.
+        """
+        super()._apply(fn, recurse)
+        self._ns_shape.tensor = fn(self._ns_shape.tensor)
+        return self
 
     @property
     def ns_mesh(self) -> torch.Tensor:

@@ -15,6 +15,7 @@ derivation and composition stay in `molpot` and `molix.autograd`.
 | PiNet2 | `molzoo.pinet` | `PiNetEncoder(PiNetSpec(...), dtype=...)` → `atoms.node_features` | `PiNetPotential` (energy, forces), `PiNetDipole`, `PiNetPolarizability` | [`specs/pinet2.md`](specs/pinet2.md) |
 | Presto | `molzoo.presto` | `PrestoEncoder(PrestoSpec(...), dtype=...)` → `atoms.node_features` (no equivariance kernels; Cartesian moments) | `PrestoPotential` (energy, forces); no released weights | [`specs/presto.md`](specs/presto.md) |
 | Rondo | `molzoo.rondo` | `ChemEncoder` channels | `Rondo(forcefield, *, dtype=)`. The force field is one `Potentials` (`Potentials.from_forcefield`); `forward` writes `atoms.forces_pred` | [`specs/rondo.md`](specs/rondo.md) |
+| Fugue | `molzoo.fugue` | `CovalentGraphEncoder` features, one set per molecule | `Fugue(FugueSpec(...), dtype=...)` predicts a whole molecule's parameters once; energies and forces of all its conformers follow from them. `FugueExport` writes LAMMPS and OpenMM files | [`specs/fugue.md`](specs/fugue.md) |
 
 Every product is a `molix.autograd.Potential` with two public methods and no
 layer between them: `energy(frame)` reads its columns straight off the
@@ -38,8 +39,7 @@ the floating dtype it is built at —
   official `.nequip.zip` packages.
 - [MACE precision and checkpoints](user-guide/mace.md): MatPES/Polar precision
   controls, official weight loading and current large-system validation limits.
-- Specs under `Spec` in the MolZoo navigation (Allegro, MACE-OMOL, PiNet2,
-  Rondo).
+- Specs under `Spec` in the MolZoo navigation (Allegro, MACE, PiNet2).
 
 There is no separate "Explanation" section for MolZoo. Model theory belongs in
 the model's user guide, next to the code path and the source spec.
